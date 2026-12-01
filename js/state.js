@@ -1,0 +1,244 @@
+/* ==========================================================================
+   CartoBasOp - État global & chargement hybride (js/state.js)
+   ========================================================================== */
+
+const STORAGE_PREFIX = "cartobasop_state_v1_";
+const FALLBACK_GEOJSON_PATH = "data/communes-paca.geojson";
+
+const DEFAULT_RANGES_CHANTIER = [
+    { key: "nodata", label: "Pas de données", color: "#1e3a8a", min: null, max: null },
+    { key: "0-5", label: "0 – 5", color: "#f4f2d3", min: -Infinity, max: 5 },
+    { key: "6-10", label: "6 – 10", color: "#e8d854", min: 5, max: 10 },
+    { key: "11-100", label: "11 – 100", color: "#e99542", min: 10, max: 100 },
+    { key: "101-250", label: "101 – 250", color: "#c0392b", min: 100, max: 250 },
+    { key: "251-500", label: "251 – 500", color: "#7d3c98", min: 250, max: 500 },
+    { key: "500+", label: "> 500", color: "#2e86c1", min: 500, max: Infinity }
+];
+
+const BO_PALETTE = [
+    "#38bdf8",
+    "#c084fc",
+    "#4ade80",
+    "#f87171",
+    "#fb923c",
+    "#2dd4bf",
+    "#f472b6",
+    "#facc15",
+    "#a3e635",
+    "#60a5fa"
+];
+
+const DEFAULT_BO = "Hors périmètre BO";
+
+const AppState = {
+    deptCode: null,
+    geoSource: null, // "api" | "fallback" | "imported"
+    communesData: null,
+    chantierData: null,
+    boData: null,
+    incidentData: null,
+    currentMetric: null,
+    selectedInsee: null,
+    boList: [DEFAULT_BO],
+    boColors: { [DEFAULT_BO]: "#64748b" },
+    visibleBOs: new Set([DEFAULT_BO]),
+    visibleRangesChantier: new Set(DEFAULT_RANGES_CHANTIER.map(r => r.key))
+};
+
+function getStorageKey(deptCode = AppState.deptCode) {
+    return `${STORAGE_PREFIX}${deptCode || "default"}`;
+}
+
+function getCommuneInsee(props = {}) {
+    return String(props.insee || props.code || props.CODE_INSEE || "").trim();
+}
+
+function getCommuneName(props = {}) {
+    return String(props.nom || props.commune || props.NOM_COM || getCommuneInsee(props) || "Commune");
+}
+
+function normalizeCommunesGeoJSON(geojson) {
+    if (!geojson || !Array.isArray(geojson.features)) {
+        return { type: "FeatureCollection", features: [] };
+    }
+
+    geojson.features.forEach(feature => {
+        if (!feature.properties) {
+            feature.properties = {};
+        }
+        const p = feature.properties;
+        const insee = getCommuneInsee(p);
+        if (insee) {
+            p.insee = insee;
+        }
+        if (!p.nom && (p.commune || p.NOM_COM)) {
+            p.nom = p.commune || p.NOM_COM;
+        }
+        if (!p.bo) {
+            p.bo = DEFAULT_BO;
+        }
+        if (!p.originalBO) {
+            p.originalBO = p.bo;
+        }
+        if (!p.accidents || typeof p.accidents !== "object") {
+            p.accidents = {};
+        }
+    });
+
+    return geojson;
+}
+
+function saveStateToSession() {
+    if (!AppState.deptCode) return;
+
+    try {
+        const payload = {
+            deptCode: AppState.deptCode,
+            geoSource: AppState.geoSource,
+            communesData: AppState.communesData,
+            chantierData: AppState.chantierData,
+            boData: AppState.boData,
+            incidentData: AppState.incidentData,
+            currentMetric: AppState.currentMetric,
+            selectedInsee: AppState.selectedInsee,
+            boList: AppState.boList,
+            boColors: AppState.boColors,
+            visibleBOs: Array.from(AppState.visibleBOs),
+            visibleRangesChantier: Array.from(AppState.visibleRangesChantier)
+        };
+        sessionStorage.setItem(getStorageKey(AppState.deptCode), JSON.stringify(payload));
+    } catch (err) {
+        console.warn("Impossible d'enregistrer l'état dans sessionStorage :", err);
+    }
+}
+
+function restoreStateFromSession(deptCode) {
+    try {
+        const raw = sessionStorage.getItem(getStorageKey(deptCode));
+        if (!raw) return false;
+
+        const saved = JSON.parse(raw);
+        if (!saved || !saved.communesData) return false;
+
+        AppState.deptCode = deptCode;
+        AppState.geoSource = saved.geoSource || "session";
+        AppState.communesData = normalizeCommunesGeoJSON(saved.communesData);
+        AppState.chantierData = Array.isArray(saved.chantierData) ? saved.chantierData : null;
+        AppState.boData = Array.isArray(saved.boData) ? saved.boData : null;
+        AppState.incidentData = Array.isArray(saved.incidentData) ? saved.incidentData : null;
+        AppState.currentMetric = saved.currentMetric || null;
+        AppState.selectedInsee = saved.selectedInsee || null;
+        AppState.boList = Array.isArray(saved.boList) && saved.boList.length ? saved.boList : [DEFAULT_BO];
+        AppState.boColors = saved.boColors && typeof saved.boColors === "object"
+            ? saved.boColors
+            : { [DEFAULT_BO]: "#64748b" };
+
+        AppState.visibleBOs = new Set(
+            Array.isArray(saved.visibleBOs) && saved.visibleBOs.length
+                ? saved.visibleBOs
+                : AppState.boList
+        );
+
+        AppState.visibleRangesChantier = new Set(
+            Array.isArray(saved.visibleRangesChantier) && saved.visibleRangesChantier.length
+                ? saved.visibleRangesChantier
+                : DEFAULT_RANGES_CHANTIER.map(r => r.key)
+        );
+
+        return true;
+    } catch (err) {
+        console.warn("Lecture sessionStorage impossible :", err);
+        return false;
+    }
+}
+
+function clearSessionState(deptCode = AppState.deptCode) {
+    if (!deptCode) return;
+    try {
+        sessionStorage.removeItem(getStorageKey(deptCode));
+    } catch (err) {
+        console.warn("Suppression sessionStorage impossible :", err);
+    }
+}
+
+function resetAppState(deptCode = AppState.deptCode) {
+    AppState.deptCode = deptCode;
+    AppState.geoSource = null;
+    AppState.communesData = null;
+    AppState.chantierData = null;
+    AppState.boData = null;
+    AppState.incidentData = null;
+    AppState.currentMetric = null;
+    AppState.selectedInsee = null;
+    AppState.boList = [DEFAULT_BO];
+    AppState.boColors = { [DEFAULT_BO]: "#64748b" };
+    AppState.visibleBOs = new Set([DEFAULT_BO]);
+    AppState.visibleRangesChantier = new Set(DEFAULT_RANGES_CHANTIER.map(r => r.key));
+    clearSessionState(deptCode);
+}
+
+async function fetchDepartmentGeoJSONWithFallback(depCode) {
+    const apiUrl = `https://geo.api.gouv.fr/departements/${encodeURIComponent(depCode)}/communes?format=geojson&geometry=contour`;
+
+    if (navigator.onLine) {
+        try {
+            const response = await fetch(apiUrl);
+            if (response.ok) {
+                const json = await response.json();
+                return {
+                    source: "api",
+                    data: normalizeCommunesGeoJSON(json)
+                };
+            }
+        } catch (err) {
+            console.warn("Échec appel API découpage communal, repli vers GeoJSON local :", err);
+        }
+    }
+
+    const fallbackResponse = await fetch(FALLBACK_GEOJSON_PATH);
+    if (!fallbackResponse.ok) {
+        throw new Error(`Échec chargement secours local (${fallbackResponse.status})`);
+    }
+    const fallbackJson = await fallbackResponse.json();
+    return {
+        source: "fallback",
+        data: normalizeCommunesGeoJSON(fallbackJson)
+    };
+}
+
+async function initDepartmentState(depCode, { forceReload = false } = {}) {
+    AppState.deptCode = String(depCode);
+
+    if (!forceReload && restoreStateFromSession(AppState.deptCode)) {
+        return {
+            source: AppState.geoSource,
+            restored: true,
+            data: AppState.communesData
+        };
+    }
+
+    const { source, data } = await fetchDepartmentGeoJSONWithFallback(AppState.deptCode);
+    AppState.geoSource = source;
+    AppState.communesData = data;
+    saveStateToSession();
+
+    return {
+        source,
+        restored: false,
+        data: AppState.communesData
+    };
+}
+
+window.DEFAULT_RANGES_CHANTIER = DEFAULT_RANGES_CHANTIER;
+window.BO_PALETTE = BO_PALETTE;
+window.DEFAULT_BO = DEFAULT_BO;
+window.AppState = AppState;
+window.getCommuneInsee = getCommuneInsee;
+window.getCommuneName = getCommuneName;
+window.normalizeCommunesGeoJSON = normalizeCommunesGeoJSON;
+window.saveStateToSession = saveStateToSession;
+window.restoreStateFromSession = restoreStateFromSession;
+window.clearSessionState = clearSessionState;
+window.resetAppState = resetAppState;
+window.fetchDepartmentGeoJSONWithFallback = fetchDepartmentGeoJSONWithFallback;
+window.initDepartmentState = initDepartmentState;

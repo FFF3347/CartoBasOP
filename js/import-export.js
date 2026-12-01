@@ -1,0 +1,366 @@
+/* ==========================================================================
+   CartoBasOp - Import & Export des données (js/import-export.js)
+   ========================================================================== */
+
+if (typeof proj4 !== "undefined") {
+    proj4.defs(
+        "EPSG:27572",
+        "+proj=lcc +lat_1=45.89891888888889 +lat_2=47.69601444444444 +lat_0=46.8 +lon_0=0 +x_0=600000 +y_0=2200000 +ellps=clrk80ign +pm=paris +units=m +no_defs"
+    );
+    proj4.defs(
+        "EPSG:4326",
+        "+proj=longlat +datum=WGS84 +no_defs"
+    );
+}
+
+function readSpreadsheetFile(file, sheetOptions = {}) {
+    return new Promise((resolve, reject) => {
+        if (!file) {
+            reject(new Error("Aucun fichier sélectionné."));
+            return;
+        }
+
+        const reader = new FileReader();
+        reader.onload = event => {
+            try {
+                const data = new Uint8Array(event.target.result);
+                const workbook = XLSX.read(data, { type: "array" });
+                const firstSheetName = workbook.SheetNames[0];
+                const sheet = workbook.Sheets[firstSheetName];
+                const rows = XLSX.utils.sheet_to_json(sheet, sheetOptions);
+                resolve(rows);
+            } catch (err) {
+                reject(err);
+            }
+        };
+        reader.onerror = () => reject(new Error("Erreur de lecture du fichier."));
+        reader.readAsArrayBuffer(file);
+    });
+}
+
+function rebuildBOListFromData() {
+    const boSet = new Set([DEFAULT_BO]);
+
+    if (Array.isArray(AppState.boData) && AppState.deptCode) {
+        AppState.boData
+            .filter(row => String(row["Département"] ?? "").trim() === String(AppState.deptCode).trim())
+            .forEach(row => {
+                const boName = String(row["Base Opérationnelle"] ?? "").trim();
+                if (boName) {
+                    boSet.add(boName);
+                }
+            });
+    }
+
+    if (AppState.communesData && Array.isArray(AppState.communesData.features)) {
+        AppState.communesData.features.forEach(feature => {
+            const boName = feature.properties && feature.properties.bo;
+            if (boName) {
+                boSet.add(String(boName));
+            }
+        });
+    }
+
+    AppState.boList = Array.from(boSet).sort((a, b) => {
+        if (a === DEFAULT_BO) return 1;
+        if (b === DEFAULT_BO) return -1;
+        return a.localeCompare(b, "fr");
+    });
+
+    const newColors = {};
+    AppState.boList.forEach((bo, idx) => {
+        newColors[bo] = bo === DEFAULT_BO
+            ? "#64748b"
+            : BO_PALETTE[idx % BO_PALETTE.length];
+    });
+    AppState.boColors = newColors;
+
+    AppState.visibleBOs = new Set(AppState.boList);
+}
+
+function getChantierMetricColumns() {
+    if (!Array.isArray(AppState.chantierData) || AppState.chantierData.length === 0) {
+        return [];
+    }
+    const excluded = new Set(["INSEE", "Commune", "Code Commune", "Code INSEE"]);
+    return Object.keys(AppState.chantierData[0]).filter(col => !excluded.has(col));
+}
+
+function mergeChantiersIntoCommunes() {
+    if (!AppState.communesData || !Array.isArray(AppState.chantierData)) return;
+
+    const chantierMap = {};
+    AppState.chantierData.forEach(row => {
+        const rawInsee = row.INSEE ?? row["Code INSEE"] ?? row["Code Commune"];
+        if (rawInsee !== undefined && rawInsee !== null) {
+            chantierMap[String(rawInsee).trim()] = row;
+        }
+    });
+
+    const metricCols = getChantierMetricColumns();
+
+    AppState.communesData.features.forEach(feature => {
+        const p = feature.properties || (feature.properties = {});
+        const insee = getCommuneInsee(p);
+        const match = chantierMap[insee];
+
+        metricCols.forEach(col => {
+            p[col] = match ? match[col] : null;
+        });
+    });
+
+    if (!AppState.currentMetric || !metricCols.includes(AppState.currentMetric)) {
+        AppState.currentMetric = metricCols[0] || null;
+    }
+}
+
+function mergeBOsIntoCommunes() {
+    if (!AppState.communesData || !Array.isArray(AppState.boData)) return;
+
+    const filteredBO = AppState.boData.filter(
+        row => String(row["Département"] ?? "").trim() === String(AppState.deptCode || "").trim()
+    );
+
+    const boMap = {};
+    filteredBO.forEach(row => {
+        const rawInsee = row.INSEE ?? row["Code INSEE"] ?? row["Code Commune"];
+        if (rawInsee !== undefined && rawInsee !== null) {
+            boMap[String(rawInsee).trim()] = String(row["Base Opérationnelle"] ?? DEFAULT_BO).trim() || DEFAULT_BO;
+        }
+    });
+
+    AppState.communesData.features.forEach(feature => {
+        const p = feature.properties || (feature.properties = {});
+        const insee = getCommuneInsee(p);
+        const assignedBO = boMap[insee] || DEFAULT_BO;
+        p.bo = assignedBO;
+        p.originalBO = assignedBO;
+    });
+}
+
+function mergeIncidentsIntoCommunes() {
+    if (!AppState.communesData || !Array.isArray(AppState.incidentData)) return;
+
+    AppState.communesData.features.forEach(feature => {
+        const p = feature.properties || (feature.properties = {});
+        p.accidents = {};
+    });
+
+    let matchedCount = 0;
+
+    if (typeof proj4 === "undefined" || typeof turf === "undefined") {
+        console.warn("proj4 ou turf non disponible pour le croisement spatial des incidents.");
+        AppState.matchedIncidentsCount = 0;
+        return;
+    }
+
+    AppState.incidentData.forEach(row => {
+        const rawLon = String(row["Longitude X"] ?? "").replace(/\s/g, "").replace(",", ".");
+        const rawLat = String(row["Latitude Y"] ?? "").replace(/\s/g, "").replace(",", ".");
+
+        const lonVal = Number(rawLon);
+        const latVal = Number(rawLat);
+
+        if (!Number.isFinite(lonVal) || !Number.isFinite(latVal) || lonVal === 0 || latVal === 0) {
+            return;
+        }
+
+        let wgsCoords;
+        try {
+            wgsCoords = proj4("EPSG:27572", "EPSG:4326", [lonVal, latVal]);
+        } catch (err) {
+            return;
+        }
+
+        const [wgsLon, wgsLat] = wgsCoords;
+        if (!Number.isFinite(wgsLon) || !Number.isFinite(wgsLat)) return;
+
+        const dateVal = row["Date-heure"];
+        if (!dateVal) return;
+
+        const parsedDate = new Date(dateVal);
+        const year = Number.isNaN(parsedDate.getTime())
+            ? String(dateVal).split(' ')[0].split('/')[2]
+            : parsedDate.getFullYear();
+
+        if (!year) return;
+
+        const pt = turf.point([wgsLon, wgsLat]);
+
+       for (const feature of AppState.communesData.features) {
+            try {
+                if (turf.booleanPointInPolygon(pt, feature)) {
+                    const p = feature.properties || (feature.properties = {});
+                    if (!p.accidents) p.accidents = {};
+                    p.accidents[year] = (p.accidents[year] || 0) + 1;
+                    matchedCount += 1;
+                    break;
+                }
+            } catch (err) {
+                // Ignore géométrie invalide isolée
+            }
+        }
+    });
+
+    AppState.matchedIncidentsCount = matchedCount;
+}
+
+async function handleChantierFileImport(file) {
+    const rows = await readSpreadsheetFile(file);
+    AppState.chantierData = rows;
+    mergeChantiersIntoCommunes();
+    saveStateToSession();
+    return rows;
+}
+
+async function handleBOFileImport(file) {
+    const rows = await readSpreadsheetFile(file);
+    AppState.boData = rows;
+    rebuildBOListFromData();
+    mergeBOsIntoCommunes();
+    saveStateToSession();
+    return rows;
+}
+
+async function handleIncidentFileImport(file) {
+    let rows = await readSpreadsheetFile(file, { range: 14 });
+    rows = rows.filter(
+        row => String(row["Coordonnées X/Y renseignées"] ?? "").trim().toLowerCase() === "oui"
+    );
+    AppState.incidentData = rows;
+    mergeIncidentsIntoCommunes();
+    saveStateToSession();
+    return rows;
+}
+
+function handleGeoJSONFileImport(file) {
+    return new Promise((resolve, reject) => {
+        if (!file) {
+            reject(new Error("Aucun fichier GeoJSON sélectionné."));
+            return;
+        }
+
+        const reader = new FileReader();
+        reader.onload = event => {
+            try {
+                const json = JSON.parse(event.target.result);
+                const normalized = normalizeCommunesGeoJSON(json);
+                AppState.communesData = normalized;
+                AppState.geoSource = "imported";
+                rebuildBOListFromData();
+
+                const detectedCols = new Set();
+                normalized.features.forEach(f => {
+                    Object.keys(f.properties || {}).forEach(k => {
+                        if (
+                            !["insee", "code", "nom", "commune", "bo", "originalBO", "accidents", "population", "codesPostaux", "departement", "region", "siren", "contour"].includes(k) &&
+                            typeof f.properties[k] === "number"
+                        ) {
+                            detectedCols.add(k);
+                        }
+                    });
+                });
+
+                if (detectedCols.size > 0 && !AppState.chantierData) {
+                    const colsArr = Array.from(detectedCols);
+                    AppState.chantierData = normalized.features.map(f => {
+                        const obj = { INSEE: getCommuneInsee(f.properties) };
+                        colsArr.forEach(c => { obj[c] = f.properties[c] ?? 0; });
+                        return obj;
+                    });
+                    if (!AppState.currentMetric) {
+                        AppState.currentMetric = colsArr[0];
+                    }
+                }
+
+                saveStateToSession();
+                resolve(normalized);
+            } catch (err) {
+                reject(err);
+            }
+        };
+        reader.onerror = () => reject(new Error("Erreur de lecture du fichier GeoJSON."));
+        reader.readAsText(file);
+    });
+}
+
+function triggerDownload(content, filename, mimeType) {
+    const blob = new Blob([content], { type: mimeType });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+}
+
+function exportCommunesGeoJSON() {
+    if (!AppState.communesData) {
+        throw new Error("Aucune donnée géographique à exporter.");
+    }
+    const depSuffix = AppState.deptCode ? `_${AppState.deptCode}` : "";
+    const jsonString = JSON.stringify(AppState.communesData, null, 2);
+    triggerDownload(jsonString, `cartobasop_communes${depSuffix}.geojson`, "application/geo+json;charset=utf-8");
+}
+
+function exportCommunesCSV() {
+    if (!AppState.communesData || !Array.isArray(AppState.communesData.features)) {
+        throw new Error("Aucune donnée à exporter en CSV.");
+    }
+
+    const metricCols = getChantierMetricColumns();
+    const headers = [
+        "INSEE",
+        "Commune",
+        "Base_Operationnelle",
+        "BO_Initiale",
+        ...metricCols,
+        "Total_Incidents"
+    ];
+
+    const escapeCsv = val => {
+        const str = String(val ?? "");
+        if (str.includes(";") || str.includes('"') || str.includes("\n")) {
+            return `"${str.replace(/"/g, '""')}"`;
+        }
+        return str;
+    };
+
+    const lines = [headers.map(escapeCsv).join(";")];
+
+    AppState.communesData.features.forEach(feature => {
+        const p = feature.properties || {};
+        const accidents = p.accidents || {};
+        console.log("Accidents", accidents)
+        const totalIncidents = Object.values(accidents).reduce((acc, n) => acc + Number(n || 0), 0);
+
+        const row = [
+            getCommuneInsee(p),
+            getCommuneName(p),
+            p.bo || DEFAULT_BO,
+            p.originalBO || p.bo || DEFAULT_BO,
+            ...metricCols.map(col => p[col] ?? ""),
+            totalIncidents
+        ];
+
+        lines.push(row.map(escapeCsv).join(";"));
+    });
+
+    const depSuffix = AppState.deptCode ? `_${AppState.deptCode}` : "";
+    triggerDownload("\uFEFF" + lines.join("\n"), `cartobasop_synthese${depSuffix}.csv`, "text/csv;charset=utf-8");
+}
+
+window.readSpreadsheetFile = readSpreadsheetFile;
+window.rebuildBOListFromData = rebuildBOListFromData;
+window.getChantierMetricColumns = getChantierMetricColumns;
+window.mergeChantiersIntoCommunes = mergeChantiersIntoCommunes;
+window.mergeBOsIntoCommunes = mergeBOsIntoCommunes;
+window.mergeIncidentsIntoCommunes = mergeIncidentsIntoCommunes;
+window.handleChantierFileImport = handleChantierFileImport;
+window.handleBOFileImport = handleBOFileImport;
+window.handleIncidentFileImport = handleIncidentFileImport;
+window.handleGeoJSONFileImport = handleGeoJSONFileImport;
+window.exportCommunesGeoJSON = exportCommunesGeoJSON;
+window.exportCommunesCSV = exportCommunesCSV;

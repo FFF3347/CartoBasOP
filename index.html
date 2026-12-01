@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="fr">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CartoBasOp France — Accueil</title>
+    <link rel="stylesheet" href="css/theme.css">
+    <style>
+        .home-wrapper {
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 40px 20px;
+            background: radial-gradient(circle at top, rgba(56, 189, 248, 0.08), transparent 55%), var(--bg-primary);
+        }
+
+        .hero {
+            max-width: 960px;
+            width: 100%;
+            text-align: center;
+        }
+
+        .hero-topbar {
+            display: flex;
+            justify-content: flex-end;
+            margin-bottom: 16px;
+        }
+
+        .hero h1 {
+            margin: 0 0 18px;
+            font-size: 46px;
+            font-weight: 800;
+            letter-spacing: -0.02em;
+            color: var(--text-primary);
+        }
+
+        .subtitle {
+            max-width: 740px;
+            margin: 0 auto;
+            font-size: 17px;
+            line-height: 1.7;
+            color: var(--text-secondary);
+        }
+
+        .info-box {
+            margin-top: 32px;
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-subtle);
+            padding: 26px 28px;
+            border-radius: var(--radius-lg);
+            text-align: left;
+            box-shadow: var(--shadow-md);
+        }
+
+        .info-box h2 {
+            margin: 0 0 12px;
+            font-size: 18px;
+            color: var(--accent-primary);
+        }
+
+        .info-box p {
+            margin: 0 0 10px;
+            line-height: 1.7;
+            color: var(--text-secondary);
+        }
+
+        .info-box p:last-child {
+            margin-bottom: 0;
+        }
+
+        .choose-title {
+            margin: 34px 0 22px;
+            font-size: 18px;
+            font-weight: 600;
+            color: var(--text-primary);
+        }
+
+        .department-grid {
+            display: flex;
+            justify-content: center;
+            gap: 20px;
+            flex-wrap: wrap;
+        }
+
+        .department-card {
+            width: 190px;
+            padding: 26px 20px;
+            border-radius: var(--radius-lg);
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-subtle);
+            cursor: pointer;
+            transition: transform var(--transition-base), border-color var(--transition-base), box-shadow var(--transition-base);
+            box-shadow: var(--shadow-sm);
+        }
+
+        .department-card:hover {
+            transform: translateY(-4px);
+            border-color: var(--accent-primary);
+            box-shadow: var(--shadow-md);
+        }
+
+        .dep-number {
+            font-size: 44px;
+            font-weight: 800;
+            line-height: 1.1;
+            color: var(--accent-primary);
+        }
+
+        .dep-name {
+            margin-top: 10px;
+            font-size: 17px;
+            font-weight: 600;
+            color: var(--text-primary);
+        }
+
+        .dep-count {
+            margin-top: 6px;
+            font-size: 13px;
+            color: var(--text-muted);
+        }
+
+        .modal-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 14px;
+            padding-bottom: 10px;
+            border-bottom: 1px solid var(--border-subtle);
+        }
+
+        .modal-header h2 {
+            margin: 0;
+            font-size: 20px;
+            color: var(--accent-primary);
+        }
+
+        .missions-list {
+            margin: 12px 0 0;
+            padding-left: 20px;
+            color: var(--text-secondary);
+            line-height: 1.7;
+        }
+
+        .missions-list li {
+            margin-bottom: 8px;
+        }
+    </style>
+</head>
+
+<body>
+    <main class="home-wrapper">
+        <div class="hero">
+            <div class="hero-topbar">
+                <button type="button" id="openMissionsBtn">
+                    🎯 Missions du projet
+                </button>
+            </div>
+
+            <h1>CartoBasOp France</h1>
+
+            <p class="subtitle">
+                Visualisez sur une carte par commune les données de vos bases opérationnelles :
+                chantiers inventoriés via code INSEE et incidents localisés par coordonnées X/Y,
+                avec repli automatique hors-ligne si l'accès réseau est indisponible.
+            </p>
+
+            <section class="info-box">
+                <h2>Principe</h2>
+                <p>
+                    Chaque commune est colorée selon son volume de chantiers et sa bordure reflète
+                    son affectation à une Base Opérationnelle (BO).
+                </p>
+                <p>
+                    Importez vos fichiers Excel (<b>.xlsx</b>) ou CSV pour les <b>chantiers</b> (INSEE + colonnes de valeurs),
+                    les <b>bases opérationnelles</b> (affectation par commune) et les <b>incidents</b> (coordonnées X/Y),
+                    puis exportez le résultat au format GeoJSON.
+                </p>
+            </section>
+
+            <h3 class="choose-title">Choisissez un département pour commencer :</h3>
+
+            <div class="department-grid" id="departmentGrid"></div>
+        </div>
+    </main>
+
+    <!-- Pop-up des missions du projet -->
+    <div class="modal-backdrop" id="missionsModal" role="dialog" aria-modal="true" aria-labelledby="missionsModalTitle">
+        <div class="modal-card">
+            <div class="modal-header">
+                <h2 id="missionsModalTitle">Missions du projet CartoBasOp</h2>
+                <button type="button" id="closeMissionsBtn" aria-label="Fermer">✕</button>
+            </div>
+            <p>
+                CartoBasOp accompagne l'analyse territoriale et l'équilibrage des périmètres opérationnels à l'échelle communale :
+            </p>
+            <ul class="missions-list">
+                <li><b>Cartographie des volumes de chantiers :</b> comparer les indicateurs par commune et par tranche de volume.</li>
+                <li><b>Analyse des incidents :</b> projeter les coordonnées X/Y (Lambert II étendu vers WGS84) et agréger les incidents par commune et par année.</li>
+                <li><b>Simulation et reventilation BO :</b> modifier l'affectation des communes aux Bases Opérationnelles et suivre l'impact en temps réel.</li>
+                <li><b>Continuité hors-ligne :</b> interroger l'API officielle des communes en ligne et basculer automatiquement sur un fichier GeoJSON local de secours sans connexion internet.</li>
+            </ul>
+        </div>
+    </div>
+
+    <script src="js/home.js"></script>
+</body>
+
+</html>

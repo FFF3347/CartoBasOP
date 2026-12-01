@@ -1,0 +1,372 @@
+/* ==========================================================================
+   CartoBasOp - Barre latérale, recherche, filtres & graphiques (js/sidebar.js)
+   ========================================================================== */
+
+let sidebarStatsChart = null;
+let chartStackedMode = false;
+
+function showSidebarToast(message, duration = 3200) {
+    const toast = document.getElementById("toastBanner");
+    if (!toast) return;
+    toast.textContent = message;
+    toast.classList.add("is-visible");
+
+    clearTimeout(showSidebarToast._timer);
+    showSidebarToast._timer = setTimeout(() => {
+        toast.classList.remove("is-visible");
+    }, duration);
+}
+
+function renderChantierLegendFilters() {
+    const container = document.getElementById("chantierLegendList");
+    if (!container) return;
+
+    container.innerHTML = "";
+
+    DEFAULT_RANGES_CHANTIER.forEach(range => {
+        const isChecked = AppState.visibleRangesChantier.has(range.key);
+        const label = document.createElement("label");
+        label.className = "filter-item";
+
+        label.innerHTML = `
+            <span class="filter-item-left">
+                <input type="checkbox" class="chantier-range-cb" data-range="${range.key}" ${isChecked ? "checked" : ""}>
+                <span class="color-swatch" style="background:${range.color};"></span>
+                <span>${range.label}</span>
+            </span>
+        `;
+
+        const checkbox = label.querySelector("input");
+        checkbox.addEventListener("change", () => {
+            if (checkbox.checked) {
+                AppState.visibleRangesChantier.add(range.key);
+            } else {
+                AppState.visibleRangesChantier.delete(range.key);
+            }
+            saveStateToSession();
+            if (typeof window.onFiltersUpdated === "function") {
+                window.onFiltersUpdated();
+            }
+        });
+
+        container.appendChild(label);
+    });
+}
+
+function renderBOLegendFilters() {
+    const container = document.getElementById("boLegendList");
+    if (!container) return;
+
+    if (!AppState.boData && (!AppState.boList || AppState.boList.length <= 1)) {
+        container.innerHTML = `
+            <span class="helper-text" style="margin:0;">
+                Importez un fichier Bases Op. pour filtrer par BO.
+            </span>
+        `;
+        return;
+    }
+
+    container.innerHTML = "";
+
+    AppState.boList.forEach(bo => {
+        const isChecked = AppState.visibleBOs.has(bo);
+        const color = (AppState.boColors && AppState.boColors[bo]) || "#64748b";
+
+        const label = document.createElement("label");
+        label.className = "filter-item";
+
+        label.innerHTML = `
+            <span class="filter-item-left">
+                <input type="checkbox" class="bo-filter-cb" data-bo="${bo}" ${isChecked ? "checked" : ""}>
+                <span class="color-swatch is-circle" style="background:${color};"></span>
+                <span>${bo}</span>
+            </span>
+        `;
+
+        const checkbox = label.querySelector("input");
+        checkbox.addEventListener("change", () => {
+            if (checkbox.checked) {
+                AppState.visibleBOs.add(bo);
+            } else {
+                AppState.visibleBOs.delete(bo);
+            }
+            saveStateToSession();
+            if (typeof window.onFiltersUpdated === "function") {
+                window.onFiltersUpdated();
+            }
+        });
+
+        container.appendChild(label);
+    });
+}
+
+function renderCommuneDetail(feature) {
+    const box = document.getElementById("communeDetailBox");
+    if (!box) return;
+
+    if (!feature || !feature.properties) {
+        box.innerHTML = `
+            <span class="helper-text" style="margin:0;">
+                Aucune commune sélectionnée. Cliquez sur un territoire sur la carte ou lancez une recherche.
+            </span>
+        `;
+        return;
+    }
+
+    const p = feature.properties;
+    const insee = getCommuneInsee(p);
+    const nom = getCommuneName(p);
+    const currentBO = p.bo || DEFAULT_BO;
+    const isModified = p.originalBO && currentBO !== p.originalBO;
+
+    let metricsLines = "";
+    if (AppState.chantierData && AppState.chantierData.length > 0) {
+        const cols = Object.keys(AppState.chantierData[0]).filter(
+            col => !["INSEE", "Commune", "Code Commune", "Code INSEE"].includes(col)
+        );
+        metricsLines = cols
+            .map(col => {
+                const raw = p[col];
+                const val = (raw !== undefined && raw !== null && raw !== "" && !Number.isNaN(Number(raw)))
+                    ? Math.round(Number(raw))
+                    : "—";
+                const activeStyle = col === AppState.currentMetric ? ' style="color:var(--accent-primary);font-weight:600;"' : "";
+                return `<div${activeStyle}>${col} : <b>${val}</b></div>`;
+            })
+            .join("");
+    }
+
+    const accidents = p.accidents || {};
+    const years = Object.keys(accidents).sort();
+    const totalInc = years.reduce((sum, y) => sum + Number(accidents[y] || 0), 0);
+    const incDetail = years.length > 0
+        ? years.map(y => `${y} (${accidents[y]})`).join(", ")
+        : "Aucun";
+
+    const boOptions = AppState.boList
+        .map(bo => `<option value="${bo}" ${bo === currentBO ? "selected" : ""}>${bo}</option>`)
+        .join("");
+
+    box.innerHTML = `
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:6px;">
+            <div>
+                <div style="font-size:14px;font-weight:700;color:var(--text-primary);">${nom}</div>
+                <div style="font-size:11px;color:var(--text-muted);">Code INSEE : ${insee || "—"}</div>
+            </div>
+            ${isModified ? `<span class="badge" style="color:#fbbf24;border-color:rgba(245,158,11,0.4);">Modifiée</span>` : ""}
+        </div>
+
+        <div class="commune-meta">
+            <span class="badge">BO : ${currentBO}</span>
+            <span class="badge">Incidents : ${totalInc}</span>
+        </div>
+
+        ${metricsLines ? `<div style="margin-top:8px;display:flex;flex-direction:column;gap:3px;">${metricsLines}</div>` : ""}
+
+        <div style="margin-top:6px;font-size:11px;color:var(--text-secondary);">
+            Détail incidents : ${incDetail}
+        </div>
+
+        <div class="commune-bo-editor">
+            <label for="sidebarBoSelect" style="font-size:11px;font-weight:600;color:var(--text-secondary);">
+                Réaffecter la Base Opérationnelle :
+            </label>
+            <div class="commune-bo-editor-row">
+                <select id="sidebarBoSelect">${boOptions}</select>
+                <button type="button" class="btn-primary" id="applySidebarBoBtn">Appliquer</button>
+            </div>
+        </div>
+    `;
+
+    const applyBtn = document.getElementById("applySidebarBoBtn");
+    if (applyBtn) {
+        applyBtn.addEventListener("click", () => {
+            const selectEl = document.getElementById("sidebarBoSelect");
+            if (!selectEl) return;
+            if (typeof window.updateCommuneBO === "function") {
+                window.updateCommuneBO(insee, selectEl.value);
+            }
+        });
+    }
+}
+
+function handleCommuneSearchInput(query) {
+    const resultsBox = document.getElementById("searchResults");
+    if (!resultsBox) return;
+
+    const cleanQuery = String(query || "").trim().toLowerCase();
+    if (!cleanQuery || !AppState.communesData || !Array.isArray(AppState.communesData.features)) {
+        resultsBox.innerHTML = "";
+        resultsBox.classList.remove("is-visible");
+        return;
+    }
+
+    const matches = AppState.communesData.features
+        .filter(f => {
+            const p = f.properties || {};
+            const nom = getCommuneName(p).toLowerCase();
+            const insee = getCommuneInsee(p).toLowerCase();
+            return nom.includes(cleanQuery) || insee.includes(cleanQuery);
+        })
+        .slice(0, 12);
+
+    if (matches.length === 0) {
+        resultsBox.innerHTML = `<div class="search-result-item" style="color:var(--text-muted);">Aucune commune trouvée</div>`;
+        resultsBox.classList.add("is-visible");
+        return;
+    }
+
+    resultsBox.innerHTML = "";
+    matches.forEach(feature => {
+        const p = feature.properties || {};
+        const nom = getCommuneName(p);
+        const insee = getCommuneInsee(p);
+        const bo = p.bo || DEFAULT_BO;
+
+        const item = document.createElement("div");
+        item.className = "search-result-item";
+        item.innerHTML = `
+            <span><b>${nom}</b> <span style="color:var(--text-muted);">(${insee})</span></span>
+            <span style="color:var(--accent-primary);font-size:11px;">${bo}</span>
+        `;
+        item.addEventListener("click", () => {
+            resultsBox.classList.remove("is-visible");
+            const searchInput = document.getElementById("communeSearchInput");
+            if (searchInput) searchInput.value = `${nom} (${insee})`;
+
+            if (typeof window.focusCommuneByInsee === "function") {
+                window.focusCommuneByInsee(insee, { openPopup: true });
+            }
+        });
+        resultsBox.appendChild(item);
+    });
+
+    resultsBox.classList.add("is-visible");
+}
+
+function updateStatsPanelAndChart() {
+    const summaryEl = document.getElementById("statsSummary");
+    const canvas = document.getElementById("statsChart");
+    if (!canvas || typeof Chart === "undefined") return;
+
+    if (!AppState.communesData || !Array.isArray(AppState.communesData.features)) {
+        if (summaryEl) summaryEl.innerHTML = "";
+        return;
+    }
+
+    const visibleFeatures = AppState.communesData.features.filter(f =>
+        typeof window.isCommuneVisible === "function" ? window.isCommuneVisible(f.properties || {}) : true
+    );
+
+    const modifiedCount = AppState.communesData.features.filter(f => {
+        const p = f.properties || {};
+        return p.originalBO && p.bo && p.bo !== p.originalBO;
+    }).length;
+
+    const totalIncidentsVisible = visibleFeatures.reduce((sum, f) => {
+        const acc = (f.properties && f.properties.accidents) || {};
+        return sum + Object.values(acc).reduce((s, n) => s + Number(n || 0), 0);
+    }, 0);
+
+    const activeMetric = AppState.currentMetric;
+    const totalActiveMetric = activeMetric
+        ? visibleFeatures.reduce((sum, f) => {
+            const val = f.properties ? f.properties[activeMetric] : 0;
+            const num = Number(val);
+            return sum + (Number.isFinite(num) ? num : 0);
+        }, 0)
+        : null;
+
+    if (summaryEl) {
+        summaryEl.innerHTML = `
+            <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:6px;margin-top:6px;">
+                <div class="badge">Communes visibles : ${visibleFeatures.length}</div>
+                <div class="badge">Incidents : ${totalIncidentsVisible}</div>
+                <div class="badge">${activeMetric ? `${activeMetric} : ${Math.round(totalActiveMetric)}` : "Indicateur : —"}</div>
+                <div class="badge">BO modifiées : ${modifiedCount}</div>
+            </div>
+        `;
+    }
+
+    const metricCols = typeof window.getChantierMetricColumns === "function"
+        ? window.getChantierMetricColumns()
+        : [];
+
+    if (!AppState.chantierData || metricCols.length === 0) {
+        if (sidebarStatsChart) {
+            sidebarStatsChart.destroy();
+            sidebarStatsChart = null;
+        }
+        return;
+    }
+
+    const statsByBO = {};
+    visibleFeatures.forEach(feature => {
+        const p = feature.properties || {};
+        const bo = p.bo || DEFAULT_BO;
+        if (!statsByBO[bo]) {
+            statsByBO[bo] = {};
+            metricCols.forEach(col => { statsByBO[bo][col] = 0; });
+        }
+        metricCols.forEach(col => {
+            const num = Number(p[col]);
+            if (Number.isFinite(num)) {
+                statsByBO[bo][col] += num;
+            }
+        });
+    });
+
+    const labels = Object.keys(statsByBO);
+    const datasets = metricCols.map((col, idx) => ({
+        label: col,
+        data: labels.map(bo => Math.round(statsByBO[bo][col] || 0)),
+        backgroundColor: BO_PALETTE[idx % BO_PALETTE.length],
+        borderRadius: 4
+    }));
+
+    canvas.width = Math.max(labels.length * 72, 280);
+    canvas.height = 230;
+
+    if (sidebarStatsChart) {
+        sidebarStatsChart.destroy();
+    }
+
+    sidebarStatsChart = new Chart(canvas.getContext("2d"), {
+        type: "bar",
+        data: { labels, datasets },
+        options: {
+            responsive: false,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: {
+                    position: "top",
+                    labels: {
+                        color: "#cbd5e1",
+                        boxWidth: 12,
+                        font: { size: 11 }
+                    }
+                }
+            },
+            scales: {
+                x: {
+                    stacked: chartStackedMode,
+                    ticks: { color: "#94a3b8", font: { size: 10 } },
+                    grid: { color: "rgba(148, 163, 184, 0.12)" }
+                },
+                y: {
+                    stacked: chartStackedMode,
+                    beginAtZero: true,
+                    ticks: { color: "#94a3b8", font: { size: 10 } },
+                    grid: { color: "rgba(148, 163, 184, 0.12)" }
+                }
+            }
+        }
+    });
+}
+
+window.showSidebarToast = showSidebarToast;
+window.renderChantierLegendFilters = renderChantierLegendFilters;
+window.renderBOLegendFilters = renderBOLegendFilters;
+window.renderCommuneDetail = renderCommuneDetail;
+window.handleCommuneSearchInput = handleCommuneSearchInput;
+window.updateStatsPanelAndChart = updateStatsPanelAndChart;

@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="fr">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CartoBasOp France — Carte & Analyse</title>
+
+    <!-- Styles -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+    <link rel="stylesheet" href="css/theme.css">
+    <link rel="stylesheet" href="css/carte.css">
+
+    <!-- Librairies -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/proj4js/2.9.2/proj4.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@turf/turf@6/turf.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <style>
+        .step-badge {
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: rgba(56, 189, 248, 0.16);
+            color: var(--accent-primary);
+            font-size: 11px;
+            font-weight: 700;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            margin-right: 6px;
+        }
+
+        .helper-text {
+            margin: 0 0 8px;
+            font-size: 12px;
+            color: var(--text-muted);
+            line-height: 1.45;
+        }
+
+        .status-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            padding: 2px 8px;
+            border-radius: var(--radius-pill);
+            font-size: 11px;
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-subtle);
+            color: var(--text-secondary);
+        }
+
+        .status-pill.is-ready {
+            border-color: rgba(34, 197, 94, 0.45);
+            color: #86efac;
+        }
+
+        .export-bar {
+            display: flex;
+            gap: 8px;
+            margin-top: 8px;
+        }
+
+        .export-bar button {
+            flex: 1;
+            font-size: 12px;
+            padding: 8px 10px;
+        }
+
+        .commune-meta {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            margin-bottom: 8px;
+        }
+
+        .commune-bo-editor {
+            margin-top: 10px;
+            padding-top: 10px;
+            border-top: 1px solid var(--border-subtle);
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .commune-bo-editor-row {
+            display: flex;
+            gap: 6px;
+        }
+
+        .commune-bo-editor-row select {
+            flex: 1;
+        }
+
+        .filter-actions {
+            display: flex;
+            gap: 6px;
+            margin-bottom: 8px;
+        }
+
+        .filter-actions button {
+            font-size: 11px;
+            padding: 4px 8px;
+        }
+
+        .toast-banner {
+            position: fixed;
+            bottom: 18px;
+            right: 18px;
+            z-index: 3000;
+            background: var(--bg-secondary);
+            color: var(--text-primary);
+            border: 1px solid var(--border-strong);
+            border-left: 4px solid var(--accent-primary);
+            padding: 10px 14px;
+            border-radius: var(--radius-md);
+            box-shadow: var(--shadow-lg);
+            font-size: 12px;
+            display: none;
+            max-width: 340px;
+        }
+
+        .toast-banner.is-visible {
+            display: block;
+        }
+    </style>
+</head>
+
+<body class="carte-page">
+    <div class="app-layout">
+        <!-- Barre latérale gauche -->
+        <aside class="sidebar" id="sidebar" aria-label="Panneau de contrôle">
+            <header class="sidebar-header">
+                <div class="sidebar-title-group">
+                    <h1 class="sidebar-title" id="deptTitle">Département —</h1>
+                    <span class="sidebar-subtitle" id="deptSubtitle">Chargement des communes...</span>
+                </div>
+                <div class="sidebar-actions-top">
+                    <button type="button" id="homeBtn" title="Retour à l'accueil">🏠 Accueil</button>
+                    <button type="button" id="collapseSidebarBtn" title="Replier le panneau">◀</button>
+                </div>
+            </header>
+
+            <div class="sidebar-content">
+                <!-- Étape 1 : Données & Indicateur -->
+                <section class="panel-card" aria-labelledby="step1Title">
+                    <h2 class="panel-title" id="step1Title">
+                        <span><span class="step-badge">1</span>Données &amp; Indicateur</span>
+                        <span class="badge" id="communeCountBadge">0 communes</span>
+                    </h2>
+                    <p class="helper-text">
+                        Importez vos fichiers Excel (.xlsx) ou un GeoJSON déjà préparé, puis choisissez l'indicateur à observer.
+                    </p>
+
+                    <div class="import-grid">
+                        <button type="button" class="import-btn" id="importChantierBtn" title="Importer un fichier Excel des chantiers par code INSEE">
+                            📊 Chantiers (.xlsx)
+                        </button>
+                        <button type="button" class="import-btn" id="importBOBtn" title="Importer un fichier Excel d'affectation des Bases Opérationnelles">
+                            🏢 Bases Op. (.xlsx)
+                        </button>
+                        <button type="button" class="import-btn" id="importIncidentBtn" title="Importer un fichier Excel des incidents avec coordonnées X/Y">
+                            ⚡ Incidents (.xlsx)
+                        </button>
+                        <button type="button" class="import-btn" id="importGeojsonBtn" title="Importer un fichier GeoJSON sauvegardé">
+                            🗺️ GeoJSON (.json)
+                        </button>
+                    </div>
+
+                    <!-- Inputs fichiers masqués -->
+                    <input type="file" id="chantierFile" accept=".xlsx,.xls,.csv" style="display:none;">
+                    <input type="file" id="boFile" accept=".xlsx,.xls,.csv" style="display:none;">
+                    <input type="file" id="incidentFile" accept=".xlsx,.xls,.csv" style="display:none;">
+                    <input type="file" id="geojsonFile" accept=".json,.geojson" style="display:none;">
+
+                    <div class="import-status" id="importStatus">
+                        <div><span class="status-pill" id="statusChantier">Chantiers : non chargés</span></div>
+                        <div><span class="status-pill" id="statusBO">Bases Op. : non chargées</span></div>
+                        <div><span class="status-pill" id="statusIncident">Incidents : non chargés</span></div>
+                    </div>
+
+                    <div class="control-row" style="margin-top: 12px;">
+                        <label for="metricSelect">Indicateur affiché sur la carte</label>
+                        <select id="metricSelect" disabled>
+                            <option value="">Importez un fichier Chantiers pour choisir</option>
+                        </select>
+                    </div>
+                </section>
+
+                <!-- Étape 2 : Recherche & Fiche Commune -->
+                <section class="panel-card" aria-labelledby="step2Title">
+                    <h2 class="panel-title" id="step2Title">
+                        <span><span class="step-badge">2</span>Commune &amp; Affectation BO</span>
+                    </h2>
+                    <p class="helper-text">
+                        Recherchez une commune ou cliquez dessus sur la carte pour consulter ses chiffres et ajuster sa BO.
+                    </p>
+
+                    <div class="control-row">
+                        <label for="communeSearchInput">Rechercher une commune (nom ou code INSEE)</label>
+                        <input type="search" id="communeSearchInput" placeholder="Ex. Tarbes, Lourdes, 65440..." autocomplete="off">
+                        <div class="search-results" id="searchResults"></div>
+                    </div>
+
+                    <div class="commune-detail-box" id="communeDetailBox">
+                        <span class="helper-text" style="margin:0;">
+                            Aucune commune sélectionnée. Cliquez sur un territoire sur la carte ou lancez une recherche.
+                        </span>
+                    </div>
+                </section>
+
+                <!-- Étape 3 : Filtres & Légendes -->
+                <section class="panel-card" aria-labelledby="step3Title">
+                    <h2 class="panel-title" id="step3Title">
+                        <span><span class="step-badge">3</span>Filtres &amp; Légendes</span>
+                    </h2>
+
+                    <div class="control-row">
+                        <label>Tranches de volume (chantiers)</label>
+                        <div class="filter-actions">
+                            <button type="button" id="allRangesBtn">Tout cocher</button>
+                            <button type="button" id="resetRangesBtn">Réinitialiser</button>
+                        </div>
+                        <div class="filter-list" id="chantierLegendList"></div>
+                    </div>
+
+                    <div class="control-row" style="margin-top: 10px;">
+                        <label>Bases Opérationnelles (bordures)</label>
+                        <div class="filter-list" id="boLegendList">
+                            <span class="helper-text" style="margin:0;">
+                                Importez un fichier Bases Op. pour filtrer par BO.
+                            </span>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Statistiques & Export -->
+                <section class="panel-card" aria-labelledby="statsTitle">
+                    <h2 class="panel-title" id="statsTitle">
+                        <span>📈 Synthèse par Base Opérationnelle</span>
+                    </h2>
+                    <p class="helper-text">
+                        Le graphique se met à jour automatiquement selon vos filtres et vos modifications de périmètre.
+                    </p>
+                    <div class="chart-wrapper">
+                        <canvas id="statsChart" height="240"></canvas>
+                    </div>
+                    <div id="statsSummary"></div>
+
+                    <div class="export-bar">
+                        <button type="button" class="btn-primary" id="exportGeojsonBtn">
+                            💾 Exporter GeoJSON
+                        </button>
+                        <button type="button" id="resetChangesBtn" title="Annuler les modifications manuelles de BO">
+                            ↩️ Réinitialiser BO
+                        </button>
+                    </div>
+                </section>
+            </div>
+        </aside>
+
+        <!-- Zone carte -->
+        <main class="map-viewport">
+            <button type="button" class="sidebar-toggle-floating" id="openSidebarBtn" style="display:none;" title="Afficher le panneau">
+                ☰ Panneau
+            </button>
+            <div id="map"></div>
+        </main>
+    </div>
+
+    <!-- Notification discrète -->
+    <div class="toast-banner" id="toastBanner" role="status" aria-live="polite"></div>
+
+    
+    <script src="js/state.js"></script>
+    <script src="js/map.js"></script>
+    <script src="js/import-export.js"></script>
+    <script src="js/sidebar.js"></script>
+    <script src="js/main.js"></script>
+</body>
+
+</html>
