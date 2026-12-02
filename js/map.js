@@ -106,52 +106,21 @@ function buildCommunePopupHtml(feature) {
     const nom = getCommuneName(p);
     const currentBO = p.bo || DEFAULT_BO;
 
-    let metricsHtml = "";
-    if (AppState.chantierData && AppState.chantierData.length > 0) {
-        const cols = Object.keys(AppState.chantierData[0]).filter(
-            col => !["INSEE", "Commune", "Code Commune"].includes(col)
-        );
-        metricsHtml = cols
-            .map(col => {
-                const raw = p[col];
-                const formatted = (raw !== undefined && raw !== null && raw !== "" && !Number.isNaN(Number(raw)))
-                    ? Math.round(Number(raw))
-                    : "—";
-                const highlight = col === AppState.currentMetric ? ' style="color:#38bdf8;"' : "";
-                return `<div${highlight}><b>${col} :</b> ${formatted}</div>`;
-            })
-            .join("");
+    let metricHtml = "";
+    if (AppState.currentMetric) {
+        const raw = p[AppState.currentMetric];
+        const formatted = (raw !== undefined && raw !== null && raw !== "" && !Number.isNaN(Number(raw)))
+            ? Math.round(Number(raw))
+            : "—";
+        metricHtml = `<div style="color:#38bdf8;"><b>${AppState.currentMetric} :</b> ${formatted}</div>`;
     }
 
-    const accidents = p.accidents || {};
-    const years = Object.keys(accidents).sort();
-    const incidentsHtml = years.length > 0
-        ? years.map(yr => `<div>${yr} : <b>${accidents[yr]}</b> incident(s)</div>`).join("")
-        : `<div style="color:#94a3b8;">Aucun incident localisé</div>`;
-
-    const optionsHtml = AppState.boList
-        .map(bo => `<option value="${bo}" ${bo === currentBO ? "selected" : ""}>${bo}</option>`)
-        .join("");
-
     return `
-        <div style="min-width: 210px;">
+        <div style="min-width:210px;">
             <h3>${nom}</h3>
             <div><b>INSEE :</b> ${insee || "—"}</div>
             <div><b>Base Opérationnelle :</b> ${currentBO}</div>
-            ${metricsHtml ? `<hr style="border-color:rgba(148,163,184,0.2);margin:8px 0;">${metricsHtml}` : ""}
-            <hr style="border-color:rgba(148,163,184,0.2);margin:8px 0;">
-            <div><b>Incidents</b></div>
-            ${incidentsHtml}
-            <hr style="border-color:rgba(148,163,184,0.2);margin:8px 0;">
-            <label for="popup-bo-${insee}" style="display:block;margin-bottom:4px;font-weight:600;">Affecter une BO :</label>
-            <div style="display:flex;gap:6px;">
-                <select id="popup-bo-${insee}" style="flex:1;padding:4px 6px;border-radius:6px;background:#0b1220;color:#f8fafc;border:1px solid rgba(148,163,184,0.35);">
-                    ${optionsHtml}
-                </select>
-                <button type="button" onclick="window.applyBOFromPopup && window.applyBOFromPopup('${insee}')" style="padding:4px 10px;border-radius:6px;background:#38bdf8;color:#061322;font-weight:700;border:none;">
-                    OK
-                </button>
-            </div>
+            ${metricHtml ? `<hr style="border-color:rgba(148,163,184,0.2);margin:8px 0;">${metricHtml}` : ""}
         </div>
     `;
 }
