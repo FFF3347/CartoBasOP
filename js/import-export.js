@@ -296,60 +296,78 @@ function triggerDownload(content, filename, mimeType) {
     URL.revokeObjectURL(url);
 }
 
-function exportCommunesGeoJSON() {
-    if (!AppState.communesData) {
-        throw new Error("Aucune donnée géographique à exporter.");
+function exportNewBOsExcel() {
+    if (typeof XLSX === "undefined") {
+        throw new Error("La bibliothèque Excel n'est pas disponible.");
     }
-    const depSuffix = AppState.deptCode ? `_${AppState.deptCode}` : "";
-    const jsonString = JSON.stringify(AppState.communesData, null, 2);
-    triggerDownload(jsonString, `cartobasop_communes${depSuffix}.geojson`, "application/geo+json;charset=utf-8");
-}
 
-function exportCommunesCSV() {
     if (!AppState.communesData || !Array.isArray(AppState.communesData.features)) {
-        throw new Error("Aucune donnée à exporter en CSV.");
+        throw new Error("Aucune donnée de communes à exporter.");
     }
 
-    const metricCols = getChantierMetricColumns();
-    const headers = [
-        "INSEE",
-        "Commune",
-        "Base_Operationnelle",
-        "BO_Initiale",
-        ...metricCols,
-        "Total_Incidents"
-    ];
+    const hasImportedBORows = Array.isArray(AppState.boData) && AppState.boData.length > 0;
 
-    const escapeCsv = val => {
-        const str = String(val ?? "");
-        if (str.includes(";") || str.includes('"') || str.includes("\n")) {
-            return `"${str.replace(/"/g, '""')}"`;
-        }
-        return str;
-    };
+    // On part du fichier BO complet importé afin de conserver toutes les lignes existantes.
+    const exportRows = hasImportedBORows
+        ? AppState.boData
+            .filter(row => {
+                if (!AppState.deptCode) return true;
+                const rowDept = String(row["Département"] ?? "").trim();
+                return !rowDept || rowDept === String(AppState.deptCode).trim();
+            })
+            .map(row => ({ ...row }))
+        : [];
 
-    const lines = [headers.map(escapeCsv).join(";")];
+    let modifiedCount = 0;
 
     AppState.communesData.features.forEach(feature => {
         const p = feature.properties || {};
-        const accidents = p.accidents || {};
-        console.log("Accidents", accidents)
-        const totalIncidents = Object.values(accidents).reduce((acc, n) => acc + Number(n || 0), 0);
+        const insee = getCommuneInsee(p);
+        const newBO = p.bo || DEFAULT_BO;
+        const originalBO = p.originalBO || newBO;
 
-        const row = [
-            getCommuneInsee(p),
-            getCommuneName(p),
-            p.bo || DEFAULT_BO,
-            p.originalBO || p.bo || DEFAULT_BO,
-            ...metricCols.map(col => p[col] ?? ""),
-            totalIncidents
-        ];
+        if (!insee || newBO === originalBO) return;
 
-        lines.push(row.map(escapeCsv).join(";"));
+        let matchingRow = exportRows.find(row => {
+            const rowInsee = String(
+                row.INSEE ?? row["Code INSEE"] ?? row["Code Commune"] ?? ""
+            ).trim();
+            return rowInsee === insee;
+        });
+
+        if (!matchingRow) {
+            matchingRow = {
+                "INSEE": insee,
+                "Commune": getCommuneName(p),
+                "Département": AppState.deptCode || "",
+                "Base Opérationnelle": newBO
+            };
+            exportRows.push(matchingRow);
+        } else {
+            matchingRow["Base Opérationnelle"] = newBO;
+        }
+
+        modifiedCount += 1;
     });
 
+    if (exportRows.length === 0) {
+        throw new Error("Aucune ligne BO à exporter.");
+    }
+
+    if (modifiedCount === 0) {
+        throw new Error("Aucune nouvelle affectation BO à exporter.");
+    }
+
+    const worksheet = XLSX.utils.json_to_sheet(exportRows);
+    worksheet["!cols"] = Object.keys(exportRows[0]).map(key => ({
+        wch: Math.max(key.length + 2, 18)
+    }));
+
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook, worksheet, "Affectations BO");
+
     const depSuffix = AppState.deptCode ? `_${AppState.deptCode}` : "";
-    triggerDownload("\uFEFF" + lines.join("\n"), `cartobasop_synthese${depSuffix}.csv`, "text/csv;charset=utf-8");
+    XLSX.writeFile(workbook, `affectations_bo${depSuffix}.xlsx`);
 }
 
 window.readSpreadsheetFile = readSpreadsheetFile;
@@ -364,3 +382,4 @@ window.handleIncidentFileImport = handleIncidentFileImport;
 window.handleGeoJSONFileImport = handleGeoJSONFileImport;
 window.exportCommunesGeoJSON = exportCommunesGeoJSON;
 window.exportCommunesCSV = exportCommunesCSV;
+window.exportNewBOsExcel = exportNewBOsExcel;

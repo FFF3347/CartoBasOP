@@ -368,14 +368,14 @@ function bindSidebarAndImportEvents() {
         });
     }
 
-    const exportGeoBtn = document.getElementById("exportGeojsonBtn");
-    if (exportGeoBtn) {
-        exportGeoBtn.addEventListener("click", () => {
+    const exportBOBtn = document.getElementById("exportBOExcelBtn");
+    if (exportBOBtn) {
+        exportBOBtn.addEventListener("click", () => {
             try {
-                exportCommunesGeoJSON();
-                showSidebarToast("Export GeoJSON téléchargé.");
+                exportNewBOsExcel();
+                showSidebarToast("Export Excel des nouvelles BO téléchargé.");
             } catch (err) {
-                showSidebarToast(err.message || "Export GeoJSON impossible.");
+                showSidebarToast(err.message || "Export Excel impossible.");
             }
         });
     }
