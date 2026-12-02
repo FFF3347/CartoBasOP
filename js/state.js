@@ -100,7 +100,6 @@ function saveStateToSession() {
             boData: AppState.boData,
             incidentData: AppState.incidentData,
             currentMetric: AppState.currentMetric,
-            selectedInsee: AppState.selectedInsee,
             boList: AppState.boList,
             boColors: AppState.boColors,
             visibleBOs: Array.from(AppState.visibleBOs),
@@ -127,7 +126,7 @@ function restoreStateFromSession(deptCode) {
         AppState.boData = Array.isArray(saved.boData) ? saved.boData : null;
         AppState.incidentData = Array.isArray(saved.incidentData) ? saved.incidentData : null;
         AppState.currentMetric = saved.currentMetric || null;
-        AppState.selectedInsee = saved.selectedInsee || null;
+        AppState.selectedInsee = null;
         AppState.boList = Array.isArray(saved.boList) && saved.boList.length ? saved.boList : [DEFAULT_BO];
         AppState.boColors = saved.boColors && typeof saved.boColors === "object"
             ? saved.boColors
