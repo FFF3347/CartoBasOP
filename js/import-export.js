@@ -380,6 +380,4 @@ window.handleChantierFileImport = handleChantierFileImport;
 window.handleBOFileImport = handleBOFileImport;
 window.handleIncidentFileImport = handleIncidentFileImport;
 window.handleGeoJSONFileImport = handleGeoJSONFileImport;
-window.exportCommunesGeoJSON = exportCommunesGeoJSON;
-window.exportCommunesCSV = exportCommunesCSV;
 window.exportNewBOsExcel = exportNewBOsExcel;

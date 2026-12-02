@@ -346,16 +346,6 @@ function bindSidebarAndImportEvents() {
         }
     });
 
-    const allRangesBtn = document.getElementById("allRangesBtn");
-    if (allRangesBtn) {
-        allRangesBtn.addEventListener("click", () => {
-            AppState.visibleRangesChantier = new Set(DEFAULT_RANGES_CHANTIER.map(r => r.key));
-            saveStateToSession();
-            renderChantierLegendFilters();
-            onFiltersUpdated();
-        });
-    }
-
     const resetRangesBtn = document.getElementById("resetRangesBtn");
     if (resetRangesBtn) {
         resetRangesBtn.addEventListener("click", () => {
@@ -384,6 +374,46 @@ function bindSidebarAndImportEvents() {
     if (resetBoBtn) {
         resetBoBtn.addEventListener("click", resetBOAssignmentsOnly);
     }
+}
+
+function updateSelectedCommunesBO(newBO) {
+    if (!AppState.communesData || !Array.isArray(AppState.communesData.features)) return 0;
+
+    const targetBO = String(newBO || DEFAULT_BO).trim() || DEFAULT_BO;
+    const selectedInsees = Array.isArray(AppState.selectedInsees)
+        ? [...AppState.selectedInsees]
+        : (AppState.selectedInsee ? [AppState.selectedInsee] : []);
+
+    let updatedCount = 0;
+
+    AppState.communesData.features.forEach(feature => {
+        const p = feature.properties || (feature.properties = {});
+        const insee = getCommuneInsee(p);
+        if (!selectedInsees.includes(insee)) return;
+
+        if (!p.originalBO) {
+            p.originalBO = p.bo || DEFAULT_BO;
+        }
+        p.bo = targetBO;
+        updatedCount += 1;
+    });
+
+    if (updatedCount === 0) return 0;
+
+    if (!AppState.boList.includes(targetBO)) {
+        AppState.boList.push(targetBO);
+        AppState.boColors[targetBO] = BO_PALETTE[AppState.boList.length % BO_PALETTE.length];
+        AppState.visibleBOs.add(targetBO);
+        if (typeof renderBOLegendFilters === "function") renderBOLegendFilters();
+    }
+
+    saveStateToSession();
+    updateMapStyles({ bringSelectedToFront: true });
+    renderCommuneDetail(getSelectedCommuneFeature());
+    updateStatsPanelAndChart();
+    showSidebarToast(`${updatedCount} commune(s) affectée(s) à ${targetBO}.`);
+
+    return updatedCount;
 }
 
 async function bootstrapCartePage() {
@@ -421,5 +451,6 @@ window.resetBOAssignmentsOnly = resetBOAssignmentsOnly;
 window.onCommuneSelected = onCommuneSelected;
 window.onFiltersUpdated = onFiltersUpdated;
 window.applyBOFromPopup = applyBOFromPopup;
+window.updateSelectedCommunesBO = updateSelectedCommunesBO;
 
 document.addEventListener("DOMContentLoaded", bootstrapCartePage);

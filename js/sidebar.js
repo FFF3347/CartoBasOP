@@ -147,6 +147,39 @@ function renderCommuneDetail(feature) {
         .map(bo => `<option value="${bo}" ${bo === currentBO ? "selected" : ""}>${bo}</option>`)
         .join("");
 
+    const selectedCount = Array.isArray(AppState.selectedInsees)
+        ? AppState.selectedInsees.length
+        : 0;
+
+    let selectedCommunesHtml = "";
+
+    if (selectedCount > 1 && AppState.communesData && Array.isArray(AppState.communesData.features)) {
+        const selectedFeatures = AppState.communesData.features.filter(feature => {
+            const selectedInsee = getCommuneInsee(feature.properties || {});
+            return AppState.selectedInsees.includes(selectedInsee);
+        });
+
+        selectedCommunesHtml = `
+            <div style="margin-top:10px;padding:8px;border:1px solid var(--border-subtle);border-radius:8px;">
+                <div style="font-size:11px;font-weight:700;color:var(--accent-primary);margin-bottom:6px;">
+                    Communes sélectionnées
+                </div>
+                <div style="max-height:150px;overflow:auto;display:flex;flex-direction:column;gap:4px;">
+                    ${selectedFeatures.map(selectedFeature => {
+                        const selectedProps = selectedFeature.properties || {};
+                        const selectedInsee = getCommuneInsee(selectedProps);
+                        const selectedName = getCommuneName(selectedProps);
+                        return `
+                            <button type="button" data-remove-insee="${selectedInsee}" style="text-align:left;padding:5px 7px;border:1px solid var(--border-subtle);border-radius:6px;background:var(--bg-tertiary);color:var(--text-primary);cursor:pointer;">
+                                ${selectedName} <span style="color:var(--text-muted);">(${selectedInsee})</span>
+                            </button>
+                        `;
+                    }).join("")}
+                </div>
+            </div>
+        `;
+    }
+
     box.innerHTML = `
         <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:6px;">
             <div>
@@ -183,11 +216,44 @@ function renderCommuneDetail(feature) {
         applyBtn.addEventListener("click", () => {
             const selectEl = document.getElementById("sidebarBoSelect");
             if (!selectEl) return;
-            if (typeof window.updateCommuneBO === "function") {
+
+            const selectedCount = Array.isArray(AppState.selectedInsees)
+                ? AppState.selectedInsees.length
+                : 0;
+
+            if (selectedCount > 1 && typeof window.updateSelectedCommunesBO === "function") {
+                window.updateSelectedCommunesBO(selectEl.value);
+            } else if (typeof window.updateCommuneBO === "function") {
                 window.updateCommuneBO(insee, selectEl.value);
             }
         });
     }
+
+    box.querySelectorAll("[data-remove-insee]").forEach(button => {
+        button.addEventListener("click", () => {
+            const removeInsee = button.dataset.removeInsee;
+            AppState.selectedInsees = AppState.selectedInsees.filter(value => value !== removeInsee);
+
+            if (AppState.selectedInsees.length === 1) {
+                AppState.selectedInsee = AppState.selectedInsees[0];
+                const remainingFeature = AppState.communesData.features.find(feature =>
+                    getCommuneInsee(feature.properties || {}) === AppState.selectedInsee
+                );
+                saveStateToSession();
+                updateMapStyles({ bringSelectedToFront: true });
+                renderCommuneDetail(remainingFeature || null);
+            } else if (AppState.selectedInsees.length === 0) {
+                AppState.selectedInsee = null;
+                saveStateToSession();
+                updateMapStyles();
+                renderCommuneDetail(null);
+            } else {
+                saveStateToSession();
+                updateMapStyles({ bringSelectedToFront: true });
+                renderCommuneDetail(feature);
+            }
+        });
+    });
 }
 
 function handleCommuneSearchInput(query) {
@@ -258,11 +324,6 @@ function updateStatsPanelAndChart() {
         typeof window.isCommuneVisible === "function" ? window.isCommuneVisible(f.properties || {}) : true
     );
 
-    const modifiedCount = AppState.communesData.features.filter(f => {
-        const p = f.properties || {};
-        return p.originalBO && p.bo && p.bo !== p.originalBO;
-    }).length;
-
     const totalIncidentsVisible = visibleFeatures.reduce((sum, f) => {
         const acc = (f.properties && f.properties.accidents) || {};
         return sum + Object.values(acc).reduce((s, n) => s + Number(n || 0), 0);
@@ -276,6 +337,11 @@ function updateStatsPanelAndChart() {
             return sum + (Number.isFinite(num) ? num : 0);
         }, 0)
         : null;
+
+    const modifiedCount = AppState.communesData.features.filter(f => {
+            const p = f.properties || {};
+            return p.originalBO && p.bo && p.bo !== p.originalBO;
+        }).length;
 
     if (summaryEl) {
         summaryEl.innerHTML = `
@@ -364,9 +430,72 @@ function updateStatsPanelAndChart() {
     });
 }
 
+function renderSelectedCommunesList() {
+    const box = document.getElementById("selectedCommunesBox");
+    if (!box) return;
+
+    const selectedInsees = Array.isArray(AppState.selectedInsees)
+        ? AppState.selectedInsees
+        : [];
+
+    if (selectedInsees.length === 0) {
+        box.style.display = "none";
+        box.innerHTML = "";
+        return;
+    }
+
+    const selectedFeatures = (AppState.communesData?.features || []).filter(feature =>
+        selectedInsees.includes(getCommuneInsee(feature.properties || {}))
+    );
+
+    box.style.display = "block";
+    box.innerHTML = `
+        <div style="font-size:11px;font-weight:700;color:var(--accent-primary);margin-bottom:6px;">
+            Communes sélectionnées (${selectedFeatures.length})
+        </div>
+        <div style="max-height:150px;overflow:auto;display:flex;flex-direction:column;gap:4px;">
+            ${selectedFeatures.map(selectedFeature => {
+                const p = selectedFeature.properties || {};
+                const insee = getCommuneInsee(p);
+                const name = getCommuneName(p);
+                return `
+                    <button type="button" data-remove-selected-insee="${insee}" style="text-align:left;padding:5px 7px;border:1px solid var(--border-subtle);border-radius:6px;background:var(--bg-tertiary);color:var(--text-primary);cursor:pointer;">
+                        ${name} <span style="color:var(--text-muted);">(${insee})</span>
+                    </button>
+                `;
+            }).join("")}
+        </div>
+    `;
+
+    box.querySelectorAll("[data-remove-selected-insee]").forEach(button => {
+        button.addEventListener("click", () => {
+            const removeInsee = button.dataset.removeSelectedInsee;
+            AppState.selectedInsees = AppState.selectedInsees.filter(value => value !== removeInsee);
+
+            if (AppState.selectedInsees.length === 1) {
+                AppState.selectedInsee = AppState.selectedInsees[0];
+            } else if (AppState.selectedInsees.length === 0) {
+                AppState.selectedInsee = null;
+            } else {
+                AppState.selectedInsee = AppState.selectedInsees[AppState.selectedInsees.length - 1];
+            }
+
+            saveStateToSession();
+            updateMapStyles({ bringSelectedToFront: true });
+
+            const selectedFeature = (AppState.communesData?.features || []).find(feature =>
+                getCommuneInsee(feature.properties || {}) === AppState.selectedInsee
+            );
+            renderSelectedCommunesList();
+            renderCommuneDetail(selectedFeature || null);
+        });
+    });
+}
+
 window.showSidebarToast = showSidebarToast;
 window.renderChantierLegendFilters = renderChantierLegendFilters;
 window.renderBOLegendFilters = renderBOLegendFilters;
 window.renderCommuneDetail = renderCommuneDetail;
 window.handleCommuneSearchInput = handleCommuneSearchInput;
 window.updateStatsPanelAndChart = updateStatsPanelAndChart;
+window.renderSelectedCommunesList = renderSelectedCommunesList;

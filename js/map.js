@@ -85,7 +85,9 @@ function getCommuneStyle(feature) {
         : "#1e293b";
 
     const strokeColor = getBOStrokeColor(p.bo);
-    const isSelected = AppState.selectedInsee && p.insee === AppState.selectedInsee;
+    const isSelected = Array.isArray(AppState.selectedInsees)
+        ? AppState.selectedInsees.includes(p.insee)
+        : (AppState.selectedInsee && p.insee === AppState.selectedInsee);
     const isModified = p.originalBO && p.bo !== p.originalBO;
 
     return {
@@ -186,14 +188,34 @@ function renderGeoJSONOnMap(geojson, { fitBounds = true } = {}) {
                 layer.setStyle(getCommuneStyle(feature));
             });
 
-            layer.on("click", () => {
+            layer.on("click", event => {
                 const insee = getCommuneInsee(feature.properties || {});
-                AppState.selectedInsee = insee || null;
+
+                if (!Array.isArray(AppState.selectedInsees)) {
+                    AppState.selectedInsees = [];
+                }
+
+                if (event.originalEvent && event.originalEvent.ctrlKey) {
+                    if (AppState.selectedInsees.includes(insee)) {
+                        AppState.selectedInsees = AppState.selectedInsees.filter(value => value !== insee);
+                    } else {
+                        AppState.selectedInsees.push(insee);
+                    }
+                    AppState.selectedInsee = insee;
+                } else {
+                    AppState.selectedInsees = [insee];
+                    AppState.selectedInsee = insee;
+                }
+
                 saveStateToSession();
                 updateMapStyles({ bringSelectedToFront: true });
 
                 if (typeof window.onCommuneSelected === "function") {
                     window.onCommuneSelected(feature);
+                }
+
+                if (typeof window.renderSelectedCommunesList === "function") {
+                    window.renderSelectedCommunesList();
                 }
             });
         }

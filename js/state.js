@@ -39,6 +39,7 @@ const AppState = {
     incidentData: null,
     currentMetric: null,
     selectedInsee: null,
+    selectedInsees: [],
     boList: [DEFAULT_BO],
     boColors: { [DEFAULT_BO]: "#64748b" },
     visibleBOs: new Set([DEFAULT_BO]),
@@ -127,6 +128,7 @@ function restoreStateFromSession(deptCode) {
         AppState.incidentData = Array.isArray(saved.incidentData) ? saved.incidentData : null;
         AppState.currentMetric = saved.currentMetric || null;
         AppState.selectedInsee = null;
+        AppState.selectedInsees = [];
         AppState.boList = Array.isArray(saved.boList) && saved.boList.length ? saved.boList : [DEFAULT_BO];
         AppState.boColors = saved.boColors && typeof saved.boColors === "object"
             ? saved.boColors
@@ -169,6 +171,7 @@ function resetAppState(deptCode = AppState.deptCode) {
     AppState.incidentData = null;
     AppState.currentMetric = null;
     AppState.selectedInsee = null;
+    AppState.selectedInsees = [];
     AppState.boList = [DEFAULT_BO];
     AppState.boColors = { [DEFAULT_BO]: "#64748b" };
     AppState.visibleBOs = new Set([DEFAULT_BO]);
