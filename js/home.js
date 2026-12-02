@@ -3,9 +3,9 @@
    ========================================================================== */
 
 const DEPARTMENTS_CONFIG = [
-    { code: "40", name: "Landes", communes: 330 },
-    { code: "64", name: "Pyrénées-Atlantiques", communes: 546 },
-    { code: "65", name: "Hautes-Pyrénées", communes: 469 }
+    { code: "40", name: "Landes" },
+    { code: "64", name: "Pyrénées-Atlantiques" },
+    { code: "65", name: "Hautes-Pyrénées" }
 ];
 
 function openMissionsModal() {
@@ -49,7 +49,6 @@ function renderDepartmentCards() {
         card.innerHTML = `
             <div class="dep-number">${dep.code}</div>
             <div class="dep-name">${dep.name}</div>
-            <div class="dep-count">${dep.communes} communes</div>
         `;
 
         card.addEventListener("click", () => selectDepartmentAndNavigate(dep.code));

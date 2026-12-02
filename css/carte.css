@@ -79,6 +79,13 @@ body.carte-page {
     gap: 14px;
 }
 
+#openSidebarBtn {
+    position: fixed;
+    top: 16px;
+    left: 72px;
+
+}
+
 /* Sections de la barre latérale */
 .panel-card {
     background-color: var(--bg-primary);
