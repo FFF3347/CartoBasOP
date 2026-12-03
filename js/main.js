@@ -374,6 +374,15 @@ function bindSidebarAndImportEvents() {
     if (resetBoBtn) {
         resetBoBtn.addEventListener("click", resetBOAssignmentsOnly);
     }
+
+    const spreadBOBtn = document.getElementById("spreadBOBtn");
+    if (spreadBOBtn) {
+        spreadBOBtn.addEventListener("click", () => {
+            if (typeof window.BOSpread === "object") {
+                window.BOSpread.toggle();
+            }
+        });
+    }
 }
 
 function updateSelectedCommunesBO(newBO) {

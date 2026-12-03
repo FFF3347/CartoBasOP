@@ -87,7 +87,7 @@ function getCommuneStyle(feature) {
     const strokeColor = getBOStrokeColor(p.bo);
     const isSelected = Array.isArray(AppState.selectedInsees)
         ? AppState.selectedInsees.includes(p.insee)
-        : (AppState.selectedInsee && p.insee === AppState.selectedInsee);
+        : (AppState.selectedInsee && p.insee === AppState.selectedInSee);
     const isModified = p.originalBO && p.bo !== p.originalBO;
 
     return {
@@ -192,6 +192,11 @@ function renderGeoJSONOnMap(geojson, { fitBounds = true } = {}) {
 
     communesGeoLayer.addTo(map);
 
+    const spreadButton = document.getElementById("spreadBOBtn");
+    if (typeof window.BOSpread === "object") {
+        window.BOSpread.register(communesGeoLayer, map, spreadButton);
+    }
+
     setTimeout(() => {
         map.invalidateSize();
         if (fitBounds && communesGeoLayer && communesGeoLayer.getBounds().isValid()) {
@@ -216,6 +221,10 @@ function updateMapStyles({ bringSelectedToFront = false } = {}) {
             layer.bringToFront();
         }
     });
+
+    if (typeof window.BOSpread === "object") {
+        window.BOSpread.refresh();
+    }
 }
 
 function focusCommuneByInsee(insee, { openPopup = true } = {}) {
