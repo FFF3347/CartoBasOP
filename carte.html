@@ -233,6 +233,15 @@
                     </div>
 
                     <div class="control-row" style="margin-top: 10px;">
+                        <label>Rééquilibrage proposé</label>
+                        <div class="filter-actions">
+                            <button type="button" id="proposeBOBtn" class="btn-primary">✨ Proposer</button>
+                            <button type="button" id="cancelProposalsBtn">Annuler les propositions</button>
+                        </div>
+                        <div id="proposalSummary" class="helper-text"></div>
+                    </div>
+
+                    <div class="control-row" style="margin-top: 10px;">
                         <label>Bases Opérationnelles (bordures)</label>
                         <div class="filter-list" id="boLegendList">
                             <span class="helper-text" style="margin:0;">
@@ -262,6 +271,9 @@
                         <button type="button" class="btn-primary" id="exportBOExcelBtn">
                             💾 Exporter les nouvelles BO (Excel)
                         </button>
+                        <button type="button" id="exportMovesCsvBtn">
+                            📄 Exporter les bascules (CSV)
+                        </button>
                     </div>
                 </section>
             </div>
@@ -281,6 +293,7 @@
 
     
     <script src="js/state.js"></script>
+    <script src="js/bo-propose.js"></script>
     <script src="js/map.js"></script>
     <script src="js/bo-spread.js"></script>
     <script src="js/import-export.js"></script>

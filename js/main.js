@@ -157,6 +157,13 @@ function updateCommuneBO(insee, newBO) {
         feature.properties.originalBO = feature.properties.bo || DEFAULT_BO;
     }
     feature.properties.bo = targetBO;
+    feature.properties.proposalMoved = false;
+    if (targetBO === feature.properties.originalBO) {
+        delete AppState.moves[cleanInsee];
+        delete AppState.proposalMoves[cleanInsee];
+    } else {
+        AppState.moves[cleanInsee] = targetBO;
+    }
     AppState.selectedInsee = cleanInsee;
 
     if (!AppState.boList.includes(targetBO)) {
@@ -181,10 +188,14 @@ function resetBOAssignmentsOnly() {
         const p = feature.properties || {};
         if (p.originalBO && p.bo !== p.originalBO) {
             p.bo = p.originalBO;
+            p.proposalMoved = false;
             restoredCount += 1;
         }
     });
 
+    AppState.moves = {};
+    AppState.proposalMoves = {};
+    AppState.proposalEnclaves = [];
     saveStateToSession();
     updateMapStyles({ bringSelectedToFront: true });
     renderCommuneDetail(getSelectedCommuneFeature());
@@ -195,6 +206,147 @@ function resetBOAssignmentsOnly() {
             ? `${restoredCount} affectation(s) BO restaurée(s) à l'état initial.`
             : "Aucune modification BO à réinitialiser."
     );
+}
+
+function getProposalWeightMode() {
+    if (Array.isArray(AppState.incidentData) && (AppState.matchedIncidentsCount || 0) > 0) {
+        return "incidents";
+    }
+    return "drift";
+}
+
+function getProposalSummaryHtml(mode, metrics, moveCount) {
+    if (!moveCount) {
+        return "Aucune bascule proposée : aucune commune limitrophe ne réduit l’écart.";
+    }
+    const source = mode === "incidents" ? "incidents" : "dérive 2026 projetée − 2024";
+    return `Écart global : ${Math.round(metrics.spreadBefore)} → ${Math.round(metrics.spreadAfter)} · ` +
+        `charge min : ${Math.round(metrics.minBefore)} → ${Math.round(metrics.minAfter)} · ` +
+        `${moveCount} bascule(s) · poids : ${source}`;
+}
+
+function proposeBOAssignments() {
+    const button = document.getElementById("proposeBOBtn");
+    if (button) {
+        button.disabled = true;
+        button.textContent = "Calcul en cours…";
+    }
+
+    setTimeout(() => {
+        try {
+            runProposalCalculation();
+        } catch (err) {
+            console.error("Échec du rééquilibrage BO:", err);
+            showSidebarToast("Erreur pendant la proposition : " + (err.message || err));
+        } finally {
+            if (button) {
+                button.disabled = false;
+                button.textContent = "✨ Proposer";
+            }
+        }
+    }, 20);
+}
+
+function runProposalCalculation() {
+    if (!AppState.communesData || !Array.isArray(AppState.communesData.features)) {
+        showSidebarToast("Aucune donnée communale disponible.");
+        return;
+    }
+
+    const mode = getProposalWeightMode();
+    const weights = window.BOPropose.calculateWeights(AppState.communesData.features, mode);
+    const hasWeightData = Array.from(weights.values()).some(value => value !== 0);
+
+    if (!hasWeightData) {
+        const message = mode === "incidents"
+            ? "Aucune donnée d’incidents n’est disponible."
+            : "Aucune donnée de dérive n’est chargée (travaux2026Projete / travaux2024).";
+        const summary = document.getElementById("proposalSummary");
+        if (summary) summary.textContent = message;
+        showSidebarToast(message);
+        return;
+    }
+
+    const adjacency = AppState.proposalAdjacency instanceof Map
+        ? AppState.proposalAdjacency
+        : window.BOPropose.buildAdjacency(AppState.communesData.features);
+    AppState.proposalAdjacency = adjacency;
+
+    const assignment = new Map();
+    AppState.communesData.features.forEach(feature => {
+        const p = feature.properties || {};
+        const insee = getCommuneInsee(p);
+        if (insee) assignment.set(insee, p.bo || DEFAULT_BO);
+    });
+
+    const result = window.BOPropose.runBalance({
+        weights,
+        assignment,
+        boNames: AppState.boList,
+        adjacency,
+        maxIterations: 400
+    });
+
+    result.moves.forEach(move => {
+        const feature = AppState.communesData.features.find(f => getCommuneInsee(f.properties || {}) === move.insee);
+        if (!feature) return;
+        const p = feature.properties || (feature.properties = {});
+        p.originalBO = p.originalBO || move.from;
+        p.bo = move.to;
+        p.proposalMoved = true;
+        AppState.moves[move.insee] = move.to;
+        AppState.proposalMoves[move.insee] = move.to;
+    });
+
+    AppState.communesData.features.forEach(feature => {
+        const p = feature.properties || {};
+        const insee = getCommuneInsee(p);
+        if (AppState.moves[insee] === p.originalBO) {
+            delete AppState.moves[insee];
+            p.proposalMoved = false;
+        }
+    });
+
+    AppState.proposalEnclaves = window.BOPropose.enclaveList(result.assignment, adjacency);
+    saveStateToSession();
+    updateMapStyles({ bringSelectedToFront: true });
+    updateStatsPanelAndChart();
+    renderCommuneDetail(getSelectedCommuneFeature());
+
+    const summary = document.getElementById("proposalSummary");
+    const summaryText = getProposalSummaryHtml(mode, result.metrics, result.moves.length);
+    if (summary) summary.textContent = summaryText;
+
+    if (typeof window.BOSpread === "object") window.BOSpread.refresh();
+    showSidebarToast(summaryText, 5200);
+}
+
+function cancelBOProposals() {
+    if (!AppState.communesData || !Array.isArray(AppState.communesData.features)) return;
+    let restored = 0;
+
+    AppState.communesData.features.forEach(feature => {
+        const p = feature.properties || {};
+        const insee = getCommuneInsee(p);
+        if (Object.prototype.hasOwnProperty.call(AppState.proposalMoves, insee)) {
+            p.bo = p.originalBO || p.bo;
+            p.proposalMoved = false;
+            restored += 1;
+            delete AppState.moves[insee];
+        }
+    });
+
+    Object.keys(AppState.proposalMoves).forEach(insee => {
+        delete AppState.moves[insee];
+    });
+    AppState.proposalMoves = {};
+    AppState.proposalEnclaves = [];
+    saveStateToSession();
+    updateMapStyles({ bringSelectedToFront: true });
+    updateStatsPanelAndChart();
+    renderCommuneDetail(getSelectedCommuneFeature());
+    if (typeof window.BOSpread === "object") window.BOSpread.refresh();
+    showSidebarToast(restored ? `${restored} proposition(s) annulée(s).` : "Aucune proposition à annuler.");
 }
 
 function onCommuneSelected(feature) {
@@ -375,6 +527,18 @@ function bindSidebarAndImportEvents() {
         resetBoBtn.addEventListener("click", resetBOAssignmentsOnly);
     }
 
+    const exportMovesCsvBtn = document.getElementById("exportMovesCsvBtn");
+    if (exportMovesCsvBtn) {
+        exportMovesCsvBtn.addEventListener("click", () => {
+            try {
+                exportMovedCommunesCSV();
+                showSidebarToast("Export CSV des bascules téléchargé.");
+            } catch (err) {
+                showSidebarToast(err.message || "Export CSV impossible.");
+            }
+        });
+    }
+
     const spreadBOBtn = document.getElementById("spreadBOBtn");
     if (spreadBOBtn) {
         spreadBOBtn.addEventListener("click", () => {
@@ -383,6 +547,12 @@ function bindSidebarAndImportEvents() {
             }
         });
     }
+
+    const proposeBOBtn = document.getElementById("proposeBOBtn");
+    if (proposeBOBtn) proposeBOBtn.addEventListener("click", proposeBOAssignments);
+
+    const cancelProposalsBtn = document.getElementById("cancelProposalsBtn");
+    if (cancelProposalsBtn) cancelProposalsBtn.addEventListener("click", cancelBOProposals);
 }
 
 function updateSelectedCommunesBO(newBO) {
@@ -461,5 +631,7 @@ window.onCommuneSelected = onCommuneSelected;
 window.onFiltersUpdated = onFiltersUpdated;
 window.applyBOFromPopup = applyBOFromPopup;
 window.updateSelectedCommunesBO = updateSelectedCommunesBO;
+window.proposeBOAssignments = proposeBOAssignments;
+window.cancelBOProposals = cancelBOProposals;
 
 document.addEventListener("DOMContentLoaded", bootstrapCartePage);

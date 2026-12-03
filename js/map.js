@@ -89,10 +89,11 @@ function getCommuneStyle(feature) {
         ? AppState.selectedInsees.includes(p.insee)
         : (AppState.selectedInsee && p.insee === AppState.selectedInSee);
     const isModified = p.originalBO && p.bo !== p.originalBO;
+    const isMoved = p.proposalMoved === true;
 
     return {
         fillColor,
-        color: isSelected ? "#ffffff" : strokeColor,
+        color: isSelected ? "#ffffff" : (isMoved ? "#fbbf24" : strokeColor),
         weight: isSelected ? 4 : (isModified ? 3.5 : 2.2),
         opacity: 1,
         fillOpacity: isSelected ? 0.96 : 0.85,
@@ -120,6 +121,7 @@ function buildCommunePopupHtml(feature) {
             <h3>${nom}</h3>
             <div><b>INSEE :</b> ${insee || "—"}</div>
             <div><b>Base Opérationnelle :</b> ${currentBO}</div>
+            ${p.originalBO && p.originalBO !== currentBO ? `<div><b>BO d’origine :</b> ${p.originalBO}</div>` : ""}
             ${metricHtml ? `<hr style="border-color:rgba(148,163,184,0.2);margin:8px 0;">${metricHtml}` : ""}
         </div>
     `;

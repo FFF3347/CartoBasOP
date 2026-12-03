@@ -43,7 +43,11 @@ const AppState = {
     boList: [DEFAULT_BO],
     boColors: { [DEFAULT_BO]: "#64748b" },
     visibleBOs: new Set([DEFAULT_BO]),
-    visibleRangesChantier: new Set(DEFAULT_RANGES_CHANTIER.map(r => r.key))
+    visibleRangesChantier: new Set(DEFAULT_RANGES_CHANTIER.map(r => r.key)),
+    moves: {},
+    proposalMoves: {},
+    proposalAdjacency: null,
+    proposalEnclaves: []
 };
 
 function getStorageKey(deptCode = AppState.deptCode) {
@@ -104,7 +108,9 @@ function saveStateToSession() {
             boList: AppState.boList,
             boColors: AppState.boColors,
             visibleBOs: Array.from(AppState.visibleBOs),
-            visibleRangesChantier: Array.from(AppState.visibleRangesChantier)
+            visibleRangesChantier: Array.from(AppState.visibleRangesChantier),
+            moves: AppState.moves,
+            proposalMoves: AppState.proposalMoves
         };
         sessionStorage.setItem(getStorageKey(AppState.deptCode), JSON.stringify(payload));
     } catch (err) {
@@ -145,6 +151,19 @@ function restoreStateFromSession(deptCode) {
                 ? saved.visibleRangesChantier
                 : DEFAULT_RANGES_CHANTIER.map(r => r.key)
         );
+        AppState.moves = saved.moves && typeof saved.moves === "object" ? saved.moves : {};
+        AppState.proposalMoves = saved.proposalMoves && typeof saved.proposalMoves === "object" ? saved.proposalMoves : {};
+
+        AppState.communesData.features.forEach(feature => {
+            const p = feature.properties || (feature.properties = {});
+            const insee = getCommuneInsee(p);
+            if (!p.originalBO) p.originalBO = p.bo || DEFAULT_BO;
+            const targetBO = AppState.moves[insee];
+            if (typeof targetBO === "string" && AppState.boList.includes(targetBO)) {
+                p.bo = targetBO;
+                p.proposalMoved = true;
+            }
+        });
 
         return true;
     } catch (err) {
@@ -176,6 +195,10 @@ function resetAppState(deptCode = AppState.deptCode) {
     AppState.boColors = { [DEFAULT_BO]: "#64748b" };
     AppState.visibleBOs = new Set([DEFAULT_BO]);
     AppState.visibleRangesChantier = new Set(DEFAULT_RANGES_CHANTIER.map(r => r.key));
+    AppState.moves = {};
+    AppState.proposalMoves = {};
+    AppState.proposalAdjacency = null;
+    AppState.proposalEnclaves = [];
     clearSessionState(deptCode);
 }
 

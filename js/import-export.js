@@ -107,6 +107,14 @@ function mergeChantiersIntoCommunes() {
         metricCols.forEach(col => {
             p[col] = match ? match[col] : null;
         });
+
+        const historicalCol = metricCols.find(col => String(col).trim().toLowerCase() === "2024")
+            || metricCols.find(col => String(col).toLowerCase().includes("2024"));
+        const projectedCol = metricCols.find(col => String(col).trim().toLowerCase().includes("2026") && String(col).toLowerCase().includes("projet"))
+            || metricCols.find(col => String(col).trim().toLowerCase() === "2026");
+
+        if (historicalCol) p.travaux2024 = match ? match[historicalCol] : null;
+        if (projectedCol) p.travaux2026Projete = match ? match[projectedCol] : null;
     });
 
     if (!AppState.currentMetric || !metricCols.includes(AppState.currentMetric)) {
@@ -370,6 +378,51 @@ function exportNewBOsExcel() {
     XLSX.writeFile(workbook, `affectations_bo${depSuffix}.xlsx`);
 }
 
+function exportMovedCommunesCSV() {
+    if (!AppState.communesData || !Array.isArray(AppState.communesData.features)) {
+        throw new Error("Aucune donnée de communes à exporter.");
+    }
+
+    const rows = AppState.communesData.features
+        .filter(feature => {
+            const p = feature.properties || {};
+            return p.originalBO && p.bo && p.bo !== p.originalBO;
+        })
+        .map(feature => {
+            const p = feature.properties || {};
+            const insee = getCommuneInsee(p);
+            const parseChantierValue = value => {
+                if (value === null || value === undefined || value === "") return null;
+                const normalized = String(value).trim().replace(/\s/g, "").replace(",", ".");
+                const number = Number(normalized);
+                return Number.isFinite(number) && number > 0 ? number : null;
+            };
+            const projected = parseChantierValue(p.travaux2026Projete ?? p["2026 projeté"] ?? p["2026 projetée"] ?? p["2026 projete"] ?? p["2026"]);
+            const historical = parseChantierValue(p.travaux2024 ?? p["2024"]);
+            const drift = projected !== null && historical !== null ? projected - historical : 0;
+            const incidents = Object.values(p.accidents || {})
+                .reduce((sum, value) => sum + (Number(value) || 0), 0);
+            return {
+                INSEE: insee,
+                Commune: getCommuneName(p),
+                "BO origine": p.originalBO,
+                "BO cible": p.bo,
+                "Dérive": Array.isArray(AppState.incidentData) ? incidents : drift,
+                Enclave: Array.isArray(AppState.proposalEnclaves) && AppState.proposalEnclaves.includes(insee) ? "oui" : "non"
+            };
+        });
+
+    if (rows.length === 0) throw new Error("Aucune commune basculée à exporter.");
+
+    const headers = ["INSEE", "Commune", "BO origine", "BO cible", "Dérive", "Enclave"];
+    const escapeCsv = value => `"${String(value ?? "").replace(/"/g, '""')}"`;
+    const csvRows = [headers.map(escapeCsv).join(";")];
+    rows.forEach(row => csvRows.push(headers.map(header => escapeCsv(row[header])).join(";")));
+
+    const depSuffix = AppState.deptCode ? `_${AppState.deptCode}` : "";
+    triggerDownload("\ufeff" + csvRows.join("\r\n"), `bascules_bo${depSuffix}.csv`, "text/csv;charset=utf-8");
+}
+
 window.readSpreadsheetFile = readSpreadsheetFile;
 window.rebuildBOListFromData = rebuildBOListFromData;
 window.getChantierMetricColumns = getChantierMetricColumns;
@@ -381,3 +434,4 @@ window.handleBOFileImport = handleBOFileImport;
 window.handleIncidentFileImport = handleIncidentFileImport;
 window.handleGeoJSONFileImport = handleGeoJSONFileImport;
 window.exportNewBOsExcel = exportNewBOsExcel;
+window.exportMovedCommunesCSV = exportMovedCommunesCSV;
