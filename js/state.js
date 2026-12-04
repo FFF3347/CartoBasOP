@@ -47,7 +47,8 @@ const AppState = {
     moves: {},
     proposalMoves: {},
     proposalAdjacency: null,
-    proposalEnclaves: []
+    proposalEnclaves: [],
+    matchedIncidentsCount: 0
 };
 
 function getStorageKey(deptCode = AppState.deptCode) {
@@ -110,10 +111,30 @@ function saveStateToSession() {
             visibleBOs: Array.from(AppState.visibleBOs),
             visibleRangesChantier: Array.from(AppState.visibleRangesChantier),
             moves: AppState.moves,
-            proposalMoves: AppState.proposalMoves
+            proposalMoves: AppState.proposalMoves,
+            matchedIncidentsCount: AppState.matchedIncidentsCount ?? 0
         };
         sessionStorage.setItem(getStorageKey(AppState.deptCode), JSON.stringify(payload));
     } catch (err) {
+        if (err && err.name === "QuotaExceededError") {
+            try {
+                const essentialPayload = {
+                    deptCode: AppState.deptCode,
+                    geoSource: AppState.geoSource,
+                    communesData: AppState.communesData,
+                    incidentData: AppState.incidentData,
+                    matchedIncidentsCount: AppState.matchedIncidentsCount ?? 0,
+                    boList: AppState.boList,
+                    boColors: AppState.boColors,
+                    moves: AppState.moves,
+                    proposalMoves: AppState.proposalMoves
+                };
+                sessionStorage.setItem(getStorageKey(AppState.deptCode), JSON.stringify(essentialPayload));
+                return;
+            } catch (fallbackErr) {
+                console.warn("Impossible d'enregistrer même l'état essentiel dans sessionStorage :", fallbackErr);
+            }
+        }
         console.warn("Impossible d'enregistrer l'état dans sessionStorage :", err);
     }
 }
@@ -153,6 +174,10 @@ function restoreStateFromSession(deptCode) {
         );
         AppState.moves = saved.moves && typeof saved.moves === "object" ? saved.moves : {};
         AppState.proposalMoves = saved.proposalMoves && typeof saved.proposalMoves === "object" ? saved.proposalMoves : {};
+        AppState.matchedIncidentsCount = Number(saved.matchedIncidentsCount) || 0;
+        if (typeof window.mergeIncidentsIntoCommunes === "function" && AppState.incidentData) {
+            window.mergeIncidentsIntoCommunes();
+        }
 
         AppState.communesData.features.forEach(feature => {
             const p = feature.properties || (feature.properties = {});
@@ -201,6 +226,7 @@ function resetAppState(deptCode = AppState.deptCode) {
     AppState.proposalMoves = {};
     AppState.proposalAdjacency = null;
     AppState.proposalEnclaves = [];
+    AppState.matchedIncidentsCount = 0;
     clearSessionState(deptCode);
 }
 

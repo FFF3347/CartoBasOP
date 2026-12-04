@@ -4,6 +4,7 @@
 
 let leafletMap = null;
 let communesGeoLayer = null;
+let incidentMarkerLayer = null;
 
 function initMap() {
     if (leafletMap) {
@@ -193,6 +194,7 @@ function renderGeoJSONOnMap(geojson, { fitBounds = true } = {}) {
     });
 
     communesGeoLayer.addTo(map);
+    updateIncidentMarkers();
 
     const spreadButton = document.getElementById("spreadBOBtn");
     if (typeof window.BOSpread === "object") {
@@ -227,6 +229,8 @@ function updateMapStyles({ bringSelectedToFront = false } = {}) {
     if (typeof window.BOSpread === "object") {
         window.BOSpread.refresh();
     }
+
+    updateIncidentMarkers();
 }
 
 function focusCommuneByInsee(insee, { openPopup = true } = {}) {
@@ -264,6 +268,82 @@ function focusCommuneByInsee(insee, { openPopup = true } = {}) {
     return targetFeature;
 }
 
+function getCommuneIncidentCount(feature) {
+    const accidents = (feature && feature.properties && feature.properties.accidents) || {};
+    return Object.values(accidents).reduce((sum, value) => sum + (Number(value) || 0), 0);
+}
+
+function updateIncidentMarkers() {
+    const map = initMap();
+
+    if (incidentMarkerLayer) {
+        map.removeLayer(incidentMarkerLayer);
+        incidentMarkerLayer = null;
+    }
+
+    if (!AppState.communesData || !Array.isArray(AppState.communesData.features)) return;
+
+    incidentMarkerLayer = L.layerGroup();
+
+    if (!Array.isArray(AppState.incidentData) || typeof proj4 === "undefined" || typeof turf === "undefined") {
+        incidentMarkerLayer.addTo(map);
+        return;
+    }
+
+    AppState.incidentData.forEach(row => {
+        const rawLon = String(row["Longitude X"] ?? "").replace(/\s/g, "").replace(",", ".");
+        const rawLat = String(row["Latitude Y"] ?? "").replace(/\s/g, "").replace(",", ".");
+        const lonVal = Number(rawLon);
+        const latVal = Number(rawLat);
+
+        if (!Number.isFinite(lonVal) || !Number.isFinite(latVal) || lonVal === 0 || latVal === 0) return;
+
+        let wgsCoords;
+        try {
+            wgsCoords = proj4("EPSG:27572", "EPSG:4326", [lonVal, latVal]);
+        } catch (err) {
+            return;
+        }
+
+        const [wgsLon, wgsLat] = wgsCoords;
+        if (!Number.isFinite(wgsLon) || !Number.isFinite(wgsLat)) return;
+
+        const dateVal = row["Date-heure"];
+        if (!dateVal) return;
+
+        const parsedDate = new Date(dateVal);
+        if (Number.isNaN(parsedDate.getTime()) && !String(dateVal).split(" ")[0].split("/")[2]) return;
+
+        const point = turf.point([wgsLon, wgsLat]);
+
+        for (const feature of AppState.communesData.features) {
+            try {
+                if (!turf.booleanPointInPolygon(point, feature)) continue;
+
+                const props = feature.properties || {};
+                if (!isCommuneVisible(props)) break;
+
+                const marker = L.marker([wgsLat, wgsLon], {
+                    interactive: false,
+                    keyboard: false,
+                    icon: L.divIcon({
+                        className: "incident-bolt-marker",
+                        html: '<span aria-hidden="true">⚡</span>',
+                        iconSize: [18, 18],
+                        iconAnchor: [9, 9]
+                    })
+                });
+                marker.addTo(incidentMarkerLayer);
+                break;
+            } catch (err) {
+                // Ignore une géométrie invalide.
+            }
+        }
+    });
+
+    incidentMarkerLayer.addTo(map);
+}
+
 window.initMap = initMap;
 window.getChantierRangeObject = getChantierRangeObject;
 window.getChantierRangeKey = getChantierRangeKey;
@@ -275,3 +355,4 @@ window.refreshCommunePopup = refreshCommunePopup;
 window.renderGeoJSONOnMap = renderGeoJSONOnMap;
 window.updateMapStyles = updateMapStyles;
 window.focusCommuneByInsee = focusCommuneByInsee;
+window.updateIncidentMarkers = updateIncidentMarkers;

@@ -447,6 +447,9 @@ function bindSidebarAndImportEvents() {
                 renderChantierLegendFilters();
                 renderBOLegendFilters();
                 renderGeoJSONOnMap(json, { fitBounds: true });
+                if (typeof window.updateIncidentMarkers === "function") {
+                    window.updateIncidentMarkers();
+                }
                 updateStatsPanelAndChart();
                 renderCommuneDetail(getSelectedCommuneFeature());
                 showSidebarToast("Fichier GeoJSON chargé sur la carte.");
@@ -607,13 +610,20 @@ async function bootstrapCartePage() {
     try {
         const result = await initDepartmentState(depCode);
         updateDepartmentHeader(result.source);
-        refreshImportStatusBadges();
-        refreshMetricSelect();
-        renderChantierLegendFilters();
-        renderBOLegendFilters();
+
+        if (result.restored && Array.isArray(AppState.incidentData) && typeof window.mergeIncidentsIntoCommunes === "function") {
+            window.mergeIncidentsIntoCommunes();
+            saveStateToSession();
+        }
+
         renderGeoJSONOnMap(result.data, { fitBounds: true });
-        renderCommuneDetail(getSelectedCommuneFeature());
+        refreshImportStatusBadges();
+        if (typeof window.updateIncidentMarkers === "function") {
+            window.updateIncidentMarkers();
+            setTimeout(window.updateIncidentMarkers, 120);
+        }
         updateStatsPanelAndChart();
+        renderCommuneDetail(getSelectedCommuneFeature());
 
         if (result.source === "fallback") {
             showSidebarToast("Hors ligne ou API indisponible : secours local chargé.");
