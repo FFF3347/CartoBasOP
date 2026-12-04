@@ -297,6 +297,8 @@ function updateIncidentMarkers() {
         return;
     }
 
+    const placedCoordinates = new Map();
+
     AppState.incidentData.forEach(row => {
         const rawLon = String(row["Longitude X"] ?? "").replace(/\s/g, "").replace(",", ".");
         const rawLat = String(row["Latitude Y"] ?? "").replace(/\s/g, "").replace(",", ".");
@@ -334,7 +336,23 @@ function updateIncidentMarkers() {
                 const props = feature.properties || {};
                 if (!isCommuneVisible(props)) break;
 
-                const marker = L.marker([wgsLat, wgsLon], {
+                const coordinateKey = `${wgsLat.toFixed(7)}|${wgsLon.toFixed(7)}|${getCommuneInsee(props)}`;
+                const coordinateIndex = placedCoordinates.get(coordinateKey) || 0;
+                placedCoordinates.set(coordinateKey, coordinateIndex + 1);
+
+                const centerPoint = map.latLngToContainerPoint([wgsLat, wgsLon]);
+                const angle = coordinateIndex * 2.399;
+                const ring = Math.floor(coordinateIndex / 6);
+                const radius = 16 + ring * 12;
+                const offsetPoint = coordinateIndex === 0
+                    ? centerPoint
+                    : L.point(
+                        centerPoint.x + Math.cos(angle) * radius,
+                        centerPoint.y + Math.sin(angle) * radius
+                    );
+                const markerLatLng = map.containerPointToLatLng(offsetPoint);
+
+                const marker = L.marker(markerLatLng, {
                     interactive: false,
                     keyboard: false,
                     icon: L.divIcon({
