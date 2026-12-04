@@ -158,9 +158,9 @@ function updateCommuneBO(insee, newBO) {
     }
     feature.properties.bo = targetBO;
     feature.properties.proposalMoved = false;
+    delete AppState.proposalMoves[cleanInsee];
     if (targetBO === feature.properties.originalBO) {
         delete AppState.moves[cleanInsee];
-        delete AppState.proposalMoves[cleanInsee];
     } else {
         AppState.moves[cleanInsee] = targetBO;
     }

@@ -349,7 +349,7 @@ function updateStatsPanelAndChart() {
                 <div class="badge">Communes visibles : ${visibleFeatures.length}</div>
                 <div class="badge">Incidents : ${totalIncidentsVisible}</div>
                 <div class="badge">${activeMetric ? `${activeMetric} : ${Math.round(totalActiveMetric)}` : "Indicateur : —"}</div>
-                <div class="badge">BO modifiées : ${modifiedCount}</div>
+                <div class="badge">Communes modifiées : ${modifiedCount}</div>
             </div>
         `;
     }

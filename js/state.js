@@ -161,7 +161,9 @@ function restoreStateFromSession(deptCode) {
             const targetBO = AppState.moves[insee];
             if (typeof targetBO === "string" && AppState.boList.includes(targetBO)) {
                 p.bo = targetBO;
-                p.proposalMoved = true;
+                p.proposalMoved = AppState.proposalMoves[insee] === targetBO;
+            } else {
+                p.proposalMoved = false;
             }
         });
 
