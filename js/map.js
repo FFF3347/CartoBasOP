@@ -5,6 +5,7 @@
 let leafletMap = null;
 let communesGeoLayer = null;
 let incidentMarkerLayer = null;
+let incidentPointCache = new Map();
 
 function initMap() {
     if (leafletMap) {
@@ -179,7 +180,11 @@ function renderGeoJSONOnMap(geojson, { fitBounds = true } = {}) {
                     AppState.selectedInsee = insee;
                 }
 
-                saveStateToSession();
+                if (typeof window.scheduleStateSave === "function") {
+                    window.scheduleStateSave();
+                } else {
+                    saveStateToSession();
+                }
                 updateMapStyles({ bringSelectedToFront: true });
 
                 if (typeof window.onCommuneSelected === "function") {
@@ -209,7 +214,7 @@ function renderGeoJSONOnMap(geojson, { fitBounds = true } = {}) {
     }, 80);
 }
 
-function updateMapStyles({ bringSelectedToFront = false } = {}) {
+function updateMapStyles({ bringSelectedToFront = false, refreshIncidents = false } = {}) {
     if (!communesGeoLayer) return;
 
     communesGeoLayer.eachLayer(layer => {
@@ -230,7 +235,9 @@ function updateMapStyles({ bringSelectedToFront = false } = {}) {
         window.BOSpread.refresh();
     }
 
-    updateIncidentMarkers();
+    if (refreshIncidents) {
+        updateIncidentMarkers();
+    }
 }
 
 function focusCommuneByInsee(insee, { openPopup = true } = {}) {
@@ -298,11 +305,15 @@ function updateIncidentMarkers() {
 
         if (!Number.isFinite(lonVal) || !Number.isFinite(latVal) || lonVal === 0 || latVal === 0) return;
 
-        let wgsCoords;
-        try {
-            wgsCoords = proj4("EPSG:27572", "EPSG:4326", [lonVal, latVal]);
-        } catch (err) {
-            return;
+        const cacheKey = `${lonVal}|${latVal}`;
+        let wgsCoords = incidentPointCache.get(cacheKey);
+        if (!wgsCoords) {
+            try {
+                wgsCoords = proj4("EPSG:27572", "EPSG:4326", [lonVal, latVal]);
+                incidentPointCache.set(cacheKey, wgsCoords);
+            } catch (err) {
+                return;
+            }
         }
 
         const [wgsLon, wgsLat] = wgsCoords;

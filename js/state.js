@@ -282,6 +282,16 @@ async function initDepartmentState(depCode, { forceReload = false } = {}) {
     };
 }
 
+let stateSaveTimer = null;
+
+function scheduleStateSave(delay = 180) {
+    if (stateSaveTimer) clearTimeout(stateSaveTimer);
+    stateSaveTimer = setTimeout(() => {
+        stateSaveTimer = null;
+        saveStateToSession();
+    }, delay);
+}
+
 window.DEFAULT_RANGES_CHANTIER = DEFAULT_RANGES_CHANTIER;
 window.BO_PALETTE = BO_PALETTE;
 window.DEFAULT_BO = DEFAULT_BO;
@@ -295,3 +305,4 @@ window.clearSessionState = clearSessionState;
 window.resetAppState = resetAppState;
 window.fetchDepartmentGeoJSONWithFallback = fetchDepartmentGeoJSONWithFallback;
 window.initDepartmentState = initDepartmentState;
+window.scheduleStateSave = scheduleStateSave;
