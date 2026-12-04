@@ -341,6 +341,8 @@ function cancelBOProposals() {
     });
     AppState.proposalMoves = {};
     AppState.proposalEnclaves = [];
+    const summary = document.getElementById("proposalSummary");
+    if (summary) summary.textContent = "";
     saveStateToSession();
     updateMapStyles({ bringSelectedToFront: true });
     updateStatsPanelAndChart();
