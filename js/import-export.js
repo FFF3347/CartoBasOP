@@ -235,12 +235,7 @@ async function handleIncidentFileImport(file) {
     rows = rows.filter(
         row => String(row["Coordonnées X/Y renseignées"] ?? "").trim().toLowerCase() === "oui"
     );
-    AppState.incidentData = rows.map(row => ({
-        "Longitude X": row["Longitude X"] ?? "",
-        "Latitude Y": row["Latitude Y"] ?? "",
-        "Date-heure": row["Date-heure"] ?? "",
-        "Coordonnées X/Y renseignées": row["Coordonnées X/Y renseignées"] ?? "oui"
-    }));
+    AppState.incidentData = rows.map(row => ({ ...row }));
     mergeIncidentsIntoCommunes();
     saveStateToSession();
     return AppState.incidentData;

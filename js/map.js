@@ -6,6 +6,7 @@ let leafletMap = null;
 let communesGeoLayer = null;
 let incidentMarkerLayer = null;
 let incidentPointCache = new Map();
+let incidentHighlightedMarker = null;
 
 function initMap() {
     if (leafletMap) {
@@ -280,6 +281,74 @@ function getCommuneIncidentCount(feature) {
     return Object.values(accidents).reduce((sum, value) => sum + (Number(value) || 0), 0);
 }
 
+function escapeIncidentHtml(value) {
+    return String(value ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#039;");
+}
+
+function getIncidentField(incident, patterns) {
+    const keys = Object.keys(incident || {});
+    const key = keys.find(candidate => patterns.some(pattern => pattern.test(candidate)));
+    return key ? incident[key] : "";
+}
+
+function formatIncidentDate(value) {
+    if (!value) return "—";
+    const text = String(value).trim();
+    const slashMatch = text.match(/^(\d{1,2})[\/-](\d{1,2})[\/-](\d{2,4})(?:\s|$)/);
+    if (slashMatch) {
+        const day = slashMatch[1].padStart(2, "0");
+        const month = slashMatch[2].padStart(2, "0");
+        const year = slashMatch[3].length === 2 ? `20${slashMatch[3]}` : slashMatch[3];
+        return `${day}/${month}/${year}`;
+    }
+    const date = new Date(text);
+    if (!Number.isNaN(date.getTime())) {
+        return `${String(date.getDate()).padStart(2, "0")}/${String(date.getMonth() + 1).padStart(2, "0")}/${date.getFullYear()}`;
+    }
+    return text;
+}
+
+function formatIncidentRegime(value) {
+    const text = String(value ?? "").trim().toUpperCase();
+    const labels = { I: "I — Isolé", E: "E — Exceptionnel", S: "S — Simultané" };
+    return labels[text] || (text || "—");
+}
+
+function incidentTooltipHtml(incident, boName) {
+    const bie = getIncidentField(incident, [/^numéro bie$/i, /^numero bie$/i]);
+    const date = getIncidentField(incident, [/^date-heure$/i]);
+    const depart = getIncidentField(incident, [/^départ hta$/i, /^depart hta$/i]);
+    const regime = getIncidentField(incident, [/^régime d['’]incident$/i, /^regime d['’]incident$/i]);
+    const clients = getIncidentField(incident, [/^nb clients coupés au déclenchement$/i, /^nb clients coupes au declenchement$/i]);
+    const insee = getIncidentField(incident, [/^code de commune insee$/i]);
+
+    console.log(incident)
+
+    const fields = [
+        ["Numéro BIE", bie || "—"],
+        ["Date", formatIncidentDate(date)],
+        ["Départ HTA", depart || "—"],
+        ["Régime", formatIncidentRegime(regime)],
+        ["Clients coupés", clients || "—"],
+        ["INSEE", insee || "—"]
+    ];
+
+    const boLine = boName
+        ? `<div style="margin:2px 0 5px;"><span style="color:#94a3b8;">BO :</span> <span style="color:#cbd5e1;">${escapeIncidentHtml(boName)}</span></div>`
+        : "";
+
+    const rows = fields.map(([label, value]) =>
+        `<div style="margin:2px 0;"><span style="color:#94a3b8;">${escapeIncidentHtml(label)} :</span> <span style="color:#cbd5e1;">${escapeIncidentHtml(value)}</span></div>`
+    ).join("");
+
+    return `<div style="font-size:12px;line-height:1.45;"><div style="font-weight:800;color:#67e8f9;margin-bottom:4px;">Incident</div>${boLine}${rows}</div>`;
+}
+
 function updateIncidentMarkers() {
     const map = initMap();
 
@@ -353,8 +422,9 @@ function updateIncidentMarkers() {
                 const markerLatLng = map.containerPointToLatLng(offsetPoint);
 
                 const marker = L.marker(markerLatLng, {
-                    interactive: false,
-                    keyboard: false,
+                    interactive: true,
+                    keyboard: true,
+                    bubblingMouseEvents: false,
                     icon: L.divIcon({
                         className: "incident-bolt-marker",
                         html: '<span aria-hidden="true">⚡</span>',
@@ -362,6 +432,45 @@ function updateIncidentMarkers() {
                         iconAnchor: [9, 9]
                     })
                 });
+
+                const insee = getCommuneInsee(props);
+                const currentFeature = AppState.communesData.features.find(feature => getCommuneInsee(feature.properties || {}) === insee);
+                const currentBO = currentFeature ? (currentFeature.properties.bo || DEFAULT_BO) : (props.bo || DEFAULT_BO);
+
+                marker.bindTooltip(incidentTooltipHtml(row, currentBO), {
+                    sticky: true,
+                    direction: "top",
+                    offset: [10, -10],
+                    opacity: 1,
+                    className: "incident-tip"
+                });
+
+                const highlightMarker = () => {
+                    if (incidentHighlightedMarker && incidentHighlightedMarker !== marker) {
+                        incidentHighlightedMarker.getElement()?.classList.remove("is-highlighted");
+                    }
+                    incidentHighlightedMarker = marker;
+                    marker.getElement()?.classList.add("is-highlighted");
+
+                    if (communesGeoLayer) {
+                        communesGeoLayer.eachLayer(layer => {
+                            if (layer.getTooltip && layer.getTooltip()) layer.closeTooltip();
+                        });
+                    }
+                };
+
+                const clearMarkerHighlight = () => {
+                    marker.getElement()?.classList.remove("is-highlighted");
+                    if (incidentHighlightedMarker === marker) incidentHighlightedMarker = null;
+                };
+
+                marker.on("mouseover", highlightMarker);
+                marker.on("mouseout", clearMarkerHighlight);
+                marker.on("click", () => {
+                    highlightMarker();
+                    marker.openTooltip();
+                });
+
                 marker.addTo(incidentMarkerLayer);
                 break;
             } catch (err) {
@@ -385,3 +494,4 @@ window.renderGeoJSONOnMap = renderGeoJSONOnMap;
 window.updateMapStyles = updateMapStyles;
 window.focusCommuneByInsee = focusCommuneByInsee;
 window.updateIncidentMarkers = updateIncidentMarkers;
+window.incidentTooltipHtml = incidentTooltipHtml;

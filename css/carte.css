@@ -327,6 +327,32 @@ body.carte-page {
     pointer-events: none;
 }
 
+/* Infobulle et surlignage des incidents */
+.incident-tip.leaflet-tooltip {
+    max-width: 240px;
+    padding: 8px 12px;
+    border: 1px solid #475569;
+    border-radius: 8px;
+    background: #1e293b;
+    color: #cbd5e1;
+    font-size: 12px;
+    box-shadow: 0 10px 25px rgba(0, 0, 0, .4);
+    pointer-events: none;
+}
+
+.incident-tip.leaflet-tooltip::before,
+.incident-tip.leaflet-tooltip::after {
+    display: none;
+}
+
+.incident-bolt-marker.is-highlighted span {
+    border: 2px solid #a5f3fc;
+    box-shadow:
+        0 0 8px rgba(165, 243, 252, 1),
+        0 0 14px rgba(103, 232, 249, .9),
+        0 2px 6px rgba(0, 0, 0, .7);
+}
+
 /* Pastille incidente avec éclair uniquement */
 .incident-bolt-marker {
     background: transparent;
