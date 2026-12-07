@@ -47,7 +47,8 @@ const AppState = {
     moves: {},
     proposalMoves: {},
     proposalAdjacency: null,
-    proposalEnclaves: []
+    proposalEnclaves: [],
+    matchedIncidentsCount: 0
 };
 
 function getStorageKey(deptCode = AppState.deptCode) {
@@ -110,10 +111,33 @@ function saveStateToSession() {
             visibleBOs: Array.from(AppState.visibleBOs),
             visibleRangesChantier: Array.from(AppState.visibleRangesChantier),
             moves: AppState.moves,
-            proposalMoves: AppState.proposalMoves
+            proposalMoves: AppState.proposalMoves,
+            matchedIncidentsCount: AppState.matchedIncidentsCount ?? 0
         };
         sessionStorage.setItem(getStorageKey(AppState.deptCode), JSON.stringify(payload));
     } catch (err) {
+        if (err && err.name === "QuotaExceededError") {
+            try {
+                const essentialPayload = {
+                    deptCode: AppState.deptCode,
+                    geoSource: AppState.geoSource,
+                    communesData: AppState.communesData,
+                    incidentData: AppState.incidentData,
+                    matchedIncidentsCount: AppState.matchedIncidentsCount ?? 0,
+                    currentMetric: AppState.currentMetric,
+                    boList: AppState.boList,
+                    boColors: AppState.boColors,
+                    visibleBOs: Array.from(AppState.visibleBOs),
+                    visibleRangesChantier: Array.from(AppState.visibleRangesChantier),
+                    moves: AppState.moves,
+                    proposalMoves: AppState.proposalMoves
+                };
+                sessionStorage.setItem(getStorageKey(AppState.deptCode), JSON.stringify(essentialPayload));
+                return;
+            } catch (fallbackErr) {
+                console.warn("Impossible d'enregistrer même l'état essentiel dans sessionStorage :", fallbackErr);
+            }
+        }
         console.warn("Impossible d'enregistrer l'état dans sessionStorage :", err);
     }
 }
@@ -153,6 +177,7 @@ function restoreStateFromSession(deptCode) {
         );
         AppState.moves = saved.moves && typeof saved.moves === "object" ? saved.moves : {};
         AppState.proposalMoves = saved.proposalMoves && typeof saved.proposalMoves === "object" ? saved.proposalMoves : {};
+        AppState.matchedIncidentsCount = typeof saved.matchedIncidentsCount === "number" ? saved.matchedIncidentsCount : 0;
 
         AppState.communesData.features.forEach(feature => {
             const p = feature.properties || (feature.properties = {});
@@ -166,6 +191,40 @@ function restoreStateFromSession(deptCode) {
                 p.proposalMoved = false;
             }
         });
+
+        if (!AppState.chantierData && AppState.communesData.features.length) {
+            const excluded = new Set(["insee", "code", "nom", "commune", "bo", "originalBO", "accidents", "proposalMoved", "population", "codesPostaux", "departement", "region", "siren", "contour", "travaux2024", "travaux2026Projete"]);
+            const metricNames = new Set(saved.currentMetric ? [saved.currentMetric] : []);
+
+            AppState.communesData.features.forEach(feature => {
+                Object.keys(feature.properties || {}).forEach(key => {
+                    const normalized = String(key).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+                    if (!excluded.has(normalized) && !normalized.startsWith("code") && typeof (feature.properties || {})[key] !== "object") {
+                        metricNames.add(key);
+                    }
+                });
+            });
+
+            if (metricNames.size) {
+                AppState.chantierData = AppState.communesData.features.map(feature => {
+                    const props = feature.properties || {};
+                    const row = { INSEE: getCommuneInsee(props), Commune: getCommuneName(props) };
+                    metricNames.forEach(metric => { row[metric] = props[metric] ?? null; });
+                    return row;
+                });
+            }
+        }
+
+        if (!AppState.boData && AppState.communesData.features.length) {
+            AppState.boData = AppState.communesData.features.map(feature => {
+                const props = feature.properties || {};
+                return {
+                    "Département": String(deptCode),
+                    INSEE: getCommuneInsee(props),
+                    "Base Opérationnelle": props.bo || DEFAULT_BO
+                };
+            });
+        }
 
         return true;
     } catch (err) {

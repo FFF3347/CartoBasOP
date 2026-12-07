@@ -183,6 +183,9 @@ async function bootstrapCartePage() {
 
         renderGeoJSONOnMap(result.data, { fitBounds: true });
         refreshImportStatusBadges();
+        refreshMetricSelect();
+        renderChantierLegendFilters();
+        renderBOLegendFilters();
         if (typeof window.updateIncidentMarkers === "function") {
             window.updateIncidentMarkers();
             setTimeout(window.updateIncidentMarkers, 120);
