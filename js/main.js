@@ -1,7 +1,3 @@
-/* ==========================================================================
-   CartoBasOp - Point d'entrée de la page carte & coordination (js/main.js)
-   ========================================================================== */
-
 const DEPT_NAMES = {
     "40": "Landes",
     "64": "Pyrénées-Atlantiques",
@@ -11,38 +7,29 @@ const DEPT_NAMES = {
 function resolveDepartmentCode() {
     const params = new URLSearchParams(window.location.search);
     const fromQuery = params.get("dep");
-    if (fromQuery && fromQuery.trim()) {
-        return fromQuery.trim();
-    }
+    if (fromQuery && fromQuery.trim()) return fromQuery.trim();
 
     try {
         const fromSession = sessionStorage.getItem("selectedDeptCode");
-        if (fromSession && fromSession.trim()) {
-            return fromSession.trim();
-        }
+        if (fromSession && fromSession.trim()) return fromSession.trim();
     } catch (err) {
         console.warn("Lecture selectedDeptCode impossible :", err);
     }
-
     return "65";
 }
 
 function updateDepartmentHeader(source = AppState.geoSource) {
     const code = AppState.deptCode || "65";
-    const depName = DEPT_NAMES[code] || `Département ${code}`;
     const titleEl = document.getElementById("deptTitle");
     const subtitleEl = document.getElementById("deptSubtitle");
     const badgeEl = document.getElementById("communeCountBadge");
 
-    if (titleEl) {
-        titleEl.textContent = `${code} — ${depName}`;
-    }
-
-    const count = (AppState.communesData && Array.isArray(AppState.communesData.features))
-        ? AppState.communesData.features.length
-        : 0;
+    if (titleEl) titleEl.textContent = `${code} — ${DEPT_NAMES[code] || `Département ${code}`}`;
 
     if (badgeEl) {
+        const count = AppState.communesData && Array.isArray(AppState.communesData.features)
+            ? AppState.communesData.features.length
+            : 0;
         badgeEl.textContent = `${count} communes`;
     }
 
@@ -86,7 +73,7 @@ function refreshImportStatusBadges() {
     if (incidentPill) {
         if (Array.isArray(AppState.incidentData)) {
             const matched = AppState.matchedIncidentsCount ?? 0;
-            incidentPill.textContent = `Incidents : ${matched} sur carte`;  
+            incidentPill.textContent = `Incidents : ${matched} sur carte`;
             incidentPill.classList.add("is-ready");
         } else {
             incidentPill.textContent = "Incidents : non chargés";
@@ -119,9 +106,7 @@ function refreshMetricSelect() {
         const opt = document.createElement("option");
         opt.value = col;
         opt.textContent = col;
-        if (col === AppState.currentMetric) {
-            opt.selected = true;
-        }
+        if (col === AppState.currentMetric) opt.selected = true;
         selectEl.appendChild(opt);
     });
 
@@ -138,426 +123,6 @@ function getSelectedCommuneFeature() {
     return AppState.communesData.features.find(
         f => getCommuneInsee(f.properties || {}) === String(AppState.selectedInsee)
     ) || null;
-}
-
-function updateCommuneBO(insee, newBO) {
-    if (!AppState.communesData || !Array.isArray(AppState.communesData.features)) return;
-
-    const cleanInsee = String(insee || "").trim();
-    const targetBO = String(newBO || DEFAULT_BO).trim() || DEFAULT_BO;
-
-    const feature = AppState.communesData.features.find(
-        f => getCommuneInsee(f.properties || {}) === cleanInsee
-    );
-
-    if (!feature) return;
-
-    feature.properties = feature.properties || {};
-    if (!feature.properties.originalBO) {
-        feature.properties.originalBO = feature.properties.bo || DEFAULT_BO;
-    }
-    feature.properties.bo = targetBO;
-    feature.properties.proposalMoved = false;
-    delete AppState.proposalMoves[cleanInsee];
-    if (targetBO === feature.properties.originalBO) {
-        delete AppState.moves[cleanInsee];
-    } else {
-        AppState.moves[cleanInsee] = targetBO;
-    }
-    AppState.selectedInsee = cleanInsee;
-
-    if (!AppState.boList.includes(targetBO)) {
-        AppState.boList.push(targetBO);
-        AppState.boColors[targetBO] = BO_PALETTE[AppState.boList.length % BO_PALETTE.length];
-        AppState.visibleBOs.add(targetBO);
-        renderBOLegendFilters();
-    }
-
-    saveStateToSession();
-    updateMapStyles({ bringSelectedToFront: true });
-    renderCommuneDetail(feature);
-    updateStatsPanelAndChart();
-    showSidebarToast(`${getCommuneName(feature.properties)} affectée à ${targetBO}.`);
-}
-
-function resetBOAssignmentsOnly() {
-    if (!AppState.communesData || !Array.isArray(AppState.communesData.features)) return;
-
-    let restoredCount = 0;
-    AppState.communesData.features.forEach(feature => {
-        const p = feature.properties || {};
-        if (p.originalBO && p.bo !== p.originalBO) {
-            p.bo = p.originalBO;
-            p.proposalMoved = false;
-            restoredCount += 1;
-        }
-    });
-
-    AppState.moves = {};
-    AppState.proposalMoves = {};
-    AppState.proposalEnclaves = [];
-    saveStateToSession();
-    updateMapStyles({ bringSelectedToFront: true });
-    renderCommuneDetail(getSelectedCommuneFeature());
-    updateStatsPanelAndChart();
-
-    showSidebarToast(
-        restoredCount > 0
-            ? `${restoredCount} affectation(s) BO restaurée(s) à l'état initial.`
-            : "Aucune modification BO à réinitialiser."
-    );
-}
-
-function getProposalWeightMode() {
-    if (Array.isArray(AppState.incidentData) && (AppState.matchedIncidentsCount || 0) > 0) {
-        return "incidents";
-    }
-    return "drift";
-}
-
-function getProposalSummaryHtml(mode, metrics, moveCount) {
-    if (!moveCount) {
-        return "Aucune bascule proposée : aucune commune limitrophe ne réduit l’écart.";
-    }
-    const source = mode === "incidents" ? "incidents" : "dérive 2026 projetée − 2024";
-    return `Écart global : ${Math.round(metrics.spreadBefore)} → ${Math.round(metrics.spreadAfter)} · ` +
-        `charge min : ${Math.round(metrics.minBefore)} → ${Math.round(metrics.minAfter)} · ` +
-        `${moveCount} bascule(s) · poids : ${source}`;
-}
-
-function proposeBOAssignments() {
-    const button = document.getElementById("proposeBOBtn");
-    if (button) {
-        button.disabled = true;
-        button.textContent = "Calcul en cours…";
-    }
-
-    setTimeout(() => {
-        try {
-            runProposalCalculation();
-        } catch (err) {
-            console.error("Échec du rééquilibrage BO:", err);
-            showSidebarToast("Erreur pendant la proposition : " + (err.message || err));
-        } finally {
-            if (button) {
-                button.disabled = false;
-                button.textContent = "✨ Proposer";
-            }
-        }
-    }, 20);
-}
-
-function runProposalCalculation() {
-    if (!AppState.communesData || !Array.isArray(AppState.communesData.features)) {
-        showSidebarToast("Aucune donnée communale disponible.");
-        return;
-    }
-
-    const mode = getProposalWeightMode();
-    const weights = window.BOPropose.calculateWeights(AppState.communesData.features, mode);
-    const hasWeightData = Array.from(weights.values()).some(value => value !== 0);
-
-    if (!hasWeightData) {
-        const message = mode === "incidents"
-            ? "Aucune donnée d’incidents n’est disponible."
-            : "Aucune donnée de dérive n’est chargée (travaux2026Projete / travaux2024).";
-        const summary = document.getElementById("proposalSummary");
-        if (summary) summary.textContent = message;
-        showSidebarToast(message);
-        return;
-    }
-
-    const adjacency = AppState.proposalAdjacency instanceof Map
-        ? AppState.proposalAdjacency
-        : window.BOPropose.buildAdjacency(AppState.communesData.features);
-    AppState.proposalAdjacency = adjacency;
-
-    const assignment = new Map();
-    AppState.communesData.features.forEach(feature => {
-        const p = feature.properties || {};
-        const insee = getCommuneInsee(p);
-        if (insee) assignment.set(insee, p.bo || DEFAULT_BO);
-    });
-
-    const result = window.BOPropose.runBalance({
-        weights,
-        assignment,
-        boNames: AppState.boList,
-        adjacency,
-        maxIterations: 400
-    });
-
-    result.moves.forEach(move => {
-        const feature = AppState.communesData.features.find(f => getCommuneInsee(f.properties || {}) === move.insee);
-        if (!feature) return;
-        const p = feature.properties || (feature.properties = {});
-        p.originalBO = p.originalBO || move.from;
-        p.bo = move.to;
-        p.proposalMoved = true;
-        AppState.moves[move.insee] = move.to;
-        AppState.proposalMoves[move.insee] = move.to;
-    });
-
-    AppState.communesData.features.forEach(feature => {
-        const p = feature.properties || {};
-        const insee = getCommuneInsee(p);
-        if (AppState.moves[insee] === p.originalBO) {
-            delete AppState.moves[insee];
-            p.proposalMoved = false;
-        }
-    });
-
-    AppState.proposalEnclaves = window.BOPropose.enclaveList(result.assignment, adjacency);
-    saveStateToSession();
-    updateMapStyles({ bringSelectedToFront: true });
-    updateStatsPanelAndChart();
-    renderCommuneDetail(getSelectedCommuneFeature());
-
-    const summary = document.getElementById("proposalSummary");
-    const summaryText = getProposalSummaryHtml(mode, result.metrics, result.moves.length);
-    if (summary) summary.textContent = summaryText;
-
-    if (typeof window.BOSpread === "object") window.BOSpread.refresh();
-    showSidebarToast(summaryText, 5200);
-}
-
-function cancelBOProposals() {
-    if (!AppState.communesData || !Array.isArray(AppState.communesData.features)) return;
-    let restored = 0;
-
-    AppState.communesData.features.forEach(feature => {
-        const p = feature.properties || {};
-        const insee = getCommuneInsee(p);
-        if (Object.prototype.hasOwnProperty.call(AppState.proposalMoves, insee)) {
-            p.bo = p.originalBO || p.bo;
-            p.proposalMoved = false;
-            restored += 1;
-            delete AppState.moves[insee];
-        }
-    });
-
-    Object.keys(AppState.proposalMoves).forEach(insee => {
-        delete AppState.moves[insee];
-    });
-    AppState.proposalMoves = {};
-    AppState.proposalEnclaves = [];
-    const summary = document.getElementById("proposalSummary");
-    if (summary) summary.textContent = "";
-    saveStateToSession();
-    updateMapStyles({ bringSelectedToFront: true });
-    updateStatsPanelAndChart();
-    renderCommuneDetail(getSelectedCommuneFeature());
-    if (typeof window.BOSpread === "object") window.BOSpread.refresh();
-    showSidebarToast(restored ? `${restored} proposition(s) annulée(s).` : "Aucune proposition à annuler.");
-}
-
-function onCommuneSelected(feature) {
-    renderCommuneDetail(feature);
-}
-
-function onFiltersUpdated() {
-    updateMapStyles({ bringSelectedToFront: true });
-    updateStatsPanelAndChart();
-}
-
-function applyBOFromPopup(insee) {
-    const selectEl = document.getElementById(`popup-bo-${insee}`);
-    if (!selectEl) return;
-    updateCommuneBO(insee, selectEl.value);
-}
-
-function bindSidebarAndImportEvents() {
-    const homeBtn = document.getElementById("homeBtn");
-    const collapseBtn = document.getElementById("collapseSidebarBtn");
-    const openBtn = document.getElementById("openSidebarBtn");
-    const sidebar = document.getElementById("sidebar");
-
-    if (homeBtn) {
-        homeBtn.addEventListener("click", () => {
-            window.location.href = "index.html";
-        });
-    }
-
-    if (collapseBtn && openBtn && sidebar) {
-        collapseBtn.addEventListener("click", () => {
-            sidebar.classList.add("is-collapsed");
-            openBtn.style.display = "inline-flex";
-            setTimeout(() => {
-                if (typeof initMap === "function") initMap().invalidateSize();
-            }, 260);
-        });
-
-        openBtn.addEventListener("click", () => {
-            sidebar.classList.remove("is-collapsed");
-            openBtn.style.display = "none";
-            setTimeout(() => {
-                if (typeof initMap === "function") initMap().invalidateSize();
-            }, 260);
-        });
-    }
-
-    const fileBindings = [
-        {
-            btnId: "importChantierBtn",
-            inputId: "chantierFile",
-            handler: async file => {
-                await handleChantierFileImport(file);
-                refreshImportStatusBadges();
-                refreshMetricSelect();
-                renderChantierLegendFilters();
-                updateMapStyles();
-                updateStatsPanelAndChart();
-                renderCommuneDetail(getSelectedCommuneFeature());
-                showSidebarToast("Fichier Chantiers importé avec succès.");
-            }
-        },
-        {
-            btnId: "importBOBtn",
-            inputId: "boFile",
-            handler: async file => {
-                await handleBOFileImport(file);
-                refreshImportStatusBadges();
-                renderBOLegendFilters();
-                updateMapStyles();
-                updateStatsPanelAndChart();
-                renderCommuneDetail(getSelectedCommuneFeature());
-                showSidebarToast("Fichier Bases Opérationnelles importé.");
-            }
-        },
-        {
-            btnId: "importIncidentBtn",
-            inputId: "incidentFile",
-            handler: async file => {
-                await handleIncidentFileImport(file);
-                refreshImportStatusBadges();
-                updateMapStyles();
-                updateStatsPanelAndChart();
-                renderCommuneDetail(getSelectedCommuneFeature());
-                showSidebarToast("Fichier Incidents traité et agrégé par commune.");
-            }
-        },
-        {
-            btnId: "importGeojsonBtn",
-            inputId: "geojsonFile",
-            handler: async file => {
-                const json = await handleGeoJSONFileImport(file);
-                updateDepartmentHeader("imported");
-                refreshImportStatusBadges();
-                refreshMetricSelect();
-                renderChantierLegendFilters();
-                renderBOLegendFilters();
-                renderGeoJSONOnMap(json, { fitBounds: true });
-                if (typeof window.updateIncidentMarkers === "function") {
-                    window.updateIncidentMarkers();
-                }
-                updateStatsPanelAndChart();
-                renderCommuneDetail(getSelectedCommuneFeature());
-                showSidebarToast("Fichier GeoJSON chargé sur la carte.");
-            }
-        }
-    ];
-
-    fileBindings.forEach(({ btnId, inputId, handler }) => {
-        const btn = document.getElementById(btnId);
-        const input = document.getElementById(inputId);
-        if (!btn || !input) return;
-
-        btn.addEventListener("click", () => input.click());
-        input.addEventListener("change", async event => {
-            const file = event.target.files && event.target.files[0];
-            if (!file) return;
-            try {
-                await handler(file);
-            } catch (err) {
-                console.error(err);
-                showSidebarToast(err.message || "Erreur lors de l'import.");
-            } finally {
-                input.value = "";
-            }
-        });
-    });
-
-    const metricSelect = document.getElementById("metricSelect");
-    if (metricSelect) {
-        metricSelect.addEventListener("change", () => {
-            AppState.currentMetric = metricSelect.value || null;
-            saveStateToSession();
-            updateMapStyles();
-            updateStatsPanelAndChart();
-            renderCommuneDetail(getSelectedCommuneFeature());
-        });
-    }
-
-    const searchInput = document.getElementById("communeSearchInput");
-    if (searchInput) {
-        searchInput.addEventListener("input", () => handleCommuneSearchInput(searchInput.value));
-        searchInput.addEventListener("focus", () => handleCommuneSearchInput(searchInput.value));
-    }
-
-    document.addEventListener("click", event => {
-        const resultsBox = document.getElementById("searchResults");
-        const searchInputEl = document.getElementById("communeSearchInput");
-        if (!resultsBox || !searchInputEl) return;
-        if (!resultsBox.contains(event.target) && event.target !== searchInputEl) {
-            resultsBox.classList.remove("is-visible");
-        }
-    });
-
-    const resetRangesBtn = document.getElementById("resetRangesBtn");
-    if (resetRangesBtn) {
-        resetRangesBtn.addEventListener("click", () => {
-            AppState.visibleRangesChantier = new Set(DEFAULT_RANGES_CHANTIER.map(r => r.key));
-            AppState.visibleBOs = new Set(AppState.boList);
-            saveStateToSession();
-            renderChantierLegendFilters();
-            renderBOLegendFilters();
-            onFiltersUpdated();
-        });
-    }
-
-    const exportBOBtn = document.getElementById("exportBOExcelBtn");
-    if (exportBOBtn) {
-        exportBOBtn.addEventListener("click", () => {
-            try {
-                exportNewBOsExcel();
-                showSidebarToast("Export Excel des nouvelles BO téléchargé.");
-            } catch (err) {
-                showSidebarToast(err.message || "Export Excel impossible.");
-            }
-        });
-    }
-
-    const resetBoBtn = document.getElementById("resetChangesBtn");
-    if (resetBoBtn) {
-        resetBoBtn.addEventListener("click", resetBOAssignmentsOnly);
-    }
-
-    const exportMovesCsvBtn = document.getElementById("exportMovesCsvBtn");
-    if (exportMovesCsvBtn) {
-        exportMovesCsvBtn.addEventListener("click", () => {
-            try {
-                exportMovedCommunesCSV();
-                showSidebarToast("Export CSV des bascules téléchargé.");
-            } catch (err) {
-                showSidebarToast(err.message || "Export CSV impossible.");
-            }
-        });
-    }
-
-    const spreadBOBtn = document.getElementById("spreadBOBtn");
-    if (spreadBOBtn) {
-        spreadBOBtn.addEventListener("click", () => {
-            if (typeof window.BOSpread === "object") {
-                window.BOSpread.toggle();
-            }
-        });
-    }
-
-    const proposeBOBtn = document.getElementById("proposeBOBtn");
-    if (proposeBOBtn) proposeBOBtn.addEventListener("click", proposeBOAssignments);
-
-    const cancelProposalsBtn = document.getElementById("cancelProposalsBtn");
-    if (cancelProposalsBtn) cancelProposalsBtn.addEventListener("click", cancelBOProposals);
 }
 
 function updateSelectedCommunesBO(newBO) {
@@ -637,13 +202,269 @@ async function bootstrapCartePage() {
     }
 }
 
-window.updateCommuneBO = updateCommuneBO;
-window.resetBOAssignmentsOnly = resetBOAssignmentsOnly;
-window.onCommuneSelected = onCommuneSelected;
-window.onFiltersUpdated = onFiltersUpdated;
-window.applyBOFromPopup = applyBOFromPopup;
-window.updateSelectedCommunesBO = updateSelectedCommunesBO;
-window.proposeBOAssignments = proposeBOAssignments;
-window.cancelBOProposals = cancelBOProposals;
+function updateCommuneBO(insee, newBO) {
+    if (!AppState.communesData || !Array.isArray(AppState.communesData.features)) return;
+
+    const cleanInsee = String(insee || "").trim();
+    const targetBO = String(newBO || DEFAULT_BO).trim() || DEFAULT_BO;
+    const feature = AppState.communesData.features.find(
+        f => getCommuneInsee(f.properties || {}) === cleanInsee
+    );
+
+    if (!feature) return;
+
+    feature.properties = feature.properties || {};
+    if (!feature.properties.originalBO) {
+        feature.properties.originalBO = feature.properties.bo || DEFAULT_BO;
+    }
+    feature.properties.bo = targetBO;
+    feature.properties.proposalMoved = false;
+
+    if (AppState.proposalMoves && Object.prototype.hasOwnProperty.call(AppState.proposalMoves, cleanInsee)) {
+        delete AppState.proposalMoves[cleanInsee];
+    }
+    if (targetBO === feature.properties.originalBO) {
+        delete AppState.moves[cleanInsee];
+    } else {
+        AppState.moves[cleanInsee] = targetBO;
+    }
+    AppState.selectedInsee = cleanInsee;
+
+    if (!AppState.boList.includes(targetBO)) {
+        AppState.boList.push(targetBO);
+        AppState.boColors[targetBO] = BO_PALETTE[AppState.boList.length % BO_PALETTE.length];
+        AppState.visibleBOs.add(targetBO);
+        if (typeof renderBOLegendFilters === "function") renderBOLegendFilters();
+    }
+
+    saveStateToSession();
+    updateMapStyles({ bringSelectedToFront: true });
+    renderCommuneDetail(feature);
+    updateStatsPanelAndChart();
+    showSidebarToast(`${getCommuneName(feature.properties)} affectée à ${targetBO}.`);
+}
+
+function resetBOAssignmentsOnly() {
+    if (!AppState.communesData || !Array.isArray(AppState.communesData.features)) return;
+
+    let restoredCount = 0;
+    AppState.communesData.features.forEach(feature => {
+        const p = feature.properties || {};
+        if (p.originalBO && p.bo !== p.originalBO) {
+            p.bo = p.originalBO;
+            p.proposalMoved = false;
+            restoredCount += 1;
+        }
+    });
+
+    AppState.moves = {};
+    AppState.proposalMoves = {};
+    AppState.proposalEnclaves = [];
+    saveStateToSession();
+    updateMapStyles({ bringSelectedToFront: true });
+    renderCommuneDetail(getSelectedCommuneFeature());
+    updateStatsPanelAndChart();
+
+    showSidebarToast(restoredCount > 0
+        ? `${restoredCount} affectation(s) BO restaurée(s) à l'état initial.`
+        : "Aucune modification BO à réinitialiser.");
+}
+
+function onCommuneSelected(feature) {
+    renderCommuneDetail(feature);
+}
+
+function onFiltersUpdated() {
+    updateMapStyles({ bringSelectedToFront: true });
+    updateStatsPanelAndChart();
+}
+
+function applyBOFromPopup(insee) {
+    const selectEl = document.getElementById(`popup-bo-${insee}`);
+    if (!selectEl) return;
+    updateCommuneBO(insee, selectEl.value);
+}
+
+function proposeBOAssignments() {
+    if (!window.BOPropose || !AppState.communesData) {
+        showSidebarToast("Le module de proposition BO n'est pas disponible.");
+        return;
+    }
+
+    const mode = Array.isArray(AppState.incidentData) && (AppState.matchedIncidentsCount || 0) > 0
+        ? "incidents"
+        : "drift";
+
+    try {
+        const result = window.BOPropose.runBalance({
+            features: AppState.communesData.features,
+            boNames: AppState.boList,
+            mode
+        });
+
+        result.assignment.forEach((bo, insee) => {
+            const feature = AppState.communesData.features.find(f => getCommuneInsee(f.properties || {}) === insee);
+            if (!feature) return;
+            const p = feature.properties || (feature.properties = {});
+            if (!p.originalBO) p.originalBO = p.bo || DEFAULT_BO;
+            p.bo = bo;
+            p.proposalMoved = p.originalBO !== bo;
+        });
+
+        AppState.proposalMoves = {};
+        result.moves.forEach(move => {
+            AppState.proposalMoves[move.insee] = move.to;
+        });
+        saveStateToSession();
+        updateMapStyles({ bringSelectedToFront: true, refreshIncidents: true });
+        updateStatsPanelAndChart();
+        renderCommuneDetail(getSelectedCommuneFeature());
+
+        const summary = `${result.moves.length} proposition(s) de bascule calculée(s).`;
+        const summaryEl = document.getElementById("proposalSummary");
+        if (summaryEl) summaryEl.textContent = summary;
+        showSidebarToast(summary, 5200);
+    } catch (error) {
+        console.error(error);
+        showSidebarToast(error.message || "Impossible de calculer les propositions BO.");
+    }
+}
+
+function cancelBOProposals() {
+    if (!AppState.communesData || !Array.isArray(AppState.communesData.features)) return;
+
+    let restored = 0;
+    AppState.communesData.features.forEach(feature => {
+        const p = feature.properties || {};
+        if (p.proposalMoved) {
+            p.bo = p.originalBO || p.bo;
+            p.proposalMoved = false;
+            restored += 1;
+        }
+    });
+
+    AppState.proposalMoves = {};
+    AppState.proposalEnclaves = [];
+    saveStateToSession();
+    updateMapStyles({ bringSelectedToFront: true });
+    updateStatsPanelAndChart();
+    renderCommuneDetail(getSelectedCommuneFeature());
+
+    const summaryEl = document.getElementById("proposalSummary");
+    if (summaryEl) summaryEl.textContent = "";
+    showSidebarToast(restored ? `${restored} proposition(s) annulée(s).` : "Aucune proposition à annuler.");
+}
+
+function bindSidebarAndImportEvents() {
+    const homeBtn = document.getElementById("homeBtn");
+    const collapseBtn = document.getElementById("collapseSidebarBtn");
+    const openBtn = document.getElementById("openSidebarBtn");
+    const sidebar = document.getElementById("sidebar");
+
+    if (homeBtn) homeBtn.addEventListener("click", () => { window.location.href = "index.html"; });
+
+    if (collapseBtn && openBtn && sidebar) {
+        collapseBtn.addEventListener("click", () => {
+            sidebar.classList.add("is-collapsed");
+            openBtn.style.display = "inline-flex";
+            setTimeout(() => { if (typeof initMap === "function") initMap().invalidateSize(); }, 260);
+        });
+        openBtn.addEventListener("click", () => {
+            sidebar.classList.remove("is-collapsed");
+            openBtn.style.display = "none";
+            setTimeout(() => { if (typeof initMap === "function") initMap().invalidateSize(); }, 260);
+        });
+    }
+
+    async function importChantiers(file) {
+        const rows = await handleChantierFileImport(file);
+        refreshImportStatusBadges(); refreshMetricSelect(); renderChantierLegendFilters();
+        updateMapStyles(); updateStatsPanelAndChart(); renderCommuneDetail(getSelectedCommuneFeature());
+        return `${rows.length} ligne(s) de chantiers importée(s).`;
+    }
+
+    async function importBasesOperationnelles(file) {
+        const rows = await handleBOFileImport(file);
+        refreshImportStatusBadges(); renderBOLegendFilters(); updateMapStyles();
+        updateStatsPanelAndChart(); renderCommuneDetail(getSelectedCommuneFeature());
+        return `${rows.length} ligne(s) de bases opérationnelles importée(s).`;
+    }
+
+    async function importIncidents(file) {
+        const rows = await handleIncidentFileImport(file);
+        refreshImportStatusBadges(); updateMapStyles({ refreshIncidents: true });
+        updateStatsPanelAndChart(); renderCommuneDetail(getSelectedCommuneFeature());
+        return `${rows.length} incident(s) traité(s), ${AppState.matchedIncidentsCount || 0} point(s) placé(s) sur la carte.`;
+    }
+
+    async function importScenario(file) {
+        const json = await handleGeoJSONFileImport(file);
+        updateDepartmentHeader("imported"); refreshImportStatusBadges(); refreshMetricSelect();
+        renderChantierLegendFilters(); renderBOLegendFilters(); renderGeoJSONOnMap(json, { fitBounds: true });
+        if (typeof window.updateIncidentMarkers === "function") window.updateIncidentMarkers();
+        updateStatsPanelAndChart(); renderCommuneDetail(getSelectedCommuneFeature());
+        return `Scénario chargé : ${json.features.length} commune(s).`;
+    }
+
+    const importConfigs = [
+        { btnId: "importChantierBtn", title: "Importer les chantiers", description: "Format attendu : .xlsx, .xls ou .csv. Colonnes attendues : INSEE ou Code INSEE/Code Commune, puis une ou plusieurs colonnes de valeurs.", accept: [".xlsx", ".xls", ".csv"], onImport: importChantiers },
+        { btnId: "importBOBtn", title: "Importer les bases opérationnelles", description: "Format attendu : .xlsx, .xls ou .csv. Colonnes attendues : Département, INSEE ou Code INSEE/Code Commune, Base Opérationnelle.", accept: [".xlsx", ".xls", ".csv"], onImport: importBasesOperationnelles },
+        { btnId: "importIncidentBtn", title: "Importer les incidents", description: "Format attendu : .xlsx, .xls ou .csv. Colonnes attendues : Coordonnées X/Y renseignées, Longitude X, Latitude Y, Date-heure.", accept: [".xlsx", ".xls", ".csv"], onImport: importIncidents },
+        { btnId: "importGeojsonBtn", title: "Importer un scénario", description: "Format attendu : GeoJSON .geojson ou JSON .json contenant les communes, propriétés et géométries.", accept: [".geojson", ".json"], onImport: importScenario }
+    ];
+
+    importConfigs.forEach(config => {
+        const btn = document.getElementById(config.btnId);
+        if (!btn) return;
+        const dialog = new window.ImportDialog(config);
+        window._importDialogs.push(dialog);
+        btn.addEventListener("click", () => dialog.open(btn));
+    });
+
+    const metricSelect = document.getElementById("metricSelect");
+    if (metricSelect) metricSelect.addEventListener("change", () => {
+        AppState.currentMetric = metricSelect.value || null;
+        saveStateToSession(); updateMapStyles(); updateStatsPanelAndChart(); renderCommuneDetail(getSelectedCommuneFeature());
+    });
+
+    const searchInput = document.getElementById("communeSearchInput");
+    if (searchInput) {
+        searchInput.addEventListener("input", () => handleCommuneSearchInput(searchInput.value));
+        searchInput.addEventListener("focus", () => handleCommuneSearchInput(searchInput.value));
+    }
+
+    const resetRangesBtn = document.getElementById("resetRangesBtn");
+    if (resetRangesBtn) resetRangesBtn.addEventListener("click", () => {
+        AppState.visibleRangesChantier = new Set(DEFAULT_RANGES_CHANTIER.map(r => r.key));
+        AppState.visibleBOs = new Set(AppState.boList);
+        saveStateToSession(); renderChantierLegendFilters(); renderBOLegendFilters(); onFiltersUpdated();
+    });
+
+    const exportBOBtn = document.getElementById("exportBOExcelBtn");
+    if (exportBOBtn) exportBOBtn.addEventListener("click", () => {
+        try { exportNewBOsExcel(); showSidebarToast("Export Excel des nouvelles BO téléchargé."); }
+        catch (err) { showSidebarToast(err.message || "Export Excel impossible."); }
+    });
+
+    const resetBoBtn = document.getElementById("resetChangesBtn");
+    if (resetBoBtn) resetBoBtn.addEventListener("click", resetBOAssignmentsOnly);
+
+    const exportMovesCsvBtn = document.getElementById("exportMovesCsvBtn");
+    if (exportMovesCsvBtn) exportMovesCsvBtn.addEventListener("click", () => {
+        try { exportMovedCommunesCSV(); showSidebarToast("Export CSV des bascules téléchargé."); }
+        catch (err) { showSidebarToast(err.message || "Export CSV impossible."); }
+    });
+
+    const spreadBOBtn = document.getElementById("spreadBOBtn");
+    if (spreadBOBtn) spreadBOBtn.addEventListener("click", () => {
+        if (typeof window.BOSpread === "object") window.BOSpread.toggle();
+    });
+
+    const proposeBOBtn = document.getElementById("proposeBOBtn");
+    if (proposeBOBtn) proposeBOBtn.addEventListener("click", proposeBOAssignments);
+
+    const cancelProposalsBtn = document.getElementById("cancelProposalsBtn");
+    if (cancelProposalsBtn) cancelProposalsBtn.addEventListener("click", cancelBOProposals);
+}
 
 document.addEventListener("DOMContentLoaded", bootstrapCartePage);

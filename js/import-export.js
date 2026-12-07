@@ -435,3 +435,7 @@ window.handleIncidentFileImport = handleIncidentFileImport;
 window.handleGeoJSONFileImport = handleGeoJSONFileImport;
 window.exportNewBOsExcel = exportNewBOsExcel;
 window.exportMovedCommunesCSV = exportMovedCommunesCSV;
+window.importChantiers = handleChantierFileImport;
+window.importBasesOperationnelles = handleBOFileImport;
+window.importIncidents = handleIncidentFileImport;
+window.importScenario = handleGeoJSONFileImport;

@@ -165,15 +165,9 @@
                             ⚡ Incidents (.xlsx)
                         </button>
                         <button type="button" class="import-btn" id="importGeojsonBtn" title="Importer un fichier GeoJSON sauvegardé">
-                            🗺️ GeoJSON (.json)
+                            🗺️ Communes
                         </button>
                     </div>
-
-                    <!-- Inputs fichiers masqués -->
-                    <input type="file" id="chantierFile" accept=".xlsx,.xls,.csv" style="display:none;">
-                    <input type="file" id="boFile" accept=".xlsx,.xls,.csv" style="display:none;">
-                    <input type="file" id="incidentFile" accept=".xlsx,.xls,.csv" style="display:none;">
-                    <input type="file" id="geojsonFile" accept=".json,.geojson" style="display:none;">
 
                     <div class="import-status" id="importStatus">
                         <div><span class="status-pill" id="statusChantier">Chantiers : non chargés</span></div>
@@ -298,6 +292,7 @@
     <script src="js/bo-spread.js"></script>
     <script src="js/import-export.js"></script>
     <script src="js/sidebar.js"></script>
+    <script src="js/import-dialog.js"></script>
     <script src="js/main.js"></script>
 </body>
 
