@@ -82,8 +82,24 @@ function getChantierMetricColumns() {
     if (!Array.isArray(AppState.chantierData) || AppState.chantierData.length === 0) {
         return [];
     }
-    const excluded = new Set(["INSEE", "Commune", "Code Commune", "Code INSEE"]);
-    return Object.keys(AppState.chantierData[0]).filter(col => !excluded.has(col));
+
+    const normalize = value => String(value)
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .replace(/\s+/g, "")
+        .toLowerCase();
+
+    const exactExcluded = new Set([
+        "insee", "commune", "codecommune", "codeinsee",
+        "departement", "region", "regionadministrative"
+    ]);
+
+    return Object.keys(AppState.chantierData[0]).filter(col => {
+        const key = normalize(col);
+        if (exactExcluded.has(key)) return false;
+        if (key.startsWith("code") || key.includes("departement") || key.includes("region")) return false;
+        return true;
+    });
 }
 
 function mergeChantiersIntoCommunes() {

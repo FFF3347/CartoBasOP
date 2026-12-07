@@ -484,7 +484,7 @@ function renderSelectedCommunesList() {
             updateMapStyles({ bringSelectedToFront: true });
 
             const selectedFeature = (AppState.communesData?.features || []).find(feature =>
-                getCommuneInsee(feature.properties || {}) === AppState.selectedInsee
+                getCommuneInsee(feature.properties || {}) === AppState.selectedInSee
             );
             renderSelectedCommunesList();
             renderCommuneDetail(selectedFeature || null);
