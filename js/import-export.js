@@ -213,6 +213,35 @@ function mergeIncidentsIntoCommunes() {
     AppState.matchedIncidentsCount = matchedCount;
 }
 
+function compactIncidentRow(row) {
+    const normalizeHeader = value => String(value ?? "")
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .replace(/[’']/g, "")
+        .replace(/\s+/g, " ")
+        .trim()
+        .toLowerCase();
+
+    const wantedHeaders = [
+        "Longitude X",
+        "Latitude Y",
+        "Date-heure",
+        "Numéro BIE",
+        "Départ HTA",
+        "Régime d'incident",
+        "Nb clients coupés au déclenchement"
+    ];
+
+    const compact = {};
+    wantedHeaders.forEach(wanted => {
+        const normalizedWanted = normalizeHeader(wanted);
+        const entry = Object.entries(row).find(([header]) => normalizeHeader(header) === normalizedWanted);
+        compact[wanted] = entry ? entry[1] : "";
+    });
+
+    return compact;
+}
+
 async function handleChantierFileImport(file) {
     const rows = await readSpreadsheetFile(file);
     AppState.chantierData = rows;
@@ -235,7 +264,7 @@ async function handleIncidentFileImport(file) {
     rows = rows.filter(
         row => String(row["Coordonnées X/Y renseignées"] ?? "").trim().toLowerCase() === "oui"
     );
-    AppState.incidentData = rows.map(row => ({ ...row }));
+    AppState.incidentData = rows.map(compactIncidentRow);
     mergeIncidentsIntoCommunes();
     saveStateToSession();
     return AppState.incidentData;

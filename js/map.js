@@ -319,22 +319,27 @@ function formatIncidentRegime(value) {
     return labels[text] || (text || "—");
 }
 
-function incidentTooltipHtml(incident, boName) {
+function formatIncidentClients(value) {
+    if (value === null || value === undefined || String(value).trim() === "") return "—";
+
+    const normalized = String(value).replace(/\s/g, "").replace(",", ".");
+    const number = Number(normalized);
+    return Number.isFinite(number) ? String(number) : String(value).trim();
+}
+
+function incidentTooltipHtml(incident, boName, insee) {
     const bie = getIncidentField(incident, [/^numéro bie$/i, /^numero bie$/i]);
     const date = getIncidentField(incident, [/^date-heure$/i]);
     const depart = getIncidentField(incident, [/^départ hta$/i, /^depart hta$/i]);
     const regime = getIncidentField(incident, [/^régime d['’]incident$/i, /^regime d['’]incident$/i]);
-    const clients = getIncidentField(incident, [/^nb clients coupés au déclenchement$/i, /^nb clients coupes au declenchement$/i]);
-    const insee = getIncidentField(incident, [/^code de commune insee$/i]);
-
-    console.log(incident)
+    const clients = getIncidentField(incident, [/^Nb clients coupés au déclenchement$/i, /^nb clients coupes au declenchement$/i]);
 
     const fields = [
         ["Numéro BIE", bie || "—"],
         ["Date", formatIncidentDate(date)],
         ["Départ HTA", depart || "—"],
         ["Régime", formatIncidentRegime(regime)],
-        ["Clients coupés", clients || "—"],
+        ["Clients coupés", formatIncidentClients(clients)],
         ["INSEE", insee || "—"]
     ];
 
@@ -437,8 +442,8 @@ function updateIncidentMarkers() {
                 const currentFeature = AppState.communesData.features.find(feature => getCommuneInsee(feature.properties || {}) === insee);
                 const currentBO = currentFeature ? (currentFeature.properties.bo || DEFAULT_BO) : (props.bo || DEFAULT_BO);
 
-                marker.bindTooltip(incidentTooltipHtml(row, currentBO), {
-                    sticky: true,
+                marker.bindTooltip(incidentTooltipHtml(row, currentBO, insee), {
+                    sticky: false,
                     direction: "top",
                     offset: [10, -10],
                     opacity: 1,
@@ -446,11 +451,11 @@ function updateIncidentMarkers() {
                 });
 
                 const highlightMarker = () => {
-                    if (incidentHighlightedMarker && incidentHighlightedMarker !== marker) {
-                        incidentHighlightedMarker.getElement()?.classList.remove("is-highlighted");
-                    }
+                    closeAllIncidentTooltips();
+
                     incidentHighlightedMarker = marker;
                     marker.getElement()?.classList.add("is-highlighted");
+                    marker.openTooltip();
 
                     if (communesGeoLayer) {
                         communesGeoLayer.eachLayer(layer => {
@@ -460,12 +465,22 @@ function updateIncidentMarkers() {
                 };
 
                 const clearMarkerHighlight = () => {
+                    marker.closeTooltip();
                     marker.getElement()?.classList.remove("is-highlighted");
                     if (incidentHighlightedMarker === marker) incidentHighlightedMarker = null;
                 };
 
                 marker.on("mouseover", highlightMarker);
-                marker.on("mouseout", clearMarkerHighlight);
+                marker.on("mouseout", () => {
+                    setTimeout(() => {
+                        if (!incidentMarkerLayer) return;
+                        const activeMarker = incidentMarkerLayer.getLayers().find(item => {
+                            const element = item.getElement?.();
+                            return element?.matches(":hover");
+                        });
+                        if (!activeMarker) closeAllIncidentTooltips();
+                    }, 40);
+                });
                 marker.on("click", () => {
                     highlightMarker();
                     marker.openTooltip();
@@ -480,6 +495,19 @@ function updateIncidentMarkers() {
     });
 
     incidentMarkerLayer.addTo(map);
+}
+
+function closeAllIncidentTooltips() {
+    if (incidentMarkerLayer) {
+        incidentMarkerLayer.eachLayer(marker => {
+            if (marker.closeTooltip) marker.closeTooltip();
+            if (marker.getElement) marker.getElement()?.classList.remove("is-highlighted");
+        });
+    }
+
+    if (incidentHighlightedMarker) {
+        incidentHighlightedMarker = null;
+    }
 }
 
 window.initMap = initMap;
