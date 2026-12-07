@@ -19,7 +19,7 @@ body.carte-page {
 .sidebar {
     width: 390px;
     min-width: 320px;
-    max-width: 280px;
+    max-width: 520px;
     height: 100vh;
     background-color: var(--bg-secondary);
     border-right: 1px solid var(--border-subtle);
@@ -329,7 +329,7 @@ body.carte-page {
 
 /* Infobulle et surlignage des incidents */
 .incident-tip.leaflet-tooltip {
-    max-width: 280px;
+    max-width: 520px;
     padding: 8px 12px;
     border: 1px solid #475569;
     border-radius: 8px;
