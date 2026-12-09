@@ -200,6 +200,12 @@ function renderCommuneDetail(feature) {
             Détail incidents : ${incDetail}
         </div>
 
+        ${p.proposalMoved ? `
+        <div style="margin-top:8px;padding:6px 8px;border:1px solid var(--border-subtle);border-radius:6px;font-size:11px;display:flex;align-items:center;justify-content:space-between;gap:8px;">
+            <span>✨ Bascule proposée : <b>${p.originalBO}</b> → <b>${currentBO}</b></span>
+            <button type="button" id="undoProposalBtn" title="Annuler cette bascule proposée">↺ Annuler</button>
+        </div>` : ""}
+
         <div class="commune-bo-editor">
             <label for="sidebarBoSelect" style="font-size:11px;font-weight:600;color:var(--text-secondary);">
                 Réaffecter la Base Opérationnelle :
@@ -210,6 +216,13 @@ function renderCommuneDetail(feature) {
             </div>
         </div>
     `;
+
+    const undoProposalBtn = document.getElementById("undoProposalBtn");
+    if (undoProposalBtn) {
+        undoProposalBtn.addEventListener("click", () => {
+            if (typeof window.cancelProposalForCommune === "function") window.cancelProposalForCommune(insee);
+        });
+    }
 
     const applyBtn = document.getElementById("applySidebarBoBtn");
     if (applyBtn) {

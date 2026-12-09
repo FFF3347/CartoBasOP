@@ -263,6 +263,8 @@ function resetBOAssignmentsOnly() {
     AppState.moves = {};
     AppState.proposalMoves = {};
     AppState.proposalEnclaves = [];
+    const proposalSummaryEl = document.getElementById("proposalSummary");
+    if (proposalSummaryEl) proposalSummaryEl.textContent = "";
     saveStateToSession();
     updateMapStyles({ bringSelectedToFront: true });
     renderCommuneDetail(getSelectedCommuneFeature());
@@ -288,53 +290,152 @@ function applyBOFromPopup(insee) {
     updateCommuneBO(insee, selectEl.value);
 }
 
+function getProposalWeightMode() {
+    if (Array.isArray(AppState.incidentData) && (AppState.matchedIncidentsCount || 0) > 0) {
+        return "incidents";
+    }
+    return "drift";
+}
+
+function getProposalSummaryText(mode, metrics, moveCount) {
+    if (!moveCount) {
+        return "Aucune bascule proposée : aucune commune limitrophe ne réduit l’écart.";
+    }
+    const source = mode === "incidents" ? "incidents" : "dérive 2026 projetée − 2024";
+    return `Écart global : ${Math.round(metrics.spreadBefore)} → ${Math.round(metrics.spreadAfter)} · ` +
+        `charge min : ${Math.round(metrics.minBefore)} → ${Math.round(metrics.minAfter)} · ` +
+        `${moveCount} bascule(s) · poids : ${source}`;
+}
+
 function proposeBOAssignments() {
-    if (!window.BOPropose || !AppState.communesData) {
+    if (!window.BOPropose || !AppState.communesData || !Array.isArray(AppState.communesData.features)) {
         showSidebarToast("Le module de proposition BO n'est pas disponible.");
         return;
     }
 
-    const mode = Array.isArray(AppState.incidentData) && (AppState.matchedIncidentsCount || 0) > 0
-        ? "incidents"
-        : "drift";
-
-    try {
-        const result = window.BOPropose.runBalance({
-            features: AppState.communesData.features,
-            boNames: AppState.boList,
-            mode
-        });
-
-        result.assignment.forEach((bo, insee) => {
-            const feature = AppState.communesData.features.find(f => getCommuneInsee(f.properties || {}) === insee);
-            if (!feature) return;
-            const p = feature.properties || (feature.properties = {});
-            if (!p.originalBO) p.originalBO = p.bo || DEFAULT_BO;
-            p.bo = bo;
-            p.proposalMoved = p.originalBO !== bo;
-        });
-
-        AppState.proposalMoves = {};
-        result.moves.forEach(move => {
-            AppState.proposalMoves[move.insee] = move.to;
-        });
-        saveStateToSession();
-        updateMapStyles({ bringSelectedToFront: true, refreshIncidents: true });
-        updateStatsPanelAndChart();
-        renderCommuneDetail(getSelectedCommuneFeature());
-
-        const summary = `${result.moves.length} proposition(s) de bascule calculée(s).`;
-        const summaryEl = document.getElementById("proposalSummary");
-        if (summaryEl) summaryEl.textContent = summary;
-        showSidebarToast(summary, 5200);
-    } catch (error) {
-        console.error(error);
-        showSidebarToast(error.message || "Impossible de calculer les propositions BO.");
+    const button = document.getElementById("proposeBOBtn");
+    if (button) {
+        button.disabled = true;
+        button.textContent = "Calcul en cours…";
     }
+
+    // Laisse le navigateur afficher l'état « Calcul en cours » avant le calcul (buildAdjacency est coûteux).
+    setTimeout(() => {
+        try {
+            runProposalCalculation();
+        } catch (error) {
+            console.error("Échec du rééquilibrage BO :", error);
+            showSidebarToast("Erreur pendant la proposition : " + (error.message || error));
+        } finally {
+            if (button) {
+                button.disabled = false;
+                button.textContent = "✨ Proposer";
+            }
+        }
+    }, 20);
 }
 
-function cancelBOProposals() {
+function runProposalCalculation() {
+    const features = AppState.communesData.features;
+    const summaryEl = document.getElementById("proposalSummary");
+    const mode = getProposalWeightMode();
+    const weights = window.BOPropose.calculateWeights(features, mode);
+
+    if (!Array.from(weights.values()).some(value => value !== 0)) {
+        const message = mode === "incidents"
+            ? "Aucune donnée d’incidents n’est disponible."
+            : "Aucune donnée de dérive n’est chargée (travaux2026Projete / travaux2024).";
+        if (summaryEl) summaryEl.textContent = message;
+        showSidebarToast(message);
+        return;
+    }
+
+    // Une nouvelle proposition repart de l'affectation d'origine : on annule l'ancienne AVANT de calculer.
+    cancelBOProposals({ silent: true });
+
+    const adjacency = AppState.proposalAdjacency instanceof Map
+        ? AppState.proposalAdjacency
+        : window.BOPropose.buildAdjacency(features);
+    AppState.proposalAdjacency = adjacency;
+
+    const assignment = new Map();
+    const featureByInsee = new Map();
+    features.forEach(feature => {
+        const p = feature.properties || {};
+        const insee = getCommuneInsee(p);
+        if (!insee) return;
+        assignment.set(insee, p.bo || DEFAULT_BO);
+        featureByInsee.set(insee, feature);
+    });
+
+    const result = window.BOPropose.runBalance({
+        weights,
+        assignment,
+        // « Hors périmètre BO » n'est pas une vraie BO : on ne l'équilibre pas.
+        boNames: AppState.boList.filter(bo => bo !== DEFAULT_BO),
+        adjacency,
+        maxIterations: 400
+    });
+
+    result.moves.forEach(move => {
+        const feature = featureByInsee.get(move.insee);
+        if (!feature) return;
+        const p = feature.properties || (feature.properties = {});
+        if (!p.originalBO) p.originalBO = move.from;
+        p.bo = move.to;
+        p.proposalMoved = p.originalBO !== move.to;
+        if (p.proposalMoved) {
+            AppState.moves[move.insee] = move.to;
+            AppState.proposalMoves[move.insee] = move.to;
+        } else {
+            delete AppState.moves[move.insee];
+        }
+    });
+
+    AppState.proposalEnclaves = window.BOPropose.enclaveList(result.assignment, adjacency);
+    saveStateToSession();
+    updateMapStyles({ bringSelectedToFront: true, refreshIncidents: true });
+    updateStatsPanelAndChart();
+    renderCommuneDetail(getSelectedCommuneFeature());
+
+    const summaryText = getProposalSummaryText(mode, result.metrics, result.moves.length);
+    if (summaryEl) summaryEl.textContent = summaryText;
+    if (typeof window.BOSpread === "object") window.BOSpread.refresh();
+    showSidebarToast(summaryText, 5200);
+}
+
+function cancelProposalForCommune(insee) {
     if (!AppState.communesData || !Array.isArray(AppState.communesData.features)) return;
+    const feature = AppState.communesData.features.find(f => getCommuneInsee(f.properties || {}) === String(insee));
+    const p = feature && feature.properties;
+    if (!p || !p.proposalMoved) return;
+
+    p.bo = p.originalBO || p.bo;
+    p.proposalMoved = false;
+    delete AppState.moves[insee];
+    delete AppState.proposalMoves[insee];
+
+    if (window.BOPropose && AppState.proposalAdjacency instanceof Map) {
+        const assignment = new Map();
+        AppState.communesData.features.forEach(f => {
+            const id = getCommuneInsee(f.properties || {});
+            if (id) assignment.set(id, (f.properties && f.properties.bo) || DEFAULT_BO);
+        });
+        AppState.proposalEnclaves = window.BOPropose.enclaveList(assignment, AppState.proposalAdjacency);
+    }
+
+    saveStateToSession();
+    updateMapStyles({ bringSelectedToFront: true });
+    updateStatsPanelAndChart();
+    renderCommuneDetail(getSelectedCommuneFeature());
+    if (typeof window.BOSpread === "object") window.BOSpread.refresh();
+    showSidebarToast(`Bascule annulée : ${getCommuneName(p)} revient en ${p.bo}.`);
+}
+window.cancelProposalForCommune = cancelProposalForCommune;
+
+function cancelBOProposals(options = {}) {
+    if (!AppState.communesData || !Array.isArray(AppState.communesData.features)) return;
+    const silent = options && options.silent === true;
 
     let restored = 0;
     AppState.communesData.features.forEach(feature => {
@@ -342,12 +443,15 @@ function cancelBOProposals() {
         if (p.proposalMoved) {
             p.bo = p.originalBO || p.bo;
             p.proposalMoved = false;
+            delete AppState.moves[getCommuneInsee(p)];
             restored += 1;
         }
     });
 
     AppState.proposalMoves = {};
     AppState.proposalEnclaves = [];
+    if (silent) return;
+
     saveStateToSession();
     updateMapStyles({ bringSelectedToFront: true });
     updateStatsPanelAndChart();
