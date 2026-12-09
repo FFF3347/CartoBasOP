@@ -102,6 +102,19 @@ function getChantierMetricColumns() {
     });
 }
 
+// Détection automatique des colonnes de dérive d'après leurs en-têtes (valeur par défaut des listes).
+function detectDriftColumns(metricCols) {
+    const cols = Array.isArray(metricCols) ? metricCols : [];
+    const historical = cols.find(col => String(col).trim().toLowerCase() === "2024")
+        || cols.find(col => String(col).toLowerCase().includes("2024"))
+        || null;
+    const projected = cols.find(col => String(col).trim().toLowerCase().includes("2026") && String(col).toLowerCase().includes("projet"))
+        || cols.find(col => String(col).trim().toLowerCase() === "2026")
+        || null;
+    return { historical, projected };
+}
+window.detectDriftColumns = detectDriftColumns;
+
 function mergeChantiersIntoCommunes() {
     if (!AppState.communesData || !Array.isArray(AppState.chantierData)) return;
 
@@ -115,6 +128,13 @@ function mergeChantiersIntoCommunes() {
 
     const metricCols = getChantierMetricColumns();
 
+    // Colonnes de dérive : on garde le choix de l'utilisateur s'il existe dans ce fichier, sinon détection auto.
+    const detectedDrift = detectDriftColumns(metricCols);
+    const chosenDrift = AppState.driftColumns || {};
+    const historicalCol = metricCols.includes(chosenDrift.historical) ? chosenDrift.historical : detectedDrift.historical;
+    const projectedCol = metricCols.includes(chosenDrift.projected) ? chosenDrift.projected : detectedDrift.projected;
+    AppState.driftColumns = { historical: historicalCol, projected: projectedCol };
+
     AppState.communesData.features.forEach(feature => {
         const p = feature.properties || (feature.properties = {});
         const insee = getCommuneInsee(p);
@@ -124,13 +144,10 @@ function mergeChantiersIntoCommunes() {
             p[col] = match ? match[col] : null;
         });
 
-        const historicalCol = metricCols.find(col => String(col).trim().toLowerCase() === "2024")
-            || metricCols.find(col => String(col).toLowerCase().includes("2024"));
-        const projectedCol = metricCols.find(col => String(col).trim().toLowerCase().includes("2026") && String(col).toLowerCase().includes("projet"))
-            || metricCols.find(col => String(col).trim().toLowerCase() === "2026");
-
-        if (historicalCol) p.travaux2024 = match ? match[historicalCol] : null;
-        if (projectedCol) p.travaux2026Projete = match ? match[projectedCol] : null;
+        if (historicalCol !== null) p.travaux2024 = match ? match[historicalCol] : null;
+        else p.travaux2024 = null;
+        if (projectedCol !== null) p.travaux2026Projete = match ? match[projectedCol] : null;
+        else p.travaux2026Projete = null;
     });
 
     if (!AppState.currentMetric || !metricCols.includes(AppState.currentMetric)) {
@@ -436,15 +453,7 @@ function exportMovedCommunesCSV() {
         .map(feature => {
             const p = feature.properties || {};
             const insee = getCommuneInsee(p);
-            const parseChantierValue = value => {
-                if (value === null || value === undefined || value === "") return null;
-                const normalized = String(value).trim().replace(/\s/g, "").replace(",", ".");
-                const number = Number(normalized);
-                return Number.isFinite(number) && number > 0 ? number : null;
-            };
-            const projected = parseChantierValue(p.travaux2026Projete ?? p["2026 projeté"] ?? p["2026 projetée"] ?? p["2026 projete"] ?? p["2026"]);
-            const historical = parseChantierValue(p.travaux2024 ?? p["2024"]);
-            const drift = projected !== null && historical !== null ? projected - historical : 0;
+            const drift = window.BOPropose ? window.BOPropose.calculateDrift(p, AppState.driftColumns) : 0;
             const incidents = Object.values(p.accidents || {})
                 .reduce((sum, value) => sum + (Number(value) || 0), 0);
             return {

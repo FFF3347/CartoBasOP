@@ -1,6 +1,3 @@
-/* ==========================================================================
-   Équilibrage pur des affectations communes/BO (sans DOM ni Leaflet)
-   ========================================================================== */
 (function (root, factory) {
     const api = factory();
     if (typeof module === "object" && module.exports) module.exports = api;
@@ -282,7 +279,31 @@
         return Number.isFinite(number) && number > 0 ? number : null;
     }
 
-    function calculateWeights(features, mode) {
+    // Dérive d'une commune = colonne « projetée » − colonne « historique ».
+    // `columns` = { historical, projected } (noms de colonnes choisis). Sans colonnes, on retombe
+    // sur la détection historique par propriétés connues (travaux2024, "2026 projeté", etc.).
+    function calculateDrift(p, columns) {
+        let projectedValue;
+        let historicalValue;
+        if (columns && (columns.projected || columns.historical)) {
+            projectedValue = columns.projected ? p[columns.projected] : null;
+            historicalValue = columns.historical ? p[columns.historical] : null;
+        } else {
+            projectedValue = p.travaux2026Projete
+                ?? p["2026 projeté"]
+                ?? p["2026 projetée"]
+                ?? p["2026 projete"]
+                ?? p["2026Projete"]
+                ?? p["2026"];
+            historicalValue = p.travaux2024
+                ?? p["2024"];
+        }
+        const projected = parseChantierValue(projectedValue);
+        const historical = parseChantierValue(historicalValue);
+        return projected !== null && historical !== null ? projected - historical : 0;
+    }
+
+    function calculateWeights(features, mode, columns) {
         const weights = new Map();
         features.forEach(feature => {
             const p = feature.properties || {};
@@ -293,19 +314,7 @@
                 const accidents = p.accidents || {};
                 Object.values(accidents).forEach(value => { weight += Number(value) || 0; });
             } else {
-                const projectedValue = p.travaux2026Projete
-                    ?? p["2026 projeté"]
-                    ?? p["2026 projetée"]
-                    ?? p["2026 projete"]
-                    ?? p["2026Projete"]
-                    ?? p["2026"];
-                const historicalValue = p.travaux2024
-                    ?? p["2024"];
-                const projected = parseChantierValue(projectedValue);
-                const historical = parseChantierValue(historicalValue);
-                if (projected !== null && historical !== null) {
-                    weight = projected - historical;
-                }
+                weight = calculateDrift(p, columns);
             }
             weights.set(id, Number.isFinite(weight) ? weight : 0);
         });
@@ -331,5 +340,5 @@
         return Array.from(new Set(result));
     }
 
-    return { buildAdjacency, runBalance, calculateWeights, isConnected, isSafeMove, enclaveList, boundarySegments };
+    return { buildAdjacency, runBalance, calculateWeights, calculateDrift, isConnected, isSafeMove, enclaveList, boundarySegments };
 });

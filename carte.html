@@ -232,6 +232,19 @@
                             <button type="button" id="proposeBOBtn" class="btn-primary">✨ Proposer</button>
                             <button type="button" id="cancelProposalsBtn">Annuler les propositions</button>
                         </div>
+                        <div class="control-row" style="margin-top: 8px;">
+                            <label for="driftHistoricalSelect">Dérive : colonne historique</label>
+                            <select id="driftHistoricalSelect" disabled>
+                                <option value="">Importez un fichier Chantiers</option>
+                            </select>
+                        </div>
+                        <div class="control-row" style="margin-top: 8px;">
+                            <label for="driftProjectedSelect">Dérive : colonne projetée</label>
+                            <select id="driftProjectedSelect" disabled>
+                                <option value="">Importez un fichier Chantiers</option>
+                            </select>
+                        </div>
+                        <div class="helper-text">Dérive = colonne projetée − colonne historique (utilisée tant qu’aucun fichier d’incidents n’est chargé).</div>
                         <div id="proposalSummary" class="helper-text"></div>
                     </div>
 
@@ -248,7 +261,7 @@
                 <!-- Statistiques & Export -->
                 <section class="panel-card" aria-labelledby="statsTitle">
                     <h2 class="panel-title" id="statsTitle">
-                        <span>📈 Synthèse par Chantier</span>
+                        <span>📈 Synthèse par Base Opérationnelle</span>
                     </h2>
                     <p class="helper-text">
                         Le graphique se met à jour automatiquement selon vos filtres et vos modifications de périmètre.

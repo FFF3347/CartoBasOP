@@ -38,6 +38,7 @@ const AppState = {
     boData: null,
     incidentData: null,
     currentMetric: null,
+    driftColumns: { historical: null, projected: null },
     selectedInsee: null,
     selectedInsees: [],
     boList: [DEFAULT_BO],
@@ -106,6 +107,7 @@ function saveStateToSession() {
             boData: AppState.boData,
             incidentData: AppState.incidentData,
             currentMetric: AppState.currentMetric,
+            driftColumns: AppState.driftColumns,
             boList: AppState.boList,
             boColors: AppState.boColors,
             visibleBOs: Array.from(AppState.visibleBOs),
@@ -125,6 +127,7 @@ function saveStateToSession() {
                     incidentData: AppState.incidentData,
                     matchedIncidentsCount: AppState.matchedIncidentsCount ?? 0,
                     currentMetric: AppState.currentMetric,
+            driftColumns: AppState.driftColumns,
                     boList: AppState.boList,
                     boColors: AppState.boColors,
                     visibleBOs: Array.from(AppState.visibleBOs),
@@ -157,6 +160,10 @@ function restoreStateFromSession(deptCode) {
         AppState.boData = Array.isArray(saved.boData) ? saved.boData : null;
         AppState.incidentData = Array.isArray(saved.incidentData) ? saved.incidentData : null;
         AppState.currentMetric = saved.currentMetric || null;
+        AppState.driftColumns = {
+            historical: (saved.driftColumns && saved.driftColumns.historical) || null,
+            projected: (saved.driftColumns && saved.driftColumns.projected) || null
+        };
         AppState.selectedInsee = null;
         AppState.selectedInsees = [];
         AppState.boList = Array.isArray(saved.boList) && saved.boList.length ? saved.boList : [DEFAULT_BO];
@@ -250,6 +257,7 @@ function resetAppState(deptCode = AppState.deptCode) {
     AppState.boData = null;
     AppState.incidentData = null;
     AppState.currentMetric = null;
+    AppState.driftColumns = { historical: null, projected: null };
     AppState.selectedInsee = null;
     AppState.selectedInsees = [];
     AppState.boList = [DEFAULT_BO];

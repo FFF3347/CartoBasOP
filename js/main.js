@@ -82,7 +82,55 @@ function refreshImportStatusBadges() {
     }
 }
 
+function refreshDriftColumnSelects() {
+    const historicalEl = document.getElementById("driftHistoricalSelect");
+    const projectedEl = document.getElementById("driftProjectedSelect");
+    if (!historicalEl || !projectedEl) return;
+
+    const cols = typeof getChantierMetricColumns === "function" ? getChantierMetricColumns() : [];
+    const enabled = Array.isArray(AppState.chantierData) && cols.length > 0;
+
+    if (enabled && typeof window.detectDriftColumns === "function") {
+        const detected = window.detectDriftColumns(cols);
+        const chosen = AppState.driftColumns || {};
+        AppState.driftColumns = {
+            historical: cols.includes(chosen.historical) ? chosen.historical : detected.historical,
+            projected: cols.includes(chosen.projected) ? chosen.projected : detected.projected
+        };
+    }
+
+    [[historicalEl, "historical"], [projectedEl, "projected"]].forEach(([el, key]) => {
+        el.innerHTML = "";
+        const none = document.createElement("option");
+        none.value = "";
+        none.textContent = enabled ? "— Détection auto —" : "Importez un fichier Chantiers";
+        el.appendChild(none);
+        if (enabled) {
+            cols.forEach(col => {
+                const opt = document.createElement("option");
+                opt.value = col;
+                opt.textContent = col;
+                el.appendChild(opt);
+            });
+        }
+        el.disabled = !enabled;
+        el.value = enabled && AppState.driftColumns && AppState.driftColumns[key] ? AppState.driftColumns[key] : "";
+    });
+}
+
+function onDriftColumnChange(key, value) {
+    AppState.driftColumns = { ...(AppState.driftColumns || {}), [key]: value || null };
+    // « Détection auto » : on retrouve la colonne d'après l'en-tête et on la réaffiche dans la liste.
+    if (!value) refreshDriftColumnSelects();
+    saveStateToSession();
+    const { historical, projected } = AppState.driftColumns;
+    showSidebarToast(historical && projected
+        ? `Dérive = « ${projected} » − « ${historical} ». Relancez « Proposer » pour recalculer.`
+        : "Choisissez les deux colonnes pour calculer la dérive.");
+}
+
 function refreshMetricSelect() {
+    refreshDriftColumnSelects();
     const selectEl = document.getElementById("metricSelect");
     if (!selectEl) return;
 
@@ -301,7 +349,10 @@ function getProposalSummaryText(mode, metrics, moveCount) {
     if (!moveCount) {
         return "Aucune bascule proposée : aucune commune limitrophe ne réduit l’écart.";
     }
-    const source = mode === "incidents" ? "incidents" : "dérive 2026 projetée − 2024";
+    const columns = AppState.driftColumns || {};
+    const source = mode === "incidents"
+        ? "incidents"
+        : `dérive ${columns.projected || "?"} − ${columns.historical || "?"}`;
     return `Écart global : ${Math.round(metrics.spreadBefore)} → ${Math.round(metrics.spreadAfter)} · ` +
         `charge min : ${Math.round(metrics.minBefore)} → ${Math.round(metrics.minAfter)} · ` +
         `${moveCount} bascule(s) · poids : ${source}`;
@@ -339,12 +390,12 @@ function runProposalCalculation() {
     const features = AppState.communesData.features;
     const summaryEl = document.getElementById("proposalSummary");
     const mode = getProposalWeightMode();
-    const weights = window.BOPropose.calculateWeights(features, mode);
+    const weights = window.BOPropose.calculateWeights(features, mode, AppState.driftColumns);
 
     if (!Array.from(weights.values()).some(value => value !== 0)) {
         const message = mode === "incidents"
             ? "Aucune donnée d’incidents n’est disponible."
-            : "Aucune donnée de dérive n’est chargée (travaux2026Projete / travaux2024).";
+            : "Aucune donnée de dérive : vérifiez les colonnes « historique » et « projetée » choisies (valeurs positives requises).";
         if (summaryEl) summaryEl.textContent = message;
         showSidebarToast(message);
         return;
@@ -552,6 +603,11 @@ function bindSidebarAndImportEvents() {
         try { exportNewBOsExcel(); showSidebarToast("Export Excel des nouvelles BO téléchargé."); }
         catch (err) { showSidebarToast(err.message || "Export Excel impossible."); }
     });
+
+    const driftHistoricalSelect = document.getElementById("driftHistoricalSelect");
+    if (driftHistoricalSelect) driftHistoricalSelect.addEventListener("change", () => onDriftColumnChange("historical", driftHistoricalSelect.value));
+    const driftProjectedSelect = document.getElementById("driftProjectedSelect");
+    if (driftProjectedSelect) driftProjectedSelect.addEventListener("change", () => onDriftColumnChange("projected", driftProjectedSelect.value));
 
     const resetBoBtn = document.getElementById("resetChangesBtn");
     if (resetBoBtn) resetBoBtn.addEventListener("click", resetBOAssignmentsOnly);
