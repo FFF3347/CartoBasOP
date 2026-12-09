@@ -368,6 +368,7 @@ function updateIncidentMarkers() {
 
     if (!Array.isArray(AppState.incidentData) || typeof proj4 === "undefined" || typeof turf === "undefined") {
         incidentMarkerLayer.addTo(map);
+        if (typeof window.BOSpread === "object") window.BOSpread.setIncidentLayer(incidentMarkerLayer);
         return;
     }
 
@@ -439,10 +440,16 @@ function updateIncidentMarkers() {
                 });
 
                 const insee = getCommuneInsee(props);
-                const currentFeature = AppState.communesData.features.find(feature => getCommuneInsee(feature.properties || {}) === insee);
-                const currentBO = currentFeature ? (currentFeature.properties.bo || DEFAULT_BO) : (props.bo || DEFAULT_BO);
+                // Permet à l'écartement des BO de savoir de quelle commune (donc de quelle BO) dépend ce marqueur.
+                marker.options.communeInsee = insee;
 
-                marker.bindTooltip(incidentTooltipHtml(row, currentBO, insee), {
+                // BO lue à l'ouverture de l'infobulle : elle reste juste après un changement de BO.
+                const resolveCurrentBO = () => {
+                    const currentFeature = AppState.communesData.features.find(item => getCommuneInsee(item.properties || {}) === insee);
+                    return currentFeature ? (currentFeature.properties.bo || DEFAULT_BO) : (props.bo || DEFAULT_BO);
+                };
+
+                marker.bindTooltip(() => incidentTooltipHtml(row, resolveCurrentBO(), insee), {
                     sticky: false,
                     direction: "top",
                     offset: [10, -10],
@@ -495,6 +502,7 @@ function updateIncidentMarkers() {
     });
 
     incidentMarkerLayer.addTo(map);
+    if (typeof window.BOSpread === "object") window.BOSpread.setIncidentLayer(incidentMarkerLayer);
 }
 
 function closeAllIncidentTooltips() {
