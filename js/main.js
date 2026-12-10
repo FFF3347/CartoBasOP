@@ -450,7 +450,8 @@ function runProposalCalculation() {
     renderCommuneDetail(getSelectedCommuneFeature());
 
     const summaryText = getProposalSummaryText(mode, result.metrics, result.moves.length);
-    if (summaryEl) summaryEl.textContent = summaryText;
+    // Quand il y a des bascules, le panneau d'analyse affiche déjà les chiffres : on ne les répète pas.
+    if (summaryEl) summaryEl.textContent = result.moves.length ? "" : summaryText;
     if (typeof window.BOSpread === "object") window.BOSpread.refresh();
     showSidebarToast(summaryText, 5200);
 }

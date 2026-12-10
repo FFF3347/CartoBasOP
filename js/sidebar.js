@@ -324,6 +324,9 @@ function handleCommuneSearchInput(query) {
 }
 
 function updateStatsPanelAndChart() {
+    // Le panneau d'analyse (tableau par BO, résultat de « Proposer ») se met à jour avec le graphique.
+    if (window.AnalysisPanel) window.AnalysisPanel.scheduleRefresh();
+
     const summaryEl = document.getElementById("statsSummary");
     const canvas = document.getElementById("statsChart");
     if (!canvas || typeof Chart === "undefined") return;
@@ -403,7 +406,8 @@ function updateStatsPanelAndChart() {
         borderRadius: 4
     }));
 
-    canvas.width = Math.max(labels.length * 72, 280);
+    const availableWidth = canvas.parentElement ? canvas.parentElement.clientWidth : 0;
+    canvas.width = Math.max(labels.length * 72, 280, availableWidth - 8);
     canvas.height = 230;
 
     if (sidebarStatsChart) {

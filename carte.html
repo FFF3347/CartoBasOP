@@ -227,60 +227,12 @@
                     </div>
 
                     <div class="control-row" style="margin-top: 10px;">
-                        <label>Rééquilibrage proposé</label>
-                        <div class="filter-actions">
-                            <button type="button" id="proposeBOBtn" class="btn-primary">✨ Proposer</button>
-                            <button type="button" id="cancelProposalsBtn">Annuler les propositions</button>
-                        </div>
-                        <div class="control-row" style="margin-top: 8px;">
-                            <label for="driftHistoricalSelect">Dérive : colonne historique</label>
-                            <select id="driftHistoricalSelect" disabled>
-                                <option value="">Importez un fichier Chantiers</option>
-                            </select>
-                        </div>
-                        <div class="control-row" style="margin-top: 8px;">
-                            <label for="driftProjectedSelect">Dérive : colonne projetée</label>
-                            <select id="driftProjectedSelect" disabled>
-                                <option value="">Importez un fichier Chantiers</option>
-                            </select>
-                        </div>
-                        <div class="helper-text">Dérive = colonne projetée − colonne historique (utilisée tant qu’aucun fichier d’incidents n’est chargé).</div>
-                        <div id="proposalSummary" class="helper-text"></div>
-                    </div>
-
-                    <div class="control-row" style="margin-top: 10px;">
                         <label>Bases Opérationnelles (bordures)</label>
                         <div class="filter-list" id="boLegendList">
                             <span class="helper-text" style="margin:0;">
                                 Importez un fichier Bases Op. pour filtrer par BO.
                             </span>
                         </div>
-                    </div>
-                </section>
-
-                <!-- Statistiques & Export -->
-                <section class="panel-card" aria-labelledby="statsTitle">
-                    <h2 class="panel-title" id="statsTitle">
-                        <span>📈 Synthèse par Base Opérationnelle</span>
-                    </h2>
-                    <p class="helper-text">
-                        Le graphique se met à jour automatiquement selon vos filtres et vos modifications de périmètre.
-                    </p>
-                    <div class="chart-wrapper">
-                        <canvas id="statsChart" height="240"></canvas>
-                    </div>
-                    <div id="statsSummary"></div>
-
-                    <div class="export-bar">
-                        <button type="button" id="resetChangesBtn" title="Annuler les modifications manuelles de BO">
-                            ↩️ Réinitialiser BO
-                        </button>
-                        <button type="button" class="btn-primary" id="exportBOExcelBtn">
-                            💾 Exporter les nouvelles BO (Excel)
-                        </button>
-                        <button type="button" id="exportMovesCsvBtn">
-                            📄 Exporter les bascules (CSV)
-                        </button>
                     </div>
                 </section>
             </div>
@@ -291,8 +243,71 @@
             <button type="button" class="sidebar-toggle-floating" id="openSidebarBtn" style="display:none;" title="Afficher le panneau">
                 ☰ Panneau
             </button>
+            <button type="button" class="analysis-open-floating" id="openAnalysisBtn" title="Ouvrir l'analyse" aria-controls="analysisPanel" aria-expanded="false">
+                📊 Analyse <span class="analysis-count" id="analysisBadge" hidden></span>
+            </button>
             <div id="map"></div>
         </main>
+
+        <!-- Panneau d'analyse (à droite de la carte) -->
+        <aside class="analysis-panel is-collapsed" id="analysisPanel" aria-label="Analyse des bases opérationnelles" aria-hidden="true">
+            <div class="analysis-inner">
+                <header class="analysis-header">
+                    <div class="analysis-tabs" role="tablist" aria-label="Sections d'analyse">
+                        <button type="button" role="tab" class="analysis-tab is-active" id="analysisTabSynthese" data-tab="synthese" aria-selected="true" aria-controls="analysisPaneSynthese">Synthèse</button>
+                        <button type="button" role="tab" class="analysis-tab" id="analysisTabProposer" data-tab="proposer" aria-selected="false" aria-controls="analysisPaneProposer" tabindex="-1">Proposer</button>
+                    </div>
+                    <button type="button" class="analysis-close" id="closeAnalysisBtn" title="Fermer l'analyse" aria-label="Fermer l'analyse">✕</button>
+                </header>
+
+                <div class="analysis-body">
+                    <!-- Onglet Synthèse -->
+                    <section class="analysis-pane is-active" id="analysisPaneSynthese" role="tabpanel" aria-labelledby="analysisTabSynthese">
+                        <p class="helper-text">Le graphique et le tableau suivent vos filtres et vos modifications de périmètre.</p>
+                        <div id="statsSummary"></div>
+                        <div class="chart-wrapper">
+                            <canvas id="statsChart" height="240"></canvas>
+                        </div>
+                        <div class="analysis-table-wrap" id="boSummaryWrap"></div>
+                    </section>
+
+                    <!-- Onglet Proposer -->
+                    <section class="analysis-pane" id="analysisPaneProposer" role="tabpanel" aria-labelledby="analysisTabProposer" hidden>
+                        <p class="helper-text" id="proposalModeLine"></p>
+
+                        <div class="analysis-fields">
+                            <div class="control-row">
+                                <label for="driftHistoricalSelect">Colonne historique</label>
+                                <select id="driftHistoricalSelect" disabled>
+                                    <option value="">Importez un fichier Chantiers</option>
+                                </select>
+                            </div>
+                            <div class="control-row">
+                                <label for="driftProjectedSelect">Colonne projetée</label>
+                                <select id="driftProjectedSelect" disabled>
+                                    <option value="">Importez un fichier Chantiers</option>
+                                </select>
+                            </div>
+                        </div>
+                        <p class="helper-text">Dérive = colonne projetée − colonne historique, tant qu’aucun fichier d’incidents n’est chargé.</p>
+
+                        <div class="analysis-actions">
+                            <button type="button" id="proposeBOBtn" class="btn-primary">✨ Proposer</button>
+                            <button type="button" id="cancelProposalsBtn">Annuler les propositions</button>
+                        </div>
+                        <div id="proposalSummary" class="analysis-status" role="status"></div>
+
+                        <div id="proposalResult"></div>
+                    </section>
+                </div>
+
+                <footer class="analysis-footer">
+                    <button type="button" id="resetChangesBtn" title="Annuler les modifications manuelles de BO">↩️ Réinitialiser BO</button>
+                    <button type="button" id="exportMovesCsvBtn">📄 Bascules (CSV)</button>
+                    <button type="button" class="btn-primary" id="exportBOExcelBtn">💾 Nouvelles BO (Excel)</button>
+                </footer>
+            </div>
+        </aside>
     </div>
 
     <!-- Notification discrète -->
@@ -305,6 +320,7 @@
     <script src="js/bo-spread.js"></script>
     <script src="js/import-export.js"></script>
     <script src="js/sidebar.js"></script>
+    <script src="js/analysis-panel.js"></script>
     <script src="js/import-dialog.js"></script>
     <script src="js/main.js"></script>
 </body>
