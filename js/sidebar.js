@@ -53,7 +53,84 @@ function renderChantierLegendFilters() {
     });
 }
 
+// Sélecteur d'affichage des incidents : Rien / une année / Tout cumulé, et légende des couleurs par année.
+function renderIncidentDisplay() {
+    const group = document.getElementById("incidentDisplayGroup");
+    const legend = document.getElementById("incidentYearList");
+    if (!group || !window.IncidentYears) return;
+
+    const IY = window.IncidentYears;
+    const years = IY.getYears();
+
+    if (!years.length) {
+        group.innerHTML = `
+            <span class="helper-text" style="margin:0;">
+                Importez un fichier Incidents pour choisir l’affichage.
+            </span>
+        `;
+        if (legend) legend.innerHTML = "";
+        return;
+    }
+
+    const mode = IY.getMode();
+    const options = [
+        { value: IY.MODE_NONE, label: "Rien", title: "Ne pas afficher les incidents" },
+        ...years.slice().sort((a, b) => Number(a) - Number(b)).map(year => ({
+            value: year, label: year, title: `Afficher que ${year}`
+        })),
+        { value: IY.MODE_ALL, label: "Tout cumulé", title: "Afficher toutes les années, une couleur par année" }
+    ];
+
+    group.innerHTML = "";
+    options.forEach(option => {
+        const label = document.createElement("label");
+        label.className = "segment";
+        label.title = option.title;
+        label.innerHTML = `
+            <input type="radio" name="incidentDisplay" value="${option.value}" ${option.value === mode ? "checked" : ""}>
+            <span>${option.label}</span>
+        `;
+        label.querySelector("input").addEventListener("change", event => {
+            IY.setMode(event.target.value);
+            onIncidentDisplayChanged();
+        });
+        group.appendChild(label);
+    });
+
+    if (!legend) return;
+    const colors = IY.getColorMap();
+    const counts = IY.getYearCounts();
+    legend.innerHTML = "";
+    years.forEach(year => {
+        const row = document.createElement("div");
+        row.className = "filter-item incident-year-row" + (IY.isVisible(year) ? "" : " is-dimmed");
+        row.innerHTML = `
+            <span class="filter-item-left">
+                <span class="color-swatch is-circle" style="background:${colors[year]};"></span>
+                <span>${year}</span>
+            </span>
+            <span class="filter-item-count" title="Incidents rattachés à une commune">${counts[year] || 0}</span>
+        `;
+        legend.appendChild(row);
+    });
+}
+
+function onIncidentDisplayChanged() {
+    saveStateToSession();
+    renderIncidentDisplay();
+    const group = document.getElementById("incidentDisplayGroup");
+    const checked = group ? group.querySelector("input:checked") : null;
+    if (checked) checked.focus({ preventScroll: true });
+
+    if (typeof updateMapStyles === "function") updateMapStyles({ refreshIncidents: true });
+    updateStatsPanelAndChart();
+    if (typeof renderCommuneDetail === "function" && typeof getSelectedCommuneFeature === "function") {
+        renderCommuneDetail(getSelectedCommuneFeature());
+    }
+}
+
 function renderBOLegendFilters() {
+    renderIncidentDisplay();
     const container = document.getElementById("boLegendList");
     if (!container) return;
 
@@ -136,7 +213,7 @@ function renderCommuneDetail(feature) {
             .join("");
     }
 
-    const accidents = p.accidents || {};
+    const accidents = window.IncidentYears ? window.IncidentYears.visibleAccidents(p.accidents) : (p.accidents || {});
     const years = Object.keys(accidents).sort();
     const totalInc = years.reduce((sum, y) => sum + Number(accidents[y] || 0), 0);
     const incDetail = years.length > 0
@@ -342,7 +419,7 @@ function updateStatsPanelAndChart() {
 
     const totalIncidentsVisible = visibleFeatures.reduce((sum, f) => {
         const acc = (f.properties && f.properties.accidents) || {};
-        return sum + Object.values(acc).reduce((s, n) => s + Number(n || 0), 0);
+        return sum + window.IncidentYears.countVisible(acc);
     }, 0);
 
     const activeMetric = AppState.currentMetric;
@@ -512,6 +589,7 @@ function renderSelectedCommunesList() {
 window.showSidebarToast = showSidebarToast;
 window.renderChantierLegendFilters = renderChantierLegendFilters;
 window.renderBOLegendFilters = renderBOLegendFilters;
+window.renderIncidentDisplay = renderIncidentDisplay;
 window.renderCommuneDetail = renderCommuneDetail;
 window.handleCommuneSearchInput = handleCommuneSearchInput;
 window.updateStatsPanelAndChart = updateStatsPanelAndChart;

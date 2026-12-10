@@ -351,7 +351,7 @@ function getProposalSummaryText(mode, metrics, moveCount) {
     }
     const columns = AppState.driftColumns || {};
     const source = mode === "incidents"
-        ? "incidents"
+        ? `incidents ${window.IncidentYears.visibleYearsLabel()}`
         : `dérive ${columns.projected || "?"} − ${columns.historical || "?"}`;
     return `Écart global : ${Math.round(metrics.spreadBefore)} → ${Math.round(metrics.spreadAfter)} · ` +
         `charge min : ${Math.round(metrics.minBefore)} → ${Math.round(metrics.minAfter)} · ` +
@@ -390,11 +390,11 @@ function runProposalCalculation() {
     const features = AppState.communesData.features;
     const summaryEl = document.getElementById("proposalSummary");
     const mode = getProposalWeightMode();
-    const weights = window.BOPropose.calculateWeights(features, mode, AppState.driftColumns);
+    const weights = window.BOPropose.calculateWeights(features, mode, AppState.driftColumns, window.IncidentYears.isVisible);
 
     if (!Array.from(weights.values()).some(value => value !== 0)) {
         const message = mode === "incidents"
-            ? "Aucune donnée d’incidents n’est disponible."
+            ? "Aucun incident affiché : choisissez une année ou « Tout cumulé » dans « Incidents affichés »."
             : "Aucune donnée de dérive : vérifiez les colonnes « historique » et « projetée » choisies (valeurs positives requises).";
         if (summaryEl) summaryEl.textContent = message;
         showSidebarToast(message);
@@ -551,7 +551,7 @@ function bindSidebarAndImportEvents() {
 
     async function importIncidents(file) {
         const rows = await handleIncidentFileImport(file);
-        refreshImportStatusBadges(); updateMapStyles({ refreshIncidents: true });
+        refreshImportStatusBadges(); renderIncidentDisplay(); updateMapStyles({ refreshIncidents: true });
         updateStatsPanelAndChart(); renderCommuneDetail(getSelectedCommuneFeature());
         return `${rows.length} incident(s) traité(s), ${AppState.matchedIncidentsCount || 0} point(s) placé(s) sur la carte.`;
     }

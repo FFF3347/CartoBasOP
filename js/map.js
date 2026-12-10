@@ -278,7 +278,7 @@ function focusCommuneByInsee(insee, { openPopup = true } = {}) {
 
 function getCommuneIncidentCount(feature) {
     const accidents = (feature && feature.properties && feature.properties.accidents) || {};
-    return Object.values(accidents).reduce((sum, value) => sum + (Number(value) || 0), 0);
+    return window.IncidentYears.countVisible(accidents);
 }
 
 function escapeIncidentHtml(value) {
@@ -354,6 +354,30 @@ function incidentTooltipHtml(incident, boName, insee) {
     return `<div style="font-size:12px;line-height:1.45;"><div style="font-weight:800;color:#67e8f9;margin-bottom:4px;">Incident</div>${boLine}${rows}</div>`;
 }
 
+// Commune contenant chaque incident : calculée une seule fois (changer l'affichage relance souvent le dessin des marqueurs).
+let incidentFeatureCache = { data: null, byRow: new WeakMap() };
+
+function findIncidentCandidates(row, point) {
+    if (incidentFeatureCache.data !== AppState.communesData) {
+        incidentFeatureCache = { data: AppState.communesData, byRow: new WeakMap() };
+    }
+    if (incidentFeatureCache.byRow.has(row)) return incidentFeatureCache.byRow.get(row);
+
+    let found = [];
+    for (const feature of AppState.communesData.features) {
+        try {
+            if (turf.booleanPointInPolygon(point, feature)) {
+                found = [feature];
+                break;
+            }
+        } catch (err) {
+            // Ignore une géométrie invalide.
+        }
+    }
+    incidentFeatureCache.byRow.set(row, found);
+    return found;
+}
+
 function updateIncidentMarkers() {
     const map = initMap();
 
@@ -373,6 +397,7 @@ function updateIncidentMarkers() {
     }
 
     const placedCoordinates = new Map();
+    const yearColors = window.IncidentYears.getColorMap();
 
     AppState.incidentData.forEach(row => {
         const rawLon = String(row["Longitude X"] ?? "").replace(/\s/g, "").replace(",", ".");
@@ -396,17 +421,13 @@ function updateIncidentMarkers() {
         const [wgsLon, wgsLat] = wgsCoords;
         if (!Number.isFinite(wgsLon) || !Number.isFinite(wgsLat)) return;
 
-        const dateVal = row["Date-heure"];
-        if (!dateVal) return;
-
-        const parsedDate = new Date(dateVal);
-        if (Number.isNaN(parsedDate.getTime()) && !String(dateVal).split(" ")[0].split("/")[2]) return;
+        const year = window.IncidentYears.getYear(row);
+        if (!year || !window.IncidentYears.isVisible(year)) return;
 
         const point = turf.point([wgsLon, wgsLat]);
 
-        for (const feature of AppState.communesData.features) {
+        for (const feature of findIncidentCandidates(row, point)) {
             try {
-                if (!turf.booleanPointInPolygon(point, feature)) continue;
 
                 const props = feature.properties || {};
                 if (!isCommuneVisible(props)) break;
@@ -428,12 +449,14 @@ function updateIncidentMarkers() {
                 const markerLatLng = map.containerPointToLatLng(offsetPoint);
 
                 const marker = L.marker(markerLatLng, {
+                    incidentYear: year,
                     interactive: true,
                     keyboard: true,
                     bubblingMouseEvents: false,
                     icon: L.divIcon({
                         className: "incident-bolt-marker",
-                        html: '<span aria-hidden="true">⚡</span>',
+                        // U+FE0E : éclair en présentation texte, sombre et lisible sur toutes les couleurs.
+                        html: `<span aria-hidden="true" style="--incident-color:${yearColors[year] || "#facc15"}">⚡&#xFE0E;</span>`,
                         iconSize: [18, 18],
                         iconAnchor: [9, 9]
                     })

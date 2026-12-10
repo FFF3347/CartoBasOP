@@ -55,7 +55,7 @@
 
     function currentWeights(features, mode) {
         if (!window.BOPropose) return new Map();
-        return window.BOPropose.calculateWeights(features, mode, AppState.driftColumns);
+        return window.BOPropose.calculateWeights(features, mode, AppState.driftColumns, window.IncidentYears && window.IncidentYears.isVisible);
     }
 
     function insee(properties) {
@@ -114,7 +114,7 @@
             const bo = p.bo || none;
             const target = row(bo);
             target.communes += 1;
-            target.incidents += Object.values(p.accidents || {}).reduce((sum, n) => sum + (Number(n) || 0), 0);
+            target.incidents += window.IncidentYears ? window.IncidentYears.countVisible(p.accidents) : 0;
 
             if (p.originalBO && p.originalBO !== bo) {
                 target.gained += 1;
@@ -165,7 +165,7 @@
 
         if (modeLine) {
             modeLine.textContent = mode === "incidents"
-                ? "Base de calcul : incidents HTA rattachés aux communes (un fichier d’incidents est chargé)."
+                ? `Base de calcul : incidents HTA rattachés aux communes. Années retenues : ${window.IncidentYears ? window.IncidentYears.visibleYearsLabel() : "toutes"} (selon « Incidents affichés »).`
                 : "Base de calcul : dérive annuelle projetée.";
         }
 

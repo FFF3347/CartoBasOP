@@ -303,7 +303,8 @@
         return projected !== null && historical !== null ? projected - historical : 0;
     }
 
-    function calculateWeights(features, mode, columns) {
+    // isYearVisible (facultatif) : en mode incidents, ne compte que les années affichées.
+    function calculateWeights(features, mode, columns, isYearVisible) {
         const weights = new Map();
         features.forEach(feature => {
             const p = feature.properties || {};
@@ -312,7 +313,10 @@
             let weight = 0;
             if (mode === "incidents") {
                 const accidents = p.accidents || {};
-                Object.values(accidents).forEach(value => { weight += Number(value) || 0; });
+                Object.entries(accidents).forEach(([year, value]) => {
+                    if (typeof isYearVisible === "function" && !isYearVisible(year)) return;
+                    weight += Number(value) || 0;
+                });
             } else {
                 weight = calculateDrift(p, columns);
             }

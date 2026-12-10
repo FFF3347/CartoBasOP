@@ -45,6 +45,7 @@ const AppState = {
     boColors: { [DEFAULT_BO]: "#64748b" },
     visibleBOs: new Set([DEFAULT_BO]),
     visibleRangesChantier: new Set(DEFAULT_RANGES_CHANTIER.map(r => r.key)),
+    incidentDisplay: "all",
     moves: {},
     proposalMoves: {},
     proposalAdjacency: null,
@@ -112,6 +113,7 @@ function saveStateToSession() {
             boColors: AppState.boColors,
             visibleBOs: Array.from(AppState.visibleBOs),
             visibleRangesChantier: Array.from(AppState.visibleRangesChantier),
+            incidentDisplay: AppState.incidentDisplay,
             moves: AppState.moves,
             proposalMoves: AppState.proposalMoves,
             matchedIncidentsCount: AppState.matchedIncidentsCount ?? 0
@@ -132,6 +134,7 @@ function saveStateToSession() {
                     boColors: AppState.boColors,
                     visibleBOs: Array.from(AppState.visibleBOs),
                     visibleRangesChantier: Array.from(AppState.visibleRangesChantier),
+            incidentDisplay: AppState.incidentDisplay,
                     moves: AppState.moves,
                     proposalMoves: AppState.proposalMoves
                 };
@@ -185,6 +188,7 @@ function restoreStateFromSession(deptCode) {
         AppState.moves = saved.moves && typeof saved.moves === "object" ? saved.moves : {};
         AppState.proposalMoves = saved.proposalMoves && typeof saved.proposalMoves === "object" ? saved.proposalMoves : {};
         AppState.matchedIncidentsCount = typeof saved.matchedIncidentsCount === "number" ? saved.matchedIncidentsCount : 0;
+        AppState.incidentDisplay = typeof saved.incidentDisplay === "string" && saved.incidentDisplay ? saved.incidentDisplay : "all";
 
         AppState.communesData.features.forEach(feature => {
             const p = feature.properties || (feature.properties = {});
@@ -264,6 +268,7 @@ function resetAppState(deptCode = AppState.deptCode) {
     AppState.boColors = { [DEFAULT_BO]: "#64748b" };
     AppState.visibleBOs = new Set([DEFAULT_BO]);
     AppState.visibleRangesChantier = new Set(DEFAULT_RANGES_CHANTIER.map(r => r.key));
+    AppState.incidentDisplay = "all";
     AppState.moves = {};
     AppState.proposalMoves = {};
     AppState.proposalAdjacency = null;

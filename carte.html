@@ -222,6 +222,16 @@
                     </div>
 
                     <div class="control-row" style="margin-top: 10px;">
+                        <label id="incidentDisplayLabel">Incidents affichés</label>
+                        <div class="segmented" id="incidentDisplayGroup" role="radiogroup" aria-labelledby="incidentDisplayLabel">
+                            <span class="helper-text" style="margin:0;">
+                                Importez un fichier Incidents pour choisir l’affichage.
+                            </span>
+                        </div>
+                        <div class="filter-list" id="incidentYearList"></div>
+                    </div>
+
+                    <div class="control-row" style="margin-top: 10px;">
                         <label>Écartement cartographique</label>
                         <button type="button" id="spreadBOBtn" class="btn-primary">Écarter les BO</button>
                     </div>
@@ -315,6 +325,7 @@
 
     
     <script src="js/state.js"></script>
+    <script src="js/incident-years.js"></script>
     <script src="js/bo-propose.js"></script>
     <script src="js/map.js"></script>
     <script src="js/bo-spread.js"></script>

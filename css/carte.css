@@ -234,6 +234,70 @@ body.carte-page {
     border-radius: 50%;
 }
 
+.filter-item-count {
+    font-size: 11px;
+    color: var(--text-muted);
+    font-variant-numeric: tabular-nums;
+}
+
+/* Sélecteur « Incidents affichés » : une seule option active à la fois */
+.segmented {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 8px;
+}
+
+.segment {
+    position: relative;
+    cursor: pointer;
+}
+
+.segment input {
+    position: absolute;
+    opacity: 0;
+    inset: 0;
+    margin: 0;
+    cursor: pointer;
+}
+
+.segment span {
+    display: inline-block;
+    padding: 6px 12px;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-pill);
+    background-color: var(--bg-primary);
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-secondary);
+    transition: background-color var(--transition-fast), color var(--transition-fast), border-color var(--transition-fast);
+}
+
+.segment:hover span {
+    color: var(--text-primary);
+    border-color: var(--accent-primary);
+}
+
+.segment input:checked + span {
+    background-color: var(--accent-primary);
+    border-color: var(--accent-primary);
+    color: #04293a;
+}
+
+.segment input:focus-visible + span {
+    outline: 2px solid var(--accent-primary);
+    outline-offset: 2px;
+}
+
+/* Légende des couleurs : les années non affichées sont atténuées */
+.incident-year-row {
+    cursor: default;
+}
+
+.incident-year-row.is-dimmed {
+    opacity: 0.45;
+}
+
 /* Graphiques */
 .chart-wrapper {
     width: 100%;
@@ -367,14 +431,15 @@ body.carte-page {
     height: 18px;
     border: 1px solid #fff;
     border-radius: 50%;
-    background: #facc15;
+    /* La couleur dépend de l'année de l'incident (variable posée sur le marqueur). */
+    background: var(--incident-color, #facc15);
     font-family: "Segoe UI Symbol", "Apple Symbols", sans-serif;
     font-size: 12px;
     line-height: 1;
     color: #1f2937;
     box-shadow:
-        0 0 5px rgba(250, 204, 21, 1),
-        0 0 9px rgba(234, 179, 8, 0.75),
+        0 0 5px var(--incident-color, #facc15),
+        0 0 9px color-mix(in srgb, var(--incident-color, #facc15) 75%, transparent),
         0 1px 4px rgba(0, 0, 0, 0.65);
 }
 

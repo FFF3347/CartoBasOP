@@ -216,14 +216,7 @@ function mergeIncidentsIntoCommunes() {
         const [wgsLon, wgsLat] = wgsCoords;
         if (!Number.isFinite(wgsLon) || !Number.isFinite(wgsLat)) return;
 
-        const dateVal = row["Date-heure"];
-        if (!dateVal) return;
-
-        const parsedDate = new Date(dateVal);
-        const year = Number.isNaN(parsedDate.getTime())
-            ? String(dateVal).split(' ')[0].split('/')[2]
-            : parsedDate.getFullYear();
-
+        const year = window.IncidentYears.getYear(row);
         if (!year) return;
 
         const pt = turf.point([wgsLon, wgsLat]);
@@ -299,6 +292,7 @@ async function handleIncidentFileImport(file) {
     );
     AppState.incidentData = rows.map(compactIncidentRow);
     mergeIncidentsIntoCommunes();
+    window.IncidentYears.normalizeMode();
     saveStateToSession();
     return AppState.incidentData;
 }
@@ -454,8 +448,7 @@ function exportMovedCommunesCSV() {
             const p = feature.properties || {};
             const insee = getCommuneInsee(p);
             const drift = window.BOPropose ? window.BOPropose.calculateDrift(p, AppState.driftColumns) : 0;
-            const incidents = Object.values(p.accidents || {})
-                .reduce((sum, value) => sum + (Number(value) || 0), 0);
+            const incidents = window.IncidentYears.countVisible(p.accidents);
             return {
                 INSEE: insee,
                 Commune: getCommuneName(p),
