@@ -49,14 +49,14 @@
         return (AppState.boColors && AppState.boColors[bo]) || "#64748b";
     }
 
-    // Propositions = chantiers uniquement : la base de calcul est toujours la dérive annuelle.
+    // Propositions = chantiers uniquement : base de calcul = chantiers de l'année affichée.
     function currentMode() {
-        return "drift";
+        return "chantiers";
     }
 
     function currentWeights(features, mode) {
         if (!window.BOPropose) return new Map();
-        return window.BOPropose.calculateWeights(features, mode, AppState.driftColumns);
+        return window.BOPropose.calculateWeights(features, mode, { ...(AppState.driftColumns || {}), metric: AppState.currentMetric || null });
     }
 
     function insee(properties) {
@@ -81,10 +81,7 @@
     }
 
     function modeLabel() {
-        const columns = AppState.driftColumns || {};
-        return columns.projected && columns.historical
-            ? `Dérive chantiers (${columns.projected} − ${columns.historical})`
-            : "Dérive chantiers";
+        return AppState.currentMetric ? `Chantiers ${AppState.currentMetric}` : "Chantiers";
     }
 
     /* ---------------------------------------------------------------------
@@ -164,8 +161,7 @@
         const none = defaultBO();
 
         if (modeLine) {
-            const columns = AppState.driftColumns || {};
-            modeLine.textContent = `Base de calcul : dérive annuelle des chantiers (${columns.projected || "?"} − ${columns.historical || "?"}). L’étude automatique ne porte que sur les chantiers.`;
+            modeLine.textContent = `Base de calcul : nombre de chantiers de l'année affichée « ${AppState.currentMetric || "?"} » (indicateur carte). L'étude automatique ne porte que sur les chantiers et vise à aplatir ce nombre par BO.`;
         }
 
         if (!features.length) {

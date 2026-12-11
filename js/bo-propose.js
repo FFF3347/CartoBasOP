@@ -322,6 +322,12 @@
                     if (typeof isYearVisible === "function" && !isYearVisible(year)) return;
                     weight += Number(value) || 0;
                 });
+            } else if (mode === "chantiers") {
+                // Nombre de chantiers de l'année affichée (columns.metric) :
+                // objectif = aplatir ce nombre par BO, sans se soucier de la dérive.
+                const metric = columns && columns.metric;
+                const parsed = metric ? parseChantierValue(p[metric]) : null;
+                weight = parsed !== null ? parsed : 0;
             } else {
                 weight = calculateDrift(p, columns);
             }

@@ -347,9 +347,14 @@ function applyBOFromPopup(insee) {
     updateCommuneBO(insee, selectEl.value);
 }
 
-// Les propositions « Proposer » ne portent que sur les chantiers (dérive annuelle).
+// Les propositions « Proposer » ne portent que sur les chantiers :
+// base de calcul = nombre de chantiers de l'année affichée (objectif : l'aplatir par BO).
 function getProposalWeightMode() {
-    return "drift";
+    return "chantiers";
+}
+
+function proposalWeightColumns() {
+    return { ...(AppState.driftColumns || {}), metric: AppState.currentMetric || null };
 }
 
 const PROPOSAL_MODE_LABELS = {
@@ -363,8 +368,7 @@ function getProposalSummaryText(mode, metrics, moveCount, proposalMode) {
     if (!moveCount) {
         return `Aucune bascule proposée (${scope}) : aucune commune ne réduit l’écart.`;
     }
-    const columns = AppState.driftColumns || {};
-    const source = `dérive chantiers ${columns.projected || "?"} − ${columns.historical || "?"}`;
+    const source = `chantiers « ${AppState.currentMetric || "?"} » (année affichée)`;
     const enclaves = Array.isArray(AppState.proposalEnclaves) ? AppState.proposalEnclaves.length : 0;
     const enclaveNote = enclaves > 0 ? ` · enclaves : ${enclaves}` : "";
     return `Écart global : ${Math.round(metrics.spreadBefore)} → ${Math.round(metrics.spreadAfter)} · ` +
@@ -405,12 +409,12 @@ function proposeBOAssignments(proposalMode, button) {
 function runProposalCalculation(proposalMode = "cross") {
     const features = AppState.communesData.features;
     const summaryEl = document.getElementById("proposalSummary");
-    // Propositions = chantiers uniquement : la base de calcul est toujours la dérive annuelle.
+    // Propositions = chantiers uniquement : on équilibre le nombre de chantiers de l'année affichée.
     const mode = getProposalWeightMode();
-    const weights = window.BOPropose.calculateWeights(features, mode, AppState.driftColumns);
+    const weights = window.BOPropose.calculateWeights(features, mode, proposalWeightColumns());
 
     if (!Array.from(weights.values()).some(value => value !== 0)) {
-        const message = "Aucune donnée de dérive : vérifiez les colonnes « historique » et « projetée » choisies (valeurs positives requises).";
+        const message = `Aucune donnée de chantiers pour l'année affichée « ${AppState.currentMetric || "?"} » : importez un fichier Chantiers.`;
         if (summaryEl) summaryEl.textContent = message;
         showSidebarToast(message);
         return;
