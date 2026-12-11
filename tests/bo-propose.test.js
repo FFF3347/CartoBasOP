@@ -186,3 +186,23 @@ testName("allowEnclaves permits a move to a non-bordering commune of the same BO
     // La BO source reste connexe après la bascule.
     assert(isConnected(["B"], adjacency));
 });
+
+testName("targets per BO: a BO near its own target keeps its load instead of flattening all BOs", () => {
+    const features = lineFeatures(["A", "B", "C", "D"]);
+    const adjacency = buildAdjacency(features);
+    // Charges 2026 : BO1=100, BO2=20. Sans cible : lissage commun (~60 chacune).
+    // Avec cibles (BO1=90, BO2=25, d'après leurs années précédentes) : peu ou pas de bascule.
+    const weights = new Map([["A", 80], ["B", 20], ["C", 15], ["D", 5]]);
+    const assignment = new Map([["A", "BO1"], ["B", "BO1"], ["C", "BO2"], ["D", "BO2"]]);
+    const boNames = ["BO1", "BO2"];
+
+    const flat = runBalance({ weights, assignment: new Map(assignment), boNames, adjacency, maxIterations: 400 });
+    assert(flat.moves.length > 0, "sans cible, le lissage commun propose des bascules");
+
+    const targets = new Map([["BO1", 90], ["BO2", 25]]);
+    const targeted = runBalance({ weights, assignment: new Map(assignment), boNames, adjacency, targets, maxIterations: 400 });
+    // résidus : BO1 = 100-90 = +10, BO2 = 20-25 = -5 -> écart résiduel 15, ningún mouvement ne l'améliore autant qu'un transfert partiel
+    assert(targeted.metrics.spreadAfter <= targeted.metrics.spreadBefore, "l'écart de résidus ne augmente pas");
+    // BO2 (sous sa cible) ne cède rien : seules des communes de BO1 (au-dessus de sa cible) partent
+    targeted.moves.forEach(m => assert.strictEqual(m.from, "BO1"));
+});

@@ -3411,7 +3411,7 @@ body.col-resizing * {
             <p style="margin:4pt 0 0;"><b>🚀 Lancer l'étude automatique</b> applique le cas choisi.</p>
         </div>
         <div>
-            <p style="margin-bottom:2pt;"><b>Base de calcul :</b> nombre de <b>chantiers</b> de l'année affichée sur la carte (indicateur carte). Objectif : aplatir ce nombre par BO. Les propositions « Proposer » ne portent que sur les chantiers.</p>
+            <p style="margin-bottom:2pt;"><b>Base de calcul :</b> nombre de <b>chantiers</b> de l'année affichée sur la carte (indicateur carte). Objectif : ramener chaque BO vers sa propre moyenne des années précédentes (pas un niveau commun à toutes les BO). Les propositions « Proposer » ne portent que sur les chantiers.</p>
             <p style="margin-bottom:0;"><b>Contraintes garanties :</b> BO source toujours connexe, une seule bascule par commune. Scénario <b>réversible</b> : ↩ par commune, « Annuler les propositions » ou « ↩︎ Réinitialiser BO ».</p>
         </div>
     </div>
@@ -4282,6 +4282,10 @@ window.initDepartmentState = initDepartmentState;
         let boNames = Array.isArray(options.boNames) ? [...options.boNames] : Array.from(new Set(Array.from(assignment.values())));
         const adjacency = options.adjacency instanceof Map ? options.adjacency : new Map();
         const agencies = options.agencies instanceof Map ? options.agencies : null;
+        // Cibles par BO (ex. moyenne des années précédentes de chaque BO) : le lissage vise
+        // chaque BO par rapport à sa propre cible, pas un niveau commun à toutes les BO.
+        const targets = options.targets instanceof Map ? options.targets : null;
+        const residual = (loads, bo) => (loads.get(bo) || 0) - (targets ? (targets.get(bo) || 0) : 0);
         // allowEnclaves : la commune basculée peut ne pas être limitrophe de la BO cible.
         const allowEnclaves = options.allowEnclaves === true;
         const maxIterations = Math.min(Number(options.maxIterations) || 400, 400);
@@ -4325,7 +4329,7 @@ window.initDepartmentState = initDepartmentState;
                     const pairKey = [h, l].sort().join("\u0001");
                     if (blockedPairs.has(pairKey)) continue;
 
-                    const gap = (loads.get(h) || 0) - (loads.get(l) || 0);
+                    const gap = residual(loads, h) - residual(loads, l);
                     if (gap <= 0) continue;
 
                     let best = null;
@@ -4388,10 +4392,18 @@ window.initDepartmentState = initDepartmentState;
         working.forEach(bo => activeMembersAfter.set(bo, (activeMembersAfter.get(bo) || 0) + 1));
         const loadsAfter = snapshotLoads(working, weights, boNames);
 
+        // Avec des cibles par BO, les métriques portent sur les résidus (charge − cible).
+        const metricsBefore = targets
+            ? new Map(Array.from(loadsBefore, ([bo, v]) => [bo, v - (targets.get(bo) || 0)]))
+            : loadsBefore;
+        const metricsAfter = targets
+            ? new Map(Array.from(loadsAfter, ([bo, v]) => [bo, v - (targets.get(bo) || 0)]))
+            : loadsAfter;
+
         return {
             assignment: working,
             moves,
-            metrics: proposalMetrics(loadsBefore, loadsAfter, boNames, activeMembersBefore, activeMembersAfter)
+            metrics: proposalMetrics(metricsBefore, metricsAfter, boNames, activeMembersBefore, activeMembersAfter)
         };
     }
 
@@ -7203,7 +7215,7 @@ window.renderSelectedCommunesList = renderSelectedCommunesList;
         const none = defaultBO();
 
         if (modeLine) {
-            modeLine.textContent = `Base de calcul : nombre de chantiers de l'année affichée « ${AppState.currentMetric || "?"} » (indicateur carte). L'étude automatique ne porte que sur les chantiers et vise à aplatir ce nombre par BO.`;
+            modeLine.textContent = `Base de calcul : nombre de chantiers de l'année affichée « ${AppState.currentMetric || "?"} » (indicateur carte). L'étude automatique ne porte que sur les chantiers et vise chaque BO vers sa propre moyenne des années précédentes (pas un niveau commun à toutes les BO).`;
         }
 
         if (!features.length) {
@@ -8658,6 +8670,35 @@ function proposalWeightColumns() {
     return { ...(AppState.driftColumns || {}), metric: AppState.currentMetric || null };
 }
 
+// Cible de chaque BO = moyenne de ses années précédentes (toutes les colonnes chantiers
+// hors année affichée et hors moyennes), calculée sur l'affectation d'origine.
+// Le lissage vise chaque BO par rapport à sa propre histoire, pas un niveau commun.
+function computeBOTargetsFromHistory() {
+    if (typeof getChantierMetricColumns !== "function" || typeof isMoyenneColumn !== "function") return null;
+    if (!AppState.currentMetric || !AppState.communesData || !Array.isArray(AppState.communesData.features)) return null;
+    const hist = getChantierMetricColumns().filter(col => col !== AppState.currentMetric && !isMoyenneColumn(col));
+    if (!hist.length) return null;
+
+    const totals = new Map();
+    AppState.communesData.features.forEach(feature => {
+        const p = feature.properties || {};
+        const bo = p.originalBO || p.bo || DEFAULT_BO;
+        if (!totals.has(bo)) totals.set(bo, new Map());
+        const byCol = totals.get(bo);
+        hist.forEach(col => {
+            const num = Number(p[col]);
+            if (Number.isFinite(num)) byCol.set(col, (byCol.get(col) || 0) + num);
+        });
+    });
+
+    const targets = new Map();
+    totals.forEach((byCol, bo) => {
+        const yearlyTotals = hist.map(col => byCol.get(col) || 0);
+        targets.set(bo, yearlyTotals.reduce((sum, v) => sum + v, 0) / yearlyTotals.length);
+    });
+    return targets;
+}
+
 const PROPOSAL_MODE_LABELS = {
     cross: "toute destination (y compris hors AI), enclaves possibles",
     sameAgency: "même AI (Agence Interventions), communes limitrophes",
@@ -8669,7 +8710,7 @@ function getProposalSummaryText(mode, metrics, moveCount, proposalMode) {
     if (!moveCount) {
         return `Aucune bascule proposée (${scope}) : aucune commune ne réduit l’écart.`;
     }
-    const source = `chantiers « ${AppState.currentMetric || "?"} » (année affichée)`;
+    const source = `chantiers « ${AppState.currentMetric || "?"} » (année affichée), cible par BO = moyenne de ses années précédentes`;
     const enclaves = Array.isArray(AppState.proposalEnclaves) ? AppState.proposalEnclaves.length : 0;
     const enclaveNote = enclaves > 0 ? ` · enclaves : ${enclaves}` : "";
     return `Écart global : ${Math.round(metrics.spreadBefore)} → ${Math.round(metrics.spreadAfter)} · ` +
@@ -8765,6 +8806,7 @@ function runProposalCalculation(proposalMode = "cross") {
         adjacency,
         agencies,
         allowEnclaves,
+        targets: computeBOTargetsFromHistory(),
         maxIterations: 400
     });
 

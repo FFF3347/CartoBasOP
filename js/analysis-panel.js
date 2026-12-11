@@ -161,7 +161,7 @@
         const none = defaultBO();
 
         if (modeLine) {
-            modeLine.textContent = `Base de calcul : nombre de chantiers de l'année affichée « ${AppState.currentMetric || "?"} » (indicateur carte). L'étude automatique ne porte que sur les chantiers et vise à aplatir ce nombre par BO.`;
+            modeLine.textContent = `Base de calcul : nombre de chantiers de l'année affichée « ${AppState.currentMetric || "?"} » (indicateur carte). L'étude automatique ne porte que sur les chantiers et vise chaque BO vers sa propre moyenne des années précédentes (pas un niveau commun à toutes les BO).`;
         }
 
         if (!features.length) {

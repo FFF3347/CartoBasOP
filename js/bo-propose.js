@@ -147,6 +147,10 @@
         let boNames = Array.isArray(options.boNames) ? [...options.boNames] : Array.from(new Set(Array.from(assignment.values())));
         const adjacency = options.adjacency instanceof Map ? options.adjacency : new Map();
         const agencies = options.agencies instanceof Map ? options.agencies : null;
+        // Cibles par BO (ex. moyenne des années précédentes de chaque BO) : le lissage vise
+        // chaque BO par rapport à sa propre cible, pas un niveau commun à toutes les BO.
+        const targets = options.targets instanceof Map ? options.targets : null;
+        const residual = (loads, bo) => (loads.get(bo) || 0) - (targets ? (targets.get(bo) || 0) : 0);
         // allowEnclaves : la commune basculée peut ne pas être limitrophe de la BO cible.
         const allowEnclaves = options.allowEnclaves === true;
         const maxIterations = Math.min(Number(options.maxIterations) || 400, 400);
@@ -190,7 +194,7 @@
                     const pairKey = [h, l].sort().join("\u0001");
                     if (blockedPairs.has(pairKey)) continue;
 
-                    const gap = (loads.get(h) || 0) - (loads.get(l) || 0);
+                    const gap = residual(loads, h) - residual(loads, l);
                     if (gap <= 0) continue;
 
                     let best = null;
@@ -253,10 +257,18 @@
         working.forEach(bo => activeMembersAfter.set(bo, (activeMembersAfter.get(bo) || 0) + 1));
         const loadsAfter = snapshotLoads(working, weights, boNames);
 
+        // Avec des cibles par BO, les métriques portent sur les résidus (charge − cible).
+        const metricsBefore = targets
+            ? new Map(Array.from(loadsBefore, ([bo, v]) => [bo, v - (targets.get(bo) || 0)]))
+            : loadsBefore;
+        const metricsAfter = targets
+            ? new Map(Array.from(loadsAfter, ([bo, v]) => [bo, v - (targets.get(bo) || 0)]))
+            : loadsAfter;
+
         return {
             assignment: working,
             moves,
-            metrics: proposalMetrics(loadsBefore, loadsAfter, boNames, activeMembersBefore, activeMembersAfter)
+            metrics: proposalMetrics(metricsBefore, metricsAfter, boNames, activeMembersBefore, activeMembersAfter)
         };
     }
 

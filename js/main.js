@@ -422,6 +422,35 @@ function proposalWeightColumns() {
     return { ...(AppState.driftColumns || {}), metric: AppState.currentMetric || null };
 }
 
+// Cible de chaque BO = moyenne de ses années précédentes (toutes les colonnes chantiers
+// hors année affichée et hors moyennes), calculée sur l'affectation d'origine.
+// Le lissage vise chaque BO par rapport à sa propre histoire, pas un niveau commun.
+function computeBOTargetsFromHistory() {
+    if (typeof getChantierMetricColumns !== "function" || typeof isMoyenneColumn !== "function") return null;
+    if (!AppState.currentMetric || !AppState.communesData || !Array.isArray(AppState.communesData.features)) return null;
+    const hist = getChantierMetricColumns().filter(col => col !== AppState.currentMetric && !isMoyenneColumn(col));
+    if (!hist.length) return null;
+
+    const totals = new Map();
+    AppState.communesData.features.forEach(feature => {
+        const p = feature.properties || {};
+        const bo = p.originalBO || p.bo || DEFAULT_BO;
+        if (!totals.has(bo)) totals.set(bo, new Map());
+        const byCol = totals.get(bo);
+        hist.forEach(col => {
+            const num = Number(p[col]);
+            if (Number.isFinite(num)) byCol.set(col, (byCol.get(col) || 0) + num);
+        });
+    });
+
+    const targets = new Map();
+    totals.forEach((byCol, bo) => {
+        const yearlyTotals = hist.map(col => byCol.get(col) || 0);
+        targets.set(bo, yearlyTotals.reduce((sum, v) => sum + v, 0) / yearlyTotals.length);
+    });
+    return targets;
+}
+
 const PROPOSAL_MODE_LABELS = {
     cross: "toute destination (y compris hors AI), enclaves possibles",
     sameAgency: "même AI (Agence Interventions), communes limitrophes",
@@ -433,7 +462,7 @@ function getProposalSummaryText(mode, metrics, moveCount, proposalMode) {
     if (!moveCount) {
         return `Aucune bascule proposée (${scope}) : aucune commune ne réduit l’écart.`;
     }
-    const source = `chantiers « ${AppState.currentMetric || "?"} » (année affichée)`;
+    const source = `chantiers « ${AppState.currentMetric || "?"} » (année affichée), cible par BO = moyenne de ses années précédentes`;
     const enclaves = Array.isArray(AppState.proposalEnclaves) ? AppState.proposalEnclaves.length : 0;
     const enclaveNote = enclaves > 0 ? ` · enclaves : ${enclaves}` : "";
     return `Écart global : ${Math.round(metrics.spreadBefore)} → ${Math.round(metrics.spreadAfter)} · ` +
@@ -529,6 +558,7 @@ function runProposalCalculation(proposalMode = "cross") {
         adjacency,
         agencies,
         allowEnclaves,
+        targets: computeBOTargetsFromHistory(),
         maxIterations: 400
     });
 
