@@ -43,23 +43,33 @@
         const moveMatrix = {};
         const enclavesByBO = {};
         const enclaveSet = Array.isArray(AppState.proposalEnclaves) ? new Set(AppState.proposalEnclaves) : new Set();
+        // Règle valable pour tout l'export : seules les BO cochées (visibles) sont prises en compte.
+        const visibleBOs = AppState.visibleBOs instanceof Set ? AppState.visibleBOs : null;
+        const boVisible = bo => !visibleBOs || visibleBOs.has(bo);
 
         features.forEach(feature => {
             const p = feature.properties || {};
             const insee = getCommuneInsee(p);
             const boAfter = p.bo || none;
             const boBefore = p.originalBO || boAfter;
+            const beforeVisible = boVisible(boBefore);
+            const afterVisible = boVisible(boAfter);
+            if (!beforeVisible && !afterVisible) return;
             const aiBefore = agencies.get(boBefore) || "—";
             const aiAfter = agencies.get(boAfter) || "—";
 
-            communesBefore[boBefore] = (communesBefore[boBefore] || 0) + 1;
-            communesAfter[boAfter] = (communesAfter[boAfter] || 0) + 1;
-            aiCommunesBefore[aiBefore] = (aiCommunesBefore[aiBefore] || 0) + 1;
-            aiCommunesAfter[aiAfter] = (aiCommunesAfter[aiAfter] || 0) + 1;
+            if (beforeVisible) {
+                communesBefore[boBefore] = (communesBefore[boBefore] || 0) + 1;
+                aiCommunesBefore[aiBefore] = (aiCommunesBefore[aiBefore] || 0) + 1;
+            }
+            if (afterVisible) {
+                communesAfter[boAfter] = (communesAfter[boAfter] || 0) + 1;
+                aiCommunesAfter[aiAfter] = (aiCommunesAfter[aiAfter] || 0) + 1;
+            }
 
             const inc = countVisibleIncidents(p);
-            incidentsBefore[boBefore] = (incidentsBefore[boBefore] || 0) + inc;
-            incidentsAfter[boAfter] = (incidentsAfter[boAfter] || 0) + inc;
+            if (beforeVisible) incidentsBefore[boBefore] = (incidentsBefore[boBefore] || 0) + inc;
+            if (afterVisible) incidentsAfter[boAfter] = (incidentsAfter[boAfter] || 0) + inc;
 
             // Détail par année d'incident.
             const accidents = p.accidents || {};
@@ -67,23 +77,31 @@
                 const n = Number(value) || 0;
                 if (!n) return;
                 incidentYears.add(String(year));
-                if (!incidentsBeforeByYear[boBefore]) incidentsBeforeByYear[boBefore] = {};
-                if (!incidentsAfterByYear[boAfter]) incidentsAfterByYear[boAfter] = {};
-                incidentsBeforeByYear[boBefore][year] = (incidentsBeforeByYear[boBefore][year] || 0) + n;
-                incidentsAfterByYear[boAfter][year] = (incidentsAfterByYear[boAfter][year] || 0) + n;
+                if (beforeVisible) {
+                    if (!incidentsBeforeByYear[boBefore]) incidentsBeforeByYear[boBefore] = {};
+                    incidentsBeforeByYear[boBefore][year] = (incidentsBeforeByYear[boBefore][year] || 0) + n;
+                }
+                if (afterVisible) {
+                    if (!incidentsAfterByYear[boAfter]) incidentsAfterByYear[boAfter] = {};
+                    incidentsAfterByYear[boAfter][year] = (incidentsAfterByYear[boAfter][year] || 0) + n;
+                }
             });
 
             if (metric) {
                 const num = Number(p[metric]);
                 if (Number.isFinite(num)) {
-                    chantiersBefore[boBefore] = (chantiersBefore[boBefore] || 0) + num;
-                    chantiersAfter[boAfter] = (chantiersAfter[boAfter] || 0) + num;
-                    aiChantiersBefore[aiBefore] = (aiChantiersBefore[aiBefore] || 0) + num;
-                    aiChantiersAfter[aiAfter] = (aiChantiersAfter[aiAfter] || 0) + num;
+                    if (beforeVisible) {
+                        chantiersBefore[boBefore] = (chantiersBefore[boBefore] || 0) + num;
+                        aiChantiersBefore[aiBefore] = (aiChantiersBefore[aiBefore] || 0) + num;
+                    }
+                    if (afterVisible) {
+                        chantiersAfter[boAfter] = (chantiersAfter[boAfter] || 0) + num;
+                        aiChantiersAfter[aiAfter] = (aiChantiersAfter[aiAfter] || 0) + num;
+                    }
                 }
             }
 
-            if (boBefore !== boAfter) {
+            if (boBefore !== boAfter && beforeVisible && afterVisible) {
                 moves.push({
                     insee,
                     commune: getCommuneName(p),
@@ -97,7 +115,7 @@
                 moveMatrix[boBefore][boAfter] = (moveMatrix[boBefore][boAfter] || 0) + 1;
             }
 
-            if (enclaveSet.has(insee)) {
+            if (enclaveSet.has(insee) && afterVisible) {
                 enclavesByBO[boAfter] = (enclavesByBO[boAfter] || 0) + 1;
             }
         });
@@ -209,8 +227,12 @@
             if (!feature.geometry) return;
             // Carte par BO : on n'affiche que et seulement la BO concernée.
             if (onlyBO && ((feature.properties || {}).bo || noneBO) !== onlyBO) return;
-            // Carte des bascules : seules les communes basculées sont dessinées.
-            if (onlyMoved && !movedFlags[i]) return;
+            // Carte des bascules : seules les communes basculées (visibles) sont dessinées.
+            if (onlyMoved) {
+                const id = (feature.properties || {}).insee || (feature.properties || {}).code || (feature.properties || {}).CODE_INSEE || "";
+                const ok = onlyMoved === true ? movedFlags[i] : onlyMoved.has(String(id));
+                if (!ok || !movedFlags[i]) return;
+            }
             const style = typeof getCommuneStyle === "function" ? getCommuneStyle(feature) : { fillColor: "#334155", color: "#64748b", weight: 1, fillOpacity: 0.8 };
             const polys = feature.geometry.type === "Polygon"
                 ? [feature.geometry.coordinates]
@@ -239,7 +261,10 @@
         features.forEach((feature, i) => {
             if (!feature.geometry || !movedFlags[i]) return;
             if (onlyBO && ((feature.properties || {}).bo || noneBO) !== onlyBO) return;
-            if (onlyMoved && !movedFlags[i]) return;
+            if (onlyMoved) {
+                const id = String((feature.properties || {}).insee || (feature.properties || {}).code || (feature.properties || {}).CODE_INSEE || "");
+                if (!movedFlags[i] || (onlyMoved !== true && !onlyMoved.has(id))) return;
+            }
             let center = null;
             try {
                 center = turf.centroid(feature).geometry.coordinates;
@@ -564,7 +589,7 @@
             doc.addPage();
             doc.setFontSize(14);
             doc.text(`Communes basculées (${data.moves.length}) — étoiles`, margin, 18);
-            const imgMoves = captureMap(false, globalBounds, null, true);
+            const imgMoves = captureMap(false, globalBounds, null, new Set(data.moves.map(m => m.insee)));
             addImageFit(doc, imgMoves, margin, 24, contentW, pageH - 24 - margin);
         }
 
