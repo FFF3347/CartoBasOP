@@ -2222,6 +2222,60 @@ body.carte-page {
         .missions-list li {
             margin-bottom: 8px;
         }
+
+        .other-depts {
+            max-width: 740px;
+            margin: 18px auto 0;
+            text-align: left;
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-subtle);
+            border-radius: var(--radius-lg);
+            padding: 12px 16px;
+        }
+
+        .other-depts summary {
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 600;
+            color: var(--accent-primary);
+            list-style: none;
+        }
+
+        .other-depts summary::before {
+            content: "▶";
+            display: inline-block;
+            margin-right: 6px;
+            transition: transform var(--transition-base);
+        }
+
+        .other-depts[open] summary::before {
+            transform: rotate(90deg);
+        }
+
+        .other-depts-body {
+            margin-top: 10px;
+        }
+
+        .other-depts-row {
+            display: flex;
+            gap: 8px;
+            margin-top: 8px;
+        }
+
+        .other-depts-row input {
+            flex: 1;
+        }
+
+        .other-depts .helper-text {
+            margin: 6px 0 0;
+            font-size: 12px;
+            color: var(--text-muted);
+            line-height: 1.5;
+        }
+
+        .other-depts .error-text {
+            color: #f87171;
+        }
     
 </style>
 <style>
@@ -2435,6 +2489,22 @@ body.carte-page {
             <h3 class="choose-title">Choisissez un département pour commencer :</h3>
 
             <div class="department-grid" id="departmentGrid"></div>
+
+            <details class="other-depts" id="otherDeptsDetails">
+                <summary>Autres départements — chargement simultané de plusieurs départements (y compris hors 40/64/65)</summary>
+                <div class="other-depts-body">
+                    <p class="helper-text">
+                        Saisissez un ou plusieurs codes département, séparés par des virgules
+                        (ex. <b>40, 64</b> ou <b>31</b>). En ligne, tous les départements français sont chargés via l'API officielle ;
+                        hors-ligne, seuls 40, 64 et 65 disposent d'un fond local.
+                    </p>
+                    <div class="other-depts-row">
+                        <input type="text" id="otherDeptsInput" placeholder="Ex. 40, 64, 31" autocomplete="off" aria-label="Codes département à charger">
+                        <button type="button" id="loadOtherDeptsBtn">Charger</button>
+                    </div>
+                    <p class="helper-text error-text" id="otherDeptsError" role="alert"></p>
+                </div>
+            </details>
         </div>
     </main>
 
@@ -2696,7 +2766,7 @@ body.carte-page {
     <h2>1 · Démarrer en 4 étapes</h2>
     <table>
         <tr><th style="width:24%;">Étape</th><th>Action dans l'interface</th></tr>
-        <tr><td><b>1. Choisir le secteur</b></td><td>Depuis l'accueil, cliquez sur le département (40, 64 ou 65) : la carte communale se charge avec la barre latérale.</td></tr>
+        <tr><td><b>1. Choisir le secteur</b></td><td>Depuis l'accueil, cliquez sur le département (40, 64 ou 65), ou utilisez le menu repliable « Autres départements » pour charger <b>plusieurs départements simultanément</b>, y compris hors 40/64/65 (en ligne ; hors-ligne : 40/64/65 uniquement).</td></tr>
         <tr><td><b>2. Importer les fichiers</b></td><td>Boutons de la barre latérale : <b>Bases Op. (.xlsx)</b>, <b>Chantiers (.xlsx)</b>, <b>Incidents (.xlsx)</b> — voir verso pour les préparer.</td></tr>
         <tr><td><b>3. Explorer la carte</b></td><td>Clic sur une commune, recherche par nom / code INSEE, filtres par BO : tout se pilote depuis la barre latérale.</td></tr>
         <tr><td><b>4. Simuler et exporter</b></td><td>« Proposer » pour rééquilibrer les BO (section 3), puis exportez le résultat (section 4).</td></tr>
@@ -2857,6 +2927,15 @@ const STORAGE_PREFIX = "cartobasop_state_v1_";
 // Fond de secours hors-ligne, par département (40 / 64 / 65).
 function getFallbackGeoJSONPath(depCode) {
     return `data/communes-${String(depCode || "65").trim()}.geojson`;
+}
+
+// Découpe une sélection de départements : « 40 », « 40,64 » ou « 40, 64, 31 » -> ["40","64","31"]
+// Codes acceptés : 2 chiffres (métropole), 3 chiffres (DOM-TOM 971-976) ou Corse (2A/2B).
+function splitDeptCodes(value) {
+    return String(value || "")
+        .split(/[,;\s]+/)
+        .map(code => code.trim().toUpperCase())
+        .filter(code => /^\d{2,3}$/.test(code) || code === "2A" || code === "2B");
 }
 
 // Échappement HTML pour toute valeur issue des fichiers importés, avant injection dans innerHTML.
@@ -3158,44 +3237,57 @@ function resetAppState(deptCode = AppState.deptCode) {
 }
 
 async function fetchDepartmentGeoJSONWithFallback(depCode) {
-    const apiUrl = `https://geo.api.gouv.fr/departements/${encodeURIComponent(depCode)}/communes?format=geojson&geometry=contour`;
+    const codes = splitDeptCodes(depCode);
+    if (!codes.length) codes.push("65");
 
+    // En ligne : l'API officielle couvre tous les départements, y compris hors 40/64/65.
     if (navigator.onLine) {
         try {
-            const response = await fetch(apiUrl);
-            if (response.ok) {
-                const json = await response.json();
-                return {
-                    source: "api",
-                    data: normalizeCommunesGeoJSON(json)
-                };
-            }
+            const parts = await Promise.all(codes.map(async code => {
+                const apiUrl = `https://geo.api.gouv.fr/departements/${encodeURIComponent(code)}/communes?format=geojson&geometry=contour`;
+                const response = await fetch(apiUrl);
+                if (!response.ok) throw new Error(`HTTP ${response.status} pour le département ${code}`);
+                return response.json();
+            }));
+            return {
+                source: "api",
+                data: normalizeCommunesGeoJSON({
+                    type: "FeatureCollection",
+                    features: parts.flatMap(json => (json && json.features) || [])
+                })
+            };
         } catch (err) {
             console.warn("Échec appel API découpage communal, repli vers GeoJSON local :", err);
         }
     }
 
-    // Build mono-fichier : fonds de secours embarqués dans le HTML (window.EMBEDDED_COMMUNES_BY_DEPT).
-    // Prioritaires sur le fetch d'un fichier local, qui échoue en file://.
-    if (typeof window !== "undefined") {
-        const embedded = (window.EMBEDDED_COMMUNES_BY_DEPT && window.EMBEDDED_COMMUNES_BY_DEPT[depCode])
-            || window.EMBEDDED_COMMUNES_GEOJSON;
-        if (embedded) {
-            return {
-                source: "fallback",
-                data: normalizeCommunesGeoJSON(embedded)
-            };
+    // Hors-ligne : fonds embarqués (build mono-fichier) ou fichiers locaux, un par département.
+    // Seuls les départements connus (40/64/65) disposent d'un fond de secours.
+    const features = [];
+    for (const code of codes) {
+        let data = null;
+        if (typeof window !== "undefined" && window.EMBEDDED_COMMUNES_BY_DEPT && window.EMBEDDED_COMMUNES_BY_DEPT[code]) {
+            data = window.EMBEDDED_COMMUNES_BY_DEPT[code];
+        } else if (typeof window !== "undefined" && codes.length === 1 && window.EMBEDDED_COMMUNES_GEOJSON) {
+            data = window.EMBEDDED_COMMUNES_GEOJSON;
+        } else {
+            try {
+                const fallbackResponse = await fetch(getFallbackGeoJSONPath(code));
+                if (fallbackResponse.ok) data = await fallbackResponse.json();
+            } catch (err) {
+                console.warn(`Pas de fond de secours local pour le département ${code} :`, err);
+            }
         }
+        if (data && Array.isArray(data.features)) features.push(...data.features);
     }
 
-    const fallbackResponse = await fetch(getFallbackGeoJSONPath(depCode));
-    if (!fallbackResponse.ok) {
-        throw new Error(`Échec chargement secours local (${fallbackResponse.status})`);
+    if (!features.length) {
+        throw new Error(`Aucun fond de secours hors-ligne pour : ${codes.join(", ")} (fonds locaux : 40, 64, 65 uniquement).`);
     }
-    const fallbackJson = await fallbackResponse.json();
+
     return {
         source: "fallback",
-        data: normalizeCommunesGeoJSON(fallbackJson)
+        data: normalizeCommunesGeoJSON({ type: "FeatureCollection", features })
     };
 }
 
@@ -3226,6 +3318,7 @@ window.DEFAULT_RANGES_CHANTIER = DEFAULT_RANGES_CHANTIER;
 window.BO_PALETTE = BO_PALETTE;
 window.DEFAULT_BO = DEFAULT_BO;
 window.getFallbackGeoJSONPath = getFallbackGeoJSONPath;
+window.splitDeptCodes = splitDeptCodes;
 window.escapeHtml = escapeHtml;
 window.AppState = AppState;
 window.getCommuneInsee = getCommuneInsee;
@@ -4749,12 +4842,19 @@ function readSpreadsheetFile(file, sheetOptions = {}) {
     });
 }
 
+function deptFilter() {
+    const codes = typeof splitDeptCodes === "function"
+        ? splitDeptCodes(AppState.deptCode)
+        : [String(AppState.deptCode || "").trim()];
+    return row => codes.includes(String(row["Département"] ?? "").trim());
+}
+
 function rebuildBOListFromData() {
     const boSet = new Set([DEFAULT_BO]);
 
     if (Array.isArray(AppState.boData) && AppState.deptCode) {
         AppState.boData
-            .filter(row => String(row["Département"] ?? "").trim() === String(AppState.deptCode).trim())
+            .filter(deptFilter())
             .forEach(row => {
                 const boName = String(row["Base Opérationnelle"] ?? "").trim();
                 if (boName) {
@@ -4914,9 +5014,7 @@ function getRowInsee(row) {
 function mergeBOsIntoCommunes() {
     if (!AppState.communesData || !Array.isArray(AppState.boData)) return;
 
-    const filteredBO = AppState.boData.filter(
-        row => String(row["Département"] ?? "").trim() === String(AppState.deptCode || "").trim()
-    );
+    const filteredBO = AppState.boData.filter(deptFilter());
 
     const boMap = {};
     filteredBO.forEach(row => {
@@ -6645,12 +6743,16 @@ function resolveDepartmentCode() {
 }
 
 function updateDepartmentHeader(source = AppState.geoSource) {
-    const code = AppState.deptCode || "65";
+    const codes = typeof splitDeptCodes === "function" ? splitDeptCodes(AppState.deptCode) : [];
+    const codeLabel = codes.length ? codes.join(" + ") : (AppState.deptCode || "65");
+    const nameLabel = codes.length
+        ? codes.map(c => DEPT_NAMES[c] || `Département ${c}`).join(" + ")
+        : (DEPT_NAMES[AppState.deptCode] || `Département ${AppState.deptCode || "65"}`);
     const titleEl = document.getElementById("deptTitle");
     const subtitleEl = document.getElementById("deptSubtitle");
     const badgeEl = document.getElementById("communeCountBadge");
 
-    if (titleEl) titleEl.textContent = `${code} — ${DEPT_NAMES[code] || `Département ${code}`}`;
+    if (titleEl) titleEl.textContent = `${codeLabel} — ${nameLabel}`;
 
     if (badgeEl) {
         const count = AppState.communesData && Array.isArray(AppState.communesData.features)
@@ -7366,10 +7468,45 @@ function renderDepartmentCards() {
     });
 }
 
+// Charge une sélection libre de départements (séparés par virgules), y compris hors 40/64/65.
+function loadCustomDepartments() {
+    const input = document.getElementById("otherDeptsInput");
+    const errorEl = document.getElementById("otherDeptsError");
+    if (!input) return;
+
+    const raw = input.value;
+    const entered = raw.split(/[,;\s]+/).map(s => s.trim()).filter(Boolean);
+    const codes = (typeof splitDeptCodes === "function" ? splitDeptCodes(raw) : [])
+        .map(c => c.toUpperCase());
+    const ignored = entered.filter(c => !codes.includes(c.toUpperCase()));
+
+    if (!codes.length) {
+        if (errorEl) errorEl.textContent = "Aucun code département valide (2 chiffres, ex. 40, 64, 31 ; 2A/2B acceptés).";
+        return;
+    }
+    if (errorEl) {
+        errorEl.textContent = ignored.length
+            ? `Codes ignorés (format invalide) : ${ignored.join(", ")}.`
+            : "";
+    }
+
+    selectDepartmentAndNavigate(codes.join(","));
+}
+
 function bindHomeEvents() {
     const openBtn = document.getElementById("openMissionsBtn");
     const closeBtn = document.getElementById("closeMissionsBtn");
     const modal = document.getElementById("missionsModal");
+
+    const loadBtn = document.getElementById("loadOtherDeptsBtn");
+    const otherInput = document.getElementById("otherDeptsInput");
+    if (loadBtn) loadBtn.addEventListener("click", loadCustomDepartments);
+    if (otherInput) otherInput.addEventListener("keydown", event => {
+        if (event.key === "Enter") {
+            event.preventDefault();
+            loadCustomDepartments();
+        }
+    });
 
     if (openBtn) {
         openBtn.addEventListener("click", openMissionsModal);

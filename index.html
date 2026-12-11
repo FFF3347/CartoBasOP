@@ -146,6 +146,60 @@
         .missions-list li {
             margin-bottom: 8px;
         }
+
+        .other-depts {
+            max-width: 740px;
+            margin: 18px auto 0;
+            text-align: left;
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-subtle);
+            border-radius: var(--radius-lg);
+            padding: 12px 16px;
+        }
+
+        .other-depts summary {
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 600;
+            color: var(--accent-primary);
+            list-style: none;
+        }
+
+        .other-depts summary::before {
+            content: "▶";
+            display: inline-block;
+            margin-right: 6px;
+            transition: transform var(--transition-base);
+        }
+
+        .other-depts[open] summary::before {
+            transform: rotate(90deg);
+        }
+
+        .other-depts-body {
+            margin-top: 10px;
+        }
+
+        .other-depts-row {
+            display: flex;
+            gap: 8px;
+            margin-top: 8px;
+        }
+
+        .other-depts-row input {
+            flex: 1;
+        }
+
+        .other-depts .helper-text {
+            margin: 6px 0 0;
+            font-size: 12px;
+            color: var(--text-muted);
+            line-height: 1.5;
+        }
+
+        .other-depts .error-text {
+            color: #f87171;
+        }
     </style>
 </head>
 
@@ -185,6 +239,22 @@
             <h3 class="choose-title">Choisissez un département pour commencer :</h3>
 
             <div class="department-grid" id="departmentGrid"></div>
+
+            <details class="other-depts" id="otherDeptsDetails">
+                <summary>Autres départements — chargement simultané de plusieurs départements (y compris hors 40/64/65)</summary>
+                <div class="other-depts-body">
+                    <p class="helper-text">
+                        Saisissez un ou plusieurs codes département, séparés par des virgules
+                        (ex. <b>40, 64</b> ou <b>31</b>). En ligne, tous les départements français sont chargés via l'API officielle ;
+                        hors-ligne, seuls 40, 64 et 65 disposent d'un fond local.
+                    </p>
+                    <div class="other-depts-row">
+                        <input type="text" id="otherDeptsInput" placeholder="Ex. 40, 64, 31" autocomplete="off" aria-label="Codes département à charger">
+                        <button type="button" id="loadOtherDeptsBtn">Charger</button>
+                    </div>
+                    <p class="helper-text error-text" id="otherDeptsError" role="alert"></p>
+                </div>
+            </details>
         </div>
     </main>
 

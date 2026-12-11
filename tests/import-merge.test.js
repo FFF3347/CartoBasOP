@@ -80,3 +80,11 @@ testName("escapeHtml neutralizes markup from imported data", () => {
     assert.strictEqual(escapeHtml(`<img src=x onerror=alert(1)>`), "&lt;img src=x onerror=alert(1)&gt;");
     assert.strictEqual(escapeHtml(`BO "A" & <b>`), "BO &quot;A&quot; &amp; &lt;b&gt;");
 });
+
+testName("splitDeptCodes parses single and multiple departments", () => {
+    assert.deepStrictEqual(splitDeptCodes("65"), ["65"]);
+    assert.deepStrictEqual(splitDeptCodes("40, 64,31"), ["40", "64", "31"]);
+    assert.deepStrictEqual(splitDeptCodes("2a; 974"), ["2A", "974"]);
+    assert.deepStrictEqual(splitDeptCodes("abc, ,65"), ["65"]);
+    assert.deepStrictEqual(splitDeptCodes(""), []);
+});
