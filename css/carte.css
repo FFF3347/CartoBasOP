@@ -772,6 +772,36 @@ body.carte-page {
     color: var(--text-primary);
 }
 
+/* Zone unique de glisser-déposer (détection automatique du type de fichier) */
+.drop-zone-single {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 14px;
+    border: 1.5px dashed var(--border-strong);
+    border-radius: var(--radius-md);
+    background: var(--bg-secondary);
+    cursor: pointer;
+    transition: border-color var(--transition-base), background var(--transition-base);
+}
+
+.drop-zone-single:hover,
+.drop-zone-single:focus-visible,
+.drop-zone-single.is-dragover {
+    border-color: var(--accent-primary);
+    background: rgba(56, 189, 248, 0.08);
+}
+
+.drop-zone-single .drop-zone-icon {
+    font-size: 22px;
+}
+
+.drop-zone-single .drop-zone-text {
+    font-size: 12px;
+    line-height: 1.5;
+    color: var(--text-secondary);
+}
+
 /* Grip de redimensionnement des colonnes (bord droit des <th>) */
 .analysis-table th {
     position: relative;

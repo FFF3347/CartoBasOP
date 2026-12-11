@@ -2223,6 +2223,36 @@ body.carte-page {
     color: var(--text-primary);
 }
 
+/* Zone unique de glisser-déposer (détection automatique du type de fichier) */
+.drop-zone-single {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 14px;
+    border: 1.5px dashed var(--border-strong);
+    border-radius: var(--radius-md);
+    background: var(--bg-secondary);
+    cursor: pointer;
+    transition: border-color var(--transition-base), background var(--transition-base);
+}
+
+.drop-zone-single:hover,
+.drop-zone-single:focus-visible,
+.drop-zone-single.is-dragover {
+    border-color: var(--accent-primary);
+    background: rgba(56, 189, 248, 0.08);
+}
+
+.drop-zone-single .drop-zone-icon {
+    font-size: 22px;
+}
+
+.drop-zone-single .drop-zone-text {
+    font-size: 12px;
+    line-height: 1.5;
+    color: var(--text-secondary);
+}
+
 /* Grip de redimensionnement des colonnes (bord droit des <th>) */
 .analysis-table th {
     position: relative;
@@ -3025,19 +3055,15 @@ body.carte-page {
                         Importez vos fichiers Excel (.xlsx) ou un GeoJSON déjà préparé, puis choisissez l'indicateur à observer.
                     </p>
 
-                    <div class="import-grid">
-                        <button type="button" class="import-btn" id="importChantierBtn" title="Importer un fichier Excel des chantiers par code INSEE">
-                            📊 Chantiers (.xlsx)
-                        </button>
-                        <button type="button" class="import-btn" id="importBOBtn" title="Importer un fichier Excel d'affectation des Bases Opérationnelles">
-                            🏢 Bases Op. (.xlsx)
-                        </button>
-                        <button type="button" class="import-btn" id="importIncidentBtn" title="Importer un fichier Excel des incidents avec coordonnées X/Y">
-                            ⚡ Incidents (.xlsx)
-                        </button>
-                        <button type="button" class="import-btn" id="importGeojsonBtn" title="Importer un fichier GeoJSON sauvegardé">
-                            🗺️ Communes
-                        </button>
+                    <div class="drop-zone-single" id="globalDropZone" role="button" tabindex="0"
+                         aria-label="Déposer un fichier ici : Chantiers, Bases Opérationnelles, Incidents ou GeoJSON, détecté automatiquement">
+                        <span class="drop-zone-icon" aria-hidden="true">📥</span>
+                        <span class="drop-zone-text">
+                            <strong>Glissez-déposez un fichier ici</strong> (.xlsx, .csv, .geojson)
+                            — Chantiers, Bases Op., Incidents ou scénario GeoJSON : <em>le type est détecté automatiquement</em>.
+                            <br><small>ou cliquez pour parcourir vos fichiers</small>
+                        </span>
+                        <input type="file" id="globalFileInput" hidden accept=".xlsx,.xls,.csv,.geojson,.json">
                     </div>
 
                     <div class="import-status" id="importStatus">
@@ -3243,7 +3269,7 @@ body.carte-page {
     <table>
         <tr><th style="width:24%;">Étape</th><th>Action dans l'interface</th></tr>
         <tr><td><b>1. Choisir le secteur</b></td><td>Depuis l'accueil, cliquez sur le département (40, 64 ou 65), ou utilisez le menu repliable « Autres départements » pour charger <b>plusieurs départements simultanément</b>, y compris hors 40/64/65 (en ligne ; hors-ligne : 40/64/65 uniquement).</td></tr>
-        <tr><td><b>2. Importer les fichiers</b></td><td>Boutons de la barre latérale : <b>Bases Op. (.xlsx)</b>, <b>Chantiers (.xlsx)</b>, <b>Incidents (.xlsx)</b> — voir verso pour les préparer.</td></tr>
+        <tr><td><b>2. Importer les fichiers</b></td><td><b>Une seule zone de glisser-déposer</b> en haut de la barre latérale : déposez votre fichier (.xlsx, .csv, .geojson) — <b>Chantiers, Bases Op., Incidents ou scénario sont détectés automatiquement</b> d'après le contenu — voir verso pour préparer les fichiers.</td></tr>
         <tr><td><b>3. Explorer la carte</b></td><td>Clic sur une commune, recherche par nom / code INSEE, filtres par BO : tout se pilote depuis la barre latérale.</td></tr>
         <tr><td><b>4. Simuler et exporter</b></td><td>« Proposer » pour rééquilibrer les BO (section 3), puis exportez le résultat (section 4).</td></tr>
     </table>
@@ -3331,9 +3357,10 @@ body.carte-page {
     </ul>
 
     <div class="box">
-        <b>Récapitulatif des boutons d'import (barre latérale, étape 1) :</b>
-        📊 Chantiers (.xlsx) → 🏢 Bases Op. (.xlsx) → ⚡ Incidents (.xlsx) → 🗺️ Communes (GeoJSON).
-        Les pastilles « chargées / non chargées » confirment chaque import.
+        <b>Récapitulatif de l'import (barre latérale, étape 1) :</b>
+        glissez-déposez n'importe lequel de vos fichiers dans la zone unique :
+        📊 Chantiers (.xlsx) · 🏢 Bases Op. (.xlsx, + colonne Agence Interventions/AI facultative) · ⚡ Incidents (.xlsx) · 🗺️ scénario GeoJSON.
+        Le type est détecté automatiquement ; les pastilles « chargées / non chargées » confirment chaque import.
     </div>
 
     <p class="footer">CartoBasOp — Guide Express · Verso : préparation des fichiers sources · Imprimer en A4 recto/verso</p>
@@ -5310,6 +5337,47 @@ if (typeof proj4 !== "undefined") {
     );
 }
 
+function normalizeHeaderName(value) {
+    return String(value ?? "")
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .replace(/[\u2019']/g, "")
+        .replace(/\s+/g, " ")
+        .trim()
+        .toLowerCase();
+}
+
+// Détection pure du type de fichier à partir des en-têtes d'un tableau (xlsx/csv).
+function detectTypeFromRows(rows) {
+    if (!Array.isArray(rows) || rows.length === 0 || !rows[0]) return null;
+    const headers = Object.keys(rows[0]).map(normalizeHeaderName);
+    const has = (...keys) => keys.some(k => headers.includes(k));
+    if (has("coordonnees x/y renseignees", "longitude x", "latitude y", "date-heure", "numero bie")) return "incidents";
+    if (has("base operationnelle")) return "bo";
+    if (has("insee", "code insee", "code commune")) return "chantiers";
+    return null;
+}
+
+function detectTypeFromGeoJSON(json) {
+    return json && Array.isArray(json.features) ? "geojson" : null;
+}
+
+// Détection automatique complète d'un fichier déposé (lecture légère, 30 premières lignes).
+async function detectImportFileType(file) {
+    const name = String(file && file.name || "").toLowerCase();
+    if (name.endsWith(".geojson") || name.endsWith(".json")) {
+        try {
+            const json = JSON.parse(await file.text());
+            return detectTypeFromGeoJSON(json);
+        } catch (err) {
+            return null;
+        }
+    }
+    if (!/\.(xlsx?|csv)$/.test(name)) return null;
+    const rows = await readSpreadsheetFile(file, { range: 30 });
+    return detectTypeFromRows(rows);
+}
+
 function readSpreadsheetFile(file, sheetOptions = {}) {
     return new Promise((resolve, reject) => {
         if (!file) {
@@ -5898,6 +5966,9 @@ window.handleGeoJSONFileImport = handleGeoJSONFileImport;
 window.exportNewBOsExcel = exportNewBOsExcel;
 window.exportMovedCommunesCSV = exportMovedCommunesCSV;
 window.buildBOExportRows = buildBOExportRows;
+window.detectImportFileType = detectImportFileType;
+window.detectTypeFromRows = detectTypeFromRows;
+window.detectTypeFromGeoJSON = detectTypeFromGeoJSON;
 window.importChantiers = handleChantierFileImport;
 window.importBasesOperationnelles = handleBOFileImport;
 window.importIncidents = handleIncidentFileImport;
@@ -8192,20 +8263,68 @@ function bindSidebarAndImportEvents() {
         return `Scénario chargé : ${json.features.length} commune(s).`;
     }
 
-    const importConfigs = [
-        { btnId: "importChantierBtn", title: "Importer les chantiers", description: "Format attendu : .xlsx, .xls ou .csv. Colonnes attendues : INSEE ou Code INSEE/Code Commune, puis une ou plusieurs colonnes de valeurs.", accept: [".xlsx", ".xls", ".csv"], onImport: importChantiers },
-        { btnId: "importBOBtn", title: "Importer les bases opérationnelles", description: "Format attendu : .xlsx, .xls ou .csv. Colonnes attendues : Département, INSEE ou Code INSEE/Code Commune, Base Opérationnelle, et facultativement Agence Interventions / AI (pour les propositions « même AI »).", accept: [".xlsx", ".xls", ".csv"], onImport: importBasesOperationnelles },
-        { btnId: "importIncidentBtn", title: "Importer les incidents", description: "Format attendu : .xlsx, .xls ou .csv. Colonnes attendues : Coordonnées X/Y renseignées, Longitude X, Latitude Y, Date-heure.", accept: [".xlsx", ".xls", ".csv"], onImport: importIncidents },
-        { btnId: "importGeojsonBtn", title: "Importer un scénario", description: "Format attendu : GeoJSON .geojson ou JSON .json contenant les communes, propriétés et géométries.", accept: [".geojson", ".json"], onImport: importScenario }
-    ];
+    // Une seule zone de glisser-déposer : le type de fichier est détecté automatiquement
+    // (Chantiers / Bases Op. / Incidents / GeoJSON) d'après le contenu, puis importé.
+    const dropLabels = {
+        chantiers: "Chantiers",
+        bo: "Bases Opérationnelles",
+        incidents: "Incidents",
+        geojson: "Scénario GeoJSON"
+    };
 
-    importConfigs.forEach(config => {
-        const btn = document.getElementById(config.btnId);
-        if (!btn) return;
-        const dialog = new window.ImportDialog(config);
-        window._importDialogs.push(dialog);
-        btn.addEventListener("click", () => dialog.open(btn));
-    });
+    async function handleDetectedFile(file) {
+        let type = null;
+        try {
+            type = typeof window.detectImportFileType === "function" ? await window.detectImportFileType(file) : null;
+        } catch (err) {
+            console.warn("Détection du type de fichier :", err);
+        }
+        if (!type || !dropLabels[type]) {
+            showSidebarToast("Type de fichier non reconnu (attendu : Chantiers / Bases Op. / Incidents .xlsx/.csv, ou .geojson).");
+            return;
+        }
+        showSidebarToast(`Fichier détecté : ${dropLabels[type]} — import en cours…`);
+        try {
+            if (type === "chantiers") await importChantiers(file);
+            else if (type === "bo") await importBasesOperationnelles(file);
+            else if (type === "incidents") await importIncidents(file);
+            else if (type === "geojson") await importScenario(file);
+        } catch (err) {
+            console.error("Import :", err);
+            showSidebarToast(err.message || "Import impossible.");
+        }
+    }
+
+    const globalDropZone = document.getElementById("globalDropZone");
+    const globalFileInput = document.getElementById("globalFileInput");
+    if (globalDropZone && globalFileInput) {
+        globalDropZone.addEventListener("click", () => globalFileInput.click());
+        globalDropZone.addEventListener("keydown", event => {
+            if (event.key === "Enter" || event.key === " ") {
+                event.preventDefault();
+                globalFileInput.click();
+            }
+        });
+        globalDropZone.addEventListener("dragover", event => {
+            event.preventDefault();
+            globalDropZone.classList.add("is-dragover");
+        });
+        globalDropZone.addEventListener("dragleave", event => {
+            event.preventDefault();
+            globalDropZone.classList.remove("is-dragover");
+        });
+        globalDropZone.addEventListener("drop", event => {
+            event.preventDefault();
+            globalDropZone.classList.remove("is-dragover");
+            const file = event.dataTransfer && event.dataTransfer.files && event.dataTransfer.files[0];
+            if (file) handleDetectedFile(file);
+        });
+        globalFileInput.addEventListener("change", () => {
+            const file = globalFileInput.files && globalFileInput.files[0];
+            if (file) handleDetectedFile(file);
+            globalFileInput.value = "";
+        });
+    }
 
     const metricSelect = document.getElementById("metricSelect");
     if (metricSelect) metricSelect.addEventListener("change", () => {

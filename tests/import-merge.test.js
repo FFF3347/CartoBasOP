@@ -168,6 +168,21 @@ testName("pickDefaultMetricColumn: année la plus récente, moyenne exclue", () 
     assert.strictEqual(pickDefaultMetricColumn([]), null);
 });
 
+testName("detectTypeFromRows: chantiers / BO / incidents selon les en-têtes", () => {
+    assert.strictEqual(detectTypeFromRows([{ "INSEE": "65440", "Commune": "Tarbes", "2024": 10, "2026 projeté": 20 }]), "chantiers");
+    assert.strictEqual(detectTypeFromRows([{ "Département": "65", "Code INSEE": "65440", "Base Opérationnelle": "BO Tarbes", "Agence Interventions": "AI Nord" }]), "bo");
+    assert.strictEqual(detectTypeFromRows([{ "Coordonnées X/Y renseignées": "oui", "Longitude X": 1, "Latitude Y": 2, "Date-heure": "2025" }]), "incidents");
+    assert.strictEqual(detectTypeFromRows([{ "Longitude X": 1, "Latitude Y": 2 }]), "incidents");
+    assert.strictEqual(detectTypeFromRows([{ "foo": 1 }]), null);
+    assert.strictEqual(detectTypeFromRows([]), null);
+});
+
+testName("detectTypeFromGeoJSON", () => {
+    assert.strictEqual(detectTypeFromGeoJSON({ type: "FeatureCollection", features: [] }), "geojson");
+    assert.strictEqual(detectTypeFromGeoJSON({ hello: "world" }), null);
+    assert.strictEqual(detectTypeFromGeoJSON(null), null);
+});
+
 testName("splitDeptCodes parses single and multiple departments", () => {
     assert.deepStrictEqual(splitDeptCodes("65"), ["65"]);
     assert.deepStrictEqual(splitDeptCodes("40, 64,31"), ["40", "64", "31"]);
