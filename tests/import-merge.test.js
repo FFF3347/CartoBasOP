@@ -116,23 +116,21 @@ testName("BO export: retired columns removed, origin/destination BO+AI columns a
 
     const { rows, modifiedCount } = buildBOExportRows();
     assert.strictEqual(modifiedCount, 1);
-    assert.strictEqual(rows.length, 2);
+    // Une seule ligne : la commune basculée (Tarbes), pas la totalité des communes.
+    assert.strictEqual(rows.length, 1);
 
     const tarbes = rows.find(r => String(r.INSEE) === "65440");
-    ["Libellé Concession", "Couleur", "Libellé EPCI", "Libellé Unité Urbaine"].forEach(col => {
+    ["Libellé Concession", "Couleur", "Libellé EPCI", "Libellé Unité Urbaine", "Base Opérationnelle", "Agence Intervention", "AI"].forEach(col => {
         assert.ok(!(col in tarbes), `colonne retirée absente : ${col}`);
     });
     assert.strictEqual(tarbes["Ancienne BO"], "BO Tarbes");
     assert.strictEqual(tarbes["Nouvelle BO"], "BO Lourdes");
     assert.strictEqual(tarbes["Ancienne AI"], "AI Nord");
     assert.strictEqual(tarbes["Nouvelle AI"], "AI Sud");
-    // Base Opérationnelle / Agence Intervention = destination
-    assert.strictEqual(tarbes["Base Opérationnelle"], "BO Lourdes");
-    assert.strictEqual(tarbes["Agence Intervention"], "AI Sud");
-    // Les 4 nouvelles colonnes sont juste après « Base Opérationnelle »
-    const keys = Object.keys(tarbes);
-    const at = keys.indexOf("Base Opérationnelle");
-    assert.deepStrictEqual(keys.slice(at + 1, at + 5), ["Ancienne BO", "Nouvelle BO", "Ancienne AI", "Nouvelle AI"]);
+    // Les 4 colonnes explicites sont bien présentes
+    ["Ancienne BO", "Nouvelle BO", "Ancienne AI", "Nouvelle AI"].forEach(col => {
+        assert.ok(col in tarbes, `colonne requise présente : ${col}`);
+    });
 });
 
 testName("computeDossierData: bascules + compteurs par BO avant/après", () => {
