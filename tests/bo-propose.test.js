@@ -69,34 +69,19 @@ testName("no weight means no proposal", () => {
     assert.strictEqual(result.metrics.spreadAfter, result.metrics.spreadBefore);
 });
 
-testName("commune with 2024 or 2026 has zero weight", () => {
-    const features = ["A", "B", "C", "D"].map((id, index) => ({
-        properties: { insee: id },
-        geometry: { type: "Polygon", coordinates: [[[index, 0], [index + 1, 0], [index + 1, 1], [index, 1], [index, 0]]] }
-    }));
+testName("incidents mode counts only the visible years", () => {
+    const features = [
+        { properties: { insee: "A", accidents: { "2024": 5, "2025": 3 } } },
+        { properties: { insee: "B", accidents: { "2026": 2 } } }
+    ];
 
-    const adjacency = buildAdjacency(features);
-    const assignment = new Map([["A", "BO1"], ["B", "BO1"], ["C", "BO2"], ["D", "BO2"]]);
+    const only2025 = calculateWeights(features, "incidents", null, year => String(year) === "2025");
+    assert.strictEqual(only2025.get("A"), 3);
+    assert.strictEqual(only2025.get("B"), 0);
 
-    let weights = calculateWeights({
-        assignment,
-        features,
-        year: 2024
-    });
-    assert.strictEqual(weights.get("A"), 0);
-    assert.strictEqual(weights.get("B"), 0);
-    assert.strictEqual(weights.get("C"), 0);
-    assert.strictEqual(weights.get("D"), 0);
-
-    weights = calculateWeights({
-        assignment,
-        features,
-        year: 2026
-    });
-    assert.strictEqual(weights.get("A"), 0);
-    assert.strictEqual(weights.get("B"), 0);
-    assert.strictEqual(weights.get("C"), 0);
-    assert.strictEqual(weights.get("D"), 0);
+    const all = calculateWeights(features, "incidents", null, () => true);
+    assert.strictEqual(all.get("A"), 8);
+    assert.strictEqual(all.get("B"), 2);
 });
 
 testName("a decrease produces a negative drift", () => {
@@ -121,4 +106,67 @@ testName("empty or zero chantier values are ignored", () => {
     assert.strictEqual(weights.get("B"), 0);
     assert.strictEqual(weights.get("C"), 0);
     assert.strictEqual(weights.get("D"), 0);
+});
+
+function lineFeatures(ids) {
+    return ids.map((id, index) => ({
+        properties: { insee: id },
+        geometry: { type: "Polygon", coordinates: [[[index, 0], [index + 1, 0], [index + 1, 1], [index, 1], [index, 0]]] }
+    }));
+}
+
+testName("agencies block moves between BO of different agencies", () => {
+    const features = lineFeatures(["A", "B", "C", "D"]);
+    const adjacency = buildAdjacency(features);
+    const weights = new Map([["A", 0], ["B", 6], ["C", 0], ["D", -6]]);
+    const assignment = new Map([["A", "BO1"], ["B", "BO1"], ["C", "BO2"], ["D", "BO2"]]);
+    const boNames = ["BO1", "BO2"];
+
+    const free = runBalance({ weights, assignment, boNames, adjacency, maxIterations: 400 });
+    assert.strictEqual(free.moves.length, 1, "hors agence, la bascule limitrophe a lieu");
+
+    const agencies = new Map([["BO1", "AG1"], ["BO2", "AG2"]]);
+    const blocked = runBalance({ weights, assignment, boNames, adjacency, agencies, maxIterations: 400 });
+    assert.deepStrictEqual(blocked.moves, [], "agences différentes : aucune bascule");
+});
+
+testName("same agency BO can exchange bordering communes", () => {
+    const features = lineFeatures(["A", "B", "C", "D", "E"]);
+    const adjacency = buildAdjacency(features);
+    const weights = new Map([["A", 0], ["B", 0], ["C", 8], ["D", 0], ["E", -8]]);
+    const assignment = new Map([["A", "BO1"], ["B", "BO1"], ["C", "BO1"], ["D", "BO3"], ["E", "BO3"]]);
+    const agencies = new Map([["BO1", "AG1"], ["BO3", "AG1"]]);
+
+    const result = runBalance({
+        weights,
+        assignment,
+        boNames: ["BO1", "BO3"],
+        adjacency,
+        agencies,
+        maxIterations: 400
+    });
+
+    assert.strictEqual(result.moves.length, 1);
+    assert.strictEqual(result.moves[0].insee, "C");
+    assert.strictEqual(result.moves[0].from, "BO1");
+    assert.strictEqual(result.moves[0].to, "BO3");
+});
+
+testName("allowEnclaves permits a move to a non-bordering commune of the same BO", () => {
+    const features = lineFeatures(["A", "B", "C", "D"]);
+    const adjacency = buildAdjacency(features);
+    const weights = new Map([["A", 10], ["B", 0], ["C", 0], ["D", -10]]);
+    const assignment = new Map([["A", "BO1"], ["B", "BO1"], ["C", "BO2"], ["D", "BO2"]]);
+    const boNames = ["BO1", "BO2"];
+
+    const strict = runBalance({ weights, assignment, boNames, adjacency, maxIterations: 400 });
+    assert.deepStrictEqual(strict.moves, [], "sans enclave autorisée, aucune commune ne touche l'autre BO");
+
+    const relaxed = runBalance({ weights, assignment, boNames, adjacency, allowEnclaves: true, maxIterations: 400 });
+    assert.strictEqual(relaxed.moves.length, 1);
+    assert.strictEqual(relaxed.moves[0].insee, "A");
+    assert.strictEqual(relaxed.moves[0].from, "BO1");
+    assert.strictEqual(relaxed.moves[0].to, "BO2");
+    // La BO source reste connexe après la bascule.
+    assert(isConnected(["B"], adjacency));
 });

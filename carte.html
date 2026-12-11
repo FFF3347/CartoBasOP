@@ -302,7 +302,15 @@
                         <p class="helper-text">Dérive = colonne projetée − colonne historique, tant qu’aucun fichier d’incidents n’est chargé.</p>
 
                         <div class="analysis-actions">
-                            <button type="button" id="proposeBOBtn" class="btn-primary">✨ Proposer</button>
+                            <button type="button" class="btn-primary proposal-btn" data-proposal-mode="cross" id="proposeBOBtnCross"
+                                title="Proposer des bascules hors agence (fonctionnalité actuelle)">
+                                ✨ Proposer hors agence</button>
+                            <button type="button" class="proposal-btn" data-proposal-mode="sameAgency" id="proposeBOBtnSameAgency"
+                                title="Proposer sur la même agence, uniquement sur des communes limitrophes">
+                                Même agence · limitrophes</button>
+                            <button type="button" class="proposal-btn" data-proposal-mode="sameAgencyEnclaves" id="proposeBOBtnSameAgencyEnclaves"
+                                title="Proposer sur la même agence, avec possibilité de communes enclavées">
+                                Même agence · enclaves</button>
                             <button type="button" id="cancelProposalsBtn">Annuler les propositions</button>
                         </div>
                         <div id="proposalSummary" class="analysis-status" role="status"></div>

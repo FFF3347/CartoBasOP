@@ -177,8 +177,13 @@
         const moved = features.filter(feature => feature.properties && feature.properties.proposalMoved);
 
         if (!moved.length) {
+            const scope = (AppState.proposalMode === "sameAgencyEnclaves")
+                ? "au sein de la même agence, en autorisant les communes enclavées"
+                : (AppState.proposalMode === "sameAgency")
+                    ? "au sein de la même agence, uniquement sur des communes limitrophes"
+                    : "hors agence";
             resultEl.innerHTML = weighted
-                ? `<p class="analysis-empty">Aucune proposition pour le moment. « Proposer » cherche les communes limitrophes à basculer d’une BO à l’autre pour réduire l’écart de charge entre les BO.</p>`
+                ? `<p class="analysis-empty">Aucune proposition pour le moment. Les boutons « Proposer » cherchent des communes à basculer d’une BO à l’autre pour réduire l’écart de charge (${scope}).</p>`
                 : `<p class="analysis-empty">Il n’y a pas encore de données pour calculer une proposition. Importez un fichier Chantiers puis vérifiez les colonnes ci-dessus, ou importez un fichier d’incidents.</p>`;
             return;
         }

@@ -50,6 +50,7 @@ const AppState = {
     proposalMoves: {},
     proposalAdjacency: null,
     proposalEnclaves: [],
+    proposalMode: "cross", // "cross" | "sameAgency" | "sameAgencyEnclaves"
     matchedIncidentsCount: 0
 };
 
@@ -273,6 +274,7 @@ function resetAppState(deptCode = AppState.deptCode) {
     AppState.proposalMoves = {};
     AppState.proposalAdjacency = null;
     AppState.proposalEnclaves = [];
+    AppState.proposalMode = "cross";
     clearSessionState(deptCode);
 }
 

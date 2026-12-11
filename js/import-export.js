@@ -78,6 +78,34 @@ function rebuildBOListFromData() {
     AppState.visibleBOs = new Set(AppState.boList);
 }
 
+// Agence de chaque BO, d'après la colonne facultative « Agence » du fichier Bases Op.
+// Map(BO -> agence) : ne contient que les BO dont l'agence est renseignée.
+function getBOAgencies() {
+    const agencies = new Map();
+    if (!Array.isArray(AppState.boData)) return agencies;
+
+    const normalizeHeader = value => String(value ?? "")
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .replace(/[\u2019']/g, "")
+        .replace(/\s+/g, " ")
+        .trim()
+        .toLowerCase();
+
+    AppState.boData.forEach(row => {
+        const header = Object.keys(row).find(key => normalizeHeader(key) === "agence");
+        if (!header) return;
+        const boName = String(row["Base Opérationnelle"] ?? "").trim();
+        const agency = String(row[header] ?? "").trim();
+        if (boName && agency && !agencies.has(boName)) {
+            agencies.set(boName, agency);
+        }
+    });
+
+    return agencies;
+}
+window.getBOAgencies = getBOAgencies;
+
 function getChantierMetricColumns() {
     if (!Array.isArray(AppState.chantierData) || AppState.chantierData.length === 0) {
         return [];
