@@ -528,6 +528,12 @@ function updateStatsPanelAndChart() {
                 maintainAspectRatio: false,
                 devicePixelRatio: 3,
                 plugins: {
+                    title: {
+                        display: true,
+                        text: "Nombre de chantiers par BO",
+                        color: "#e2e8f0",
+                        font: { size: 13, weight: "600" }
+                    },
                     legend: {
                         position: "top",
                         labels: {
@@ -554,7 +560,7 @@ function updateStatsPanelAndChart() {
                         stacked: chartStackedMode,
                         beginAtZero: true,
                         ...(commonMax > 0 ? { max: commonMax } : {}),
-                        ticks: { color: "#cbd5e1", font: { size: 11 } },
+                        ticks: { color: "#cbd5e1", font: { size: 11 }, precision: 0 },
                         grid: { color: "rgba(148, 163, 184, 0.12)" }
                     }
                 }
@@ -609,7 +615,7 @@ function updateStatsPanelAndChart() {
             data: {
                 labels: deltaLabels,
                 datasets: [{
-                    label: `Variation ${activeMetric} (après − avant)`,
+                    label: `Variation chantiers ${activeMetric} (après − avant)`,
                     data: deltas,
                     backgroundColor: deltas.map(d => (d >= 0 ? "#22c55e" : "#ef4444")),
                     borderRadius: 4
@@ -620,6 +626,12 @@ function updateStatsPanelAndChart() {
                 maintainAspectRatio: false,
                 devicePixelRatio: 3,
                 plugins: {
+                    title: {
+                        display: true,
+                        text: `Variation du nombre de chantiers par BO (${activeMetric}) — après − avant`,
+                        color: "#e2e8f0",
+                        font: { size: 13, weight: "600" }
+                    },
                     legend: { display: false },
                     datalabels: {
                         anchor: "end",
@@ -634,7 +646,7 @@ function updateStatsPanelAndChart() {
                     y: {
                         min: -maxAbs,
                         max: maxAbs,
-                        ticks: { color: "#cbd5e1", font: { size: 11 } },
+                        ticks: { color: "#cbd5e1", font: { size: 11 }, precision: 0 },
                         grid: { color: "rgba(148,163,184,0.12)" }
                     }
                 }
