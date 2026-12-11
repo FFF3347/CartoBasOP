@@ -18,7 +18,7 @@ function normalizeHeaderName(value) {
         .normalize("NFD")
         .replace(/[\u0300-\u036f]/g, "")
         .replace(/[\u2019']/g, "")
-        .replace(/\s+/g, " ")
+        .replace(/[\s_]+/g, " ")
         .trim()
         .toLowerCase();
 }
