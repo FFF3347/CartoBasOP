@@ -81,6 +81,19 @@ testName("escapeHtml neutralizes markup from imported data", () => {
     assert.strictEqual(escapeHtml(`BO "A" & <b>`), "BO &quot;A&quot; &amp; &lt;b&gt;");
 });
 
+testName("getBOAgencies accepts 'Agence', 'AI' and 'Agence Interventions' headers", () => {
+    resetState();
+    AppState.boData = [
+        { "Département": "65", INSEE: "65440", "Base Opérationnelle": "BO Tarbes", "Agence Interventions": "AI Nord" },
+        { "Département": "65", INSEE: "65286", "Base Opérationnelle": "BO Lourdes", AI: "AI Sud" },
+        { "Département": "65", INSEE: "65100", "Base Opérationnelle": "BO Bagnères", agence: "AI Est" }
+    ];
+    const agencies = getBOAgencies();
+    assert.strictEqual(agencies.get("BO Tarbes"), "AI Nord");
+    assert.strictEqual(agencies.get("BO Lourdes"), "AI Sud");
+    assert.strictEqual(agencies.get("BO Bagnères"), "AI Est");
+});
+
 testName("splitDeptCodes parses single and multiple departments", () => {
     assert.deepStrictEqual(splitDeptCodes("65"), ["65"]);
     assert.deepStrictEqual(splitDeptCodes("40, 64,31"), ["40", "64", "31"]);

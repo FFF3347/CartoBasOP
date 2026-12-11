@@ -177,10 +177,10 @@
 
         if (!moved.length) {
             const scope = (AppState.proposalMode === "sameAgencyEnclaves")
-                ? "au sein de la même agence, en autorisant les communes enclavées"
+                ? "même AI (Agence Interventions), communes enclavées autorisées"
                 : (AppState.proposalMode === "sameAgency")
-                    ? "au sein de la même agence, uniquement sur des communes limitrophes"
-                    : "vers toute BO (hors agence), enclaves possibles";
+                    ? "même AI (Agence Interventions), communes limitrophes uniquement"
+                    : "toute destination, y compris hors AI, enclaves possibles";
             resultEl.innerHTML = weighted
                 ? `<p class="analysis-empty">Aucune proposition pour le moment. Les boutons « Proposer » cherchent des communes à basculer d’une BO à l’autre pour réduire l’écart de charge (${scope}).</p>`
                 : `<p class="analysis-empty">Il n’y a pas encore de données pour calculer une proposition. Importez un fichier Chantiers puis vérifiez les colonnes ci-dessus.</p>`;

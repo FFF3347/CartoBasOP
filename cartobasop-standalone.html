@@ -2708,14 +2708,14 @@ body.carte-page {
 
                         <div class="analysis-actions">
                             <button type="button" class="btn-primary proposal-btn" data-proposal-mode="cross" id="proposeBOBtnCross"
-                                title="Rééquilibrer vers n'importe quelle BO (y compris hors agence) : communes enclavées ou non limitrophes acceptées">
-                                ✨ Toute destination</button>
+                                title="Rééquilibrer vers n'importe quelle BO, y compris hors AI (Agence Interventions) : communes enclavées ou non limitrophes acceptées">
+                                ✨ Toute destination (hors AI comprise)</button>
                             <button type="button" class="proposal-btn" data-proposal-mode="sameAgency" id="proposeBOBtnSameAgency"
-                                title="Proposer sur la même agence, uniquement sur des communes limitrophes">
-                                Même agence · limitrophes</button>
+                                title="Proposer dans la même AI (Agence Interventions), uniquement sur des communes limitrophes d'une BO voisine">
+                                Même AI · limitrophes</button>
                             <button type="button" class="proposal-btn" data-proposal-mode="sameAgencyEnclaves" id="proposeBOBtnSameAgencyEnclaves"
-                                title="Proposer sur la même agence, avec possibilité de communes enclavées">
-                                Même agence · enclaves</button>
+                                title="Proposer dans la même AI (Agence Interventions), avec possibilité de communes enclavées (non limitrophes)">
+                                Même AI · enclaves</button>
                             <button type="button" id="cancelProposalsBtn">Annuler les propositions</button>
                         </div>
                         <div id="proposalSummary" class="analysis-status" role="status"></div>
@@ -2787,9 +2787,9 @@ body.carte-page {
         <div>
             <p style="margin-bottom:2pt;"><b>Trois boutons selon le périmètre :</b></p>
             <ul>
-                <li><b>✨ Toute destination</b> : rééquilibrage vers n'importe quelle BO (y compris hors agence) ; communes enclavées ou non limitrophes acceptées.</li>
-                <li><b>Même agence · limitrophes</b> : bascules entre BO d'une <b>même agence</b>, la commune doit rester limitrophe (s'accrocher à une BO voisine).</li>
-                <li><b>Même agence · enclaves</b> : idem, mais la commune peut être enclavée (non limitrophe de sa BO cible).</li>
+                <li><b>✨ Toute destination (hors AI comprise)</b> : rééquilibrage vers n'importe quelle BO, y compris en dehors de l'<b>AI (Agence Interventions)</b> initiale ; communes enclavées ou non limitrophes acceptées.</li>
+                <li><b>Même AI · limitrophes</b> : bascules entre BO d'une <b>même AI</b>, la commune doit rester limitrophe (s'accrocher à une BO voisine).</li>
+                <li><b>Même AI · enclaves</b> : idem, mais la commune peut être enclavée (non limitrophe de sa BO cible).</li>
             </ul>
         </div>
         <div>
@@ -2797,7 +2797,7 @@ body.carte-page {
             <p style="margin-bottom:0;"><b>Contraintes garanties :</b> BO source toujours connexe, une seule bascule par commune. Scénario <b>réversible</b> : ↩ par commune, « Annuler les propositions » ou « ↩︎ Réinitialiser BO ».</p>
         </div>
     </div>
-    <div class="warn"><b>Modes « même agence » :</b> ajoutez une colonne <code>Agence</code> dans votre fichier Bases Op. (une agence par BO), puis réimportez-le.</div>
+    <div class="warn"><b>Modes « même AI » :</b> ajoutez une colonne <code>Agence Interventions</code> (ou <code>AI</code>) dans votre fichier Bases Op. (une AI par BO), puis réimportez-le.</div>
 
     <h2>4 · Exporter le résultat</h2>
     <ul>
@@ -4904,8 +4904,9 @@ function rebuildBOListFromData() {
     AppState.visibleBOs = new Set(AppState.boList);
 }
 
-// Agence de chaque BO, d'après la colonne facultative « Agence » du fichier Bases Op.
-// Map(BO -> agence) : ne contient que les BO dont l'agence est renseignée.
+// Agence Interventions (AI) de chaque BO, d'après la colonne facultative du fichier
+// Bases Op. : « Agence », « AI » ou « Agence Interventions » (insensible à la casse/accents).
+// Map(BO -> AI) : ne contient que les BO dont l'AI est renseignée.
 function getBOAgencies() {
     const agencies = new Map();
     if (!Array.isArray(AppState.boData)) return agencies;
@@ -4918,8 +4919,10 @@ function getBOAgencies() {
         .trim()
         .toLowerCase();
 
+    const isAgencyHeader = key => ["agence", "ai", "agence interventions", "agenceinterventions"].includes(key);
+
     AppState.boData.forEach(row => {
-        const header = Object.keys(row).find(key => normalizeHeader(key) === "agence");
+        const header = Object.keys(row).find(key => isAgencyHeader(normalizeHeader(key)));
         if (!header) return;
         const boName = String(row["Base Opérationnelle"] ?? "").trim();
         const agency = String(row[header] ?? "").trim();
@@ -6137,10 +6140,10 @@ window.renderSelectedCommunesList = renderSelectedCommunesList;
 
         if (!moved.length) {
             const scope = (AppState.proposalMode === "sameAgencyEnclaves")
-                ? "au sein de la même agence, en autorisant les communes enclavées"
+                ? "même AI (Agence Interventions), communes enclavées autorisées"
                 : (AppState.proposalMode === "sameAgency")
-                    ? "au sein de la même agence, uniquement sur des communes limitrophes"
-                    : "vers toute BO (hors agence), enclaves possibles";
+                    ? "même AI (Agence Interventions), communes limitrophes uniquement"
+                    : "toute destination, y compris hors AI, enclaves possibles";
             resultEl.innerHTML = weighted
                 ? `<p class="analysis-empty">Aucune proposition pour le moment. Les boutons « Proposer » cherchent des communes à basculer d’une BO à l’autre pour réduire l’écart de charge (${scope}).</p>`
                 : `<p class="analysis-empty">Il n’y a pas encore de données pour calculer une proposition. Importez un fichier Chantiers puis vérifiez les colonnes ci-dessus.</p>`;
@@ -7087,9 +7090,9 @@ function getProposalWeightMode() {
 }
 
 const PROPOSAL_MODE_LABELS = {
-    cross: "toute destination (hors agence), enclaves possibles",
-    sameAgency: "même agence, communes limitrophes",
-    sameAgencyEnclaves: "même agence, enclaves possibles"
+    cross: "toute destination (y compris hors AI), enclaves possibles",
+    sameAgency: "même AI (Agence Interventions), communes limitrophes",
+    sameAgencyEnclaves: "même AI (Agence Interventions), enclaves possibles"
 };
 
 function getProposalSummaryText(mode, metrics, moveCount, proposalMode) {
@@ -7150,17 +7153,18 @@ function runProposalCalculation(proposalMode = "cross") {
         return;
     }
 
-    // Modes « même agence » : il faut connaître l'agence de chaque BO (colonne « Agence » du fichier BO).
+    // Modes « même AI » : il faut connaître l'Agence Interventions de chaque BO
+    // (colonne « Agence » / « AI » / « Agence Interventions » du fichier BO).
     // Approches :
-    //  - cross              : toute destination (hors agence comprise), enclaves / non limitrophes acceptées ;
-    //  - sameAgency         : même agence uniquement, commune limitrophe de la BO cible obligatoire ;
-    //  - sameAgencyEnclaves : même agence, enclaves (non limitrophes) acceptées.
+    //  - cross              : toute destination (y compris hors AI), enclaves / non limitrophes acceptées ;
+    //  - sameAgency         : même AI uniquement, commune limitrophe de la BO cible obligatoire ;
+    //  - sameAgencyEnclaves : même AI, enclaves (non limitrophes) acceptées.
     let agencies = null;
     let allowEnclaves = proposalMode !== "sameAgency";
     if (proposalMode === "sameAgency" || proposalMode === "sameAgencyEnclaves") {
         agencies = typeof window.getBOAgencies === "function" ? window.getBOAgencies() : new Map();
         if (!agencies.size) {
-            const message = "Mode « même agence » : ajoutez une colonne « Agence » dans votre fichier Bases Op. (une agence par BO), puis réimportez-le.";
+            const message = "Mode « même AI » : ajoutez une colonne « Agence Interventions » (ou « AI ») dans votre fichier Bases Op., puis réimportez-le.";
             if (summaryEl) summaryEl.textContent = message;
             showSidebarToast(message);
             return;
@@ -7342,7 +7346,7 @@ function bindSidebarAndImportEvents() {
 
     const importConfigs = [
         { btnId: "importChantierBtn", title: "Importer les chantiers", description: "Format attendu : .xlsx, .xls ou .csv. Colonnes attendues : INSEE ou Code INSEE/Code Commune, puis une ou plusieurs colonnes de valeurs.", accept: [".xlsx", ".xls", ".csv"], onImport: importChantiers },
-        { btnId: "importBOBtn", title: "Importer les bases opérationnelles", description: "Format attendu : .xlsx, .xls ou .csv. Colonnes attendues : Département, INSEE ou Code INSEE/Code Commune, Base Opérationnelle, et facultativement Agence (pour les propositions « même agence »).", accept: [".xlsx", ".xls", ".csv"], onImport: importBasesOperationnelles },
+        { btnId: "importBOBtn", title: "Importer les bases opérationnelles", description: "Format attendu : .xlsx, .xls ou .csv. Colonnes attendues : Département, INSEE ou Code INSEE/Code Commune, Base Opérationnelle, et facultativement Agence Interventions / AI (pour les propositions « même AI »).", accept: [".xlsx", ".xls", ".csv"], onImport: importBasesOperationnelles },
         { btnId: "importIncidentBtn", title: "Importer les incidents", description: "Format attendu : .xlsx, .xls ou .csv. Colonnes attendues : Coordonnées X/Y renseignées, Longitude X, Latitude Y, Date-heure.", accept: [".xlsx", ".xls", ".csv"], onImport: importIncidents },
         { btnId: "importGeojsonBtn", title: "Importer un scénario", description: "Format attendu : GeoJSON .geojson ou JSON .json contenant les communes, propriétés et géométries.", accept: [".geojson", ".json"], onImport: importScenario }
     ];

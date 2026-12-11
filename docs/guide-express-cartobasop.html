@@ -98,9 +98,9 @@
         <div>
             <p style="margin-bottom:2pt;"><b>Trois boutons selon le périmètre :</b></p>
             <ul>
-                <li><b>✨ Toute destination</b> : rééquilibrage vers n'importe quelle BO (y compris hors agence) ; communes enclavées ou non limitrophes acceptées.</li>
-                <li><b>Même agence · limitrophes</b> : bascules entre BO d'une <b>même agence</b>, la commune doit rester limitrophe (s'accrocher à une BO voisine).</li>
-                <li><b>Même agence · enclaves</b> : idem, mais la commune peut être enclavée (non limitrophe de sa BO cible).</li>
+                <li><b>✨ Toute destination (hors AI comprise)</b> : rééquilibrage vers n'importe quelle BO, y compris en dehors de l'<b>AI (Agence Interventions)</b> initiale ; communes enclavées ou non limitrophes acceptées.</li>
+                <li><b>Même AI · limitrophes</b> : bascules entre BO d'une <b>même AI</b>, la commune doit rester limitrophe (s'accrocher à une BO voisine).</li>
+                <li><b>Même AI · enclaves</b> : idem, mais la commune peut être enclavée (non limitrophe de sa BO cible).</li>
             </ul>
         </div>
         <div>
@@ -108,7 +108,7 @@
             <p style="margin-bottom:0;"><b>Contraintes garanties :</b> BO source toujours connexe, une seule bascule par commune. Scénario <b>réversible</b> : ↩ par commune, « Annuler les propositions » ou « ↩︎ Réinitialiser BO ».</p>
         </div>
     </div>
-    <div class="warn"><b>Modes « même agence » :</b> ajoutez une colonne <code>Agence</code> dans votre fichier Bases Op. (une agence par BO), puis réimportez-le.</div>
+    <div class="warn"><b>Modes « même AI » :</b> ajoutez une colonne <code>Agence Interventions</code> (ou <code>AI</code>) dans votre fichier Bases Op. (une AI par BO), puis réimportez-le.</div>
 
     <h2>4 · Exporter le résultat</h2>
     <ul>
