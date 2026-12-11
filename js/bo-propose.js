@@ -147,6 +147,8 @@
         let boNames = Array.isArray(options.boNames) ? [...options.boNames] : Array.from(new Set(Array.from(assignment.values())));
         const adjacency = options.adjacency instanceof Map ? options.adjacency : new Map();
         const agencies = options.agencies instanceof Map ? options.agencies : null;
+        // Communes verrouillées (siège de la BO) : elles ne peuvent pas changer de BO.
+        const locked = options.locked instanceof Set ? options.locked : new Set();
         // Cibles par BO (ex. moyenne des années précédentes de chaque BO) : le lissage vise
         // chaque BO par rapport à sa propre cible, pas un niveau commun à toutes les BO.
         const targets = options.targets instanceof Map ? options.targets : null;
@@ -199,7 +201,7 @@
 
                     let best = null;
                     for (const id of (members.get(h) || [])) {
-                        if (moved.has(id)) continue;
+                        if (moved.has(id) || locked.has(id)) continue;
                         const w = weights.get(id) || 0;
                         if (!(w > 0 && w < gap)) continue;
                         if (!isSafeMove(id, l, h, working, adjacency, !allowEnclaves)) continue;
@@ -216,7 +218,7 @@
                     }
 
                     for (const id of (members.get(l) || [])) {
-                        if (moved.has(id)) continue;
+                        if (moved.has(id) || locked.has(id)) continue;
                         const w = weights.get(id) || 0;
                         if (!(w < 0 && -w < gap)) continue;
                         if (!isSafeMove(id, h, l, working, adjacency, !allowEnclaves)) continue;

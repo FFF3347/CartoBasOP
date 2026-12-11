@@ -206,3 +206,21 @@ testName("targets per BO: a BO near its own target keeps its load instead of fla
     // BO2 (sous sa cible) ne cède rien : seules des communes de BO1 (au-dessus de sa cible) partent
     targeted.moves.forEach(m => assert.strictEqual(m.from, "BO1"));
 });
+
+testName("locked communes (siège de la BO) never move", () => {
+    const features = lineFeatures(["A", "B", "C", "D"]);
+    const adjacency = buildAdjacency(features);
+    // A (poids 100) est la plus grosse charge de BO1 et toucherait BO2, mais A est verrouillée.
+    const weights = new Map([["A", 100], ["B", 2], ["C", 0], ["D", -50]]);
+    const assignment = new Map([["A", "BO1"], ["B", "BO1"], ["C", "BO2"], ["D", "BO2"]]);
+    const locked = new Set(["A"]);
+    const result = runBalance({
+        weights, assignment, boNames: ["BO1", "BO2"], adjacency, locked, allowEnclaves: true, maxIterations: 400
+    });
+    assert.ok(!result.moves.some(m => m.insee === "A"), "la commune verrouillée ne bascule pas");
+    // sans verrou, A aurait pu partir
+    const free = runBalance({
+        weights, assignment: new Map(assignment), boNames: ["BO1", "BO2"], adjacency, allowEnclaves: true, maxIterations: 400
+    });
+    assert.ok(free.moves.some(m => m.insee === "A"), "sans verrou, la bascule a lieu");
+});

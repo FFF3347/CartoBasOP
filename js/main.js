@@ -424,6 +424,29 @@ function proposalWeightColumns() {
     return { ...(AppState.driftColumns || {}), metric: AppState.currentMetric || null };
 }
 
+// Communes "siège" verrouillées : la commune qui héberge la BO (nom de la commune = nom de la BO,
+// ex. Tarbes / TARBES, Argelès-Gazost / ARGELES) ne peut pas changer de BO.
+function computeLockedCommunes(features) {
+    const norm = s => String(s ?? "")
+        .normalize("NFD")
+        .replace(/[̀-ͯ]/g, "")
+        .replace(/[-_]+/g, " ")
+        .replace(/\s+/g, " ")
+        .trim()
+        .toLowerCase();
+    const locked = new Set();
+    (features || []).forEach(feature => {
+        const p = feature.properties || {};
+        const insee = getCommuneInsee(p);
+        const bo = p.bo || DEFAULT_BO;
+        if (!insee || !bo) return;
+        const nb = norm(bo);
+        const nc = norm(p.nom || "");
+        if (nc && nb && (nc === nb || nc.startsWith(nb + " "))) locked.add(String(insee));
+    });
+    return locked;
+}
+
 // Cible de chaque BO = moyenne de ses années précédentes (toutes les colonnes chantiers
 // hors année affichée et hors moyennes), calculée sur l'affectation d'origine.
 // Le lissage vise chaque BO par rapport à sa propre histoire, pas un niveau commun.
@@ -570,6 +593,7 @@ function runProposalCalculation(proposalMode = "cross") {
         agencies,
         allowEnclaves,
         targets: computeBOTargetsFromHistory(),
+        locked: computeLockedCommunes(features),
         maxIterations: 400
     });
 
