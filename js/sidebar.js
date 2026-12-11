@@ -3,6 +3,7 @@
    ========================================================================== */
 
 let sidebarStatsChart = null;
+let sidebarStatsChartBefore = null;
 let chartStackedMode = false;
 
 function showSidebarToast(message, duration = 3200) {
@@ -457,72 +458,92 @@ function updateStatsPanelAndChart() {
             sidebarStatsChart.destroy();
             sidebarStatsChart = null;
         }
+        if (sidebarStatsChartBefore) {
+            sidebarStatsChartBefore.destroy();
+            sidebarStatsChartBefore = null;
+        }
         return;
     }
 
-    const statsByBO = {};
+    // Deux histogrammes : état initial (BO d'origine) et état modifié (BO courante).
+    const statsByKey = { before: {}, after: {} };
     visibleFeatures.forEach(feature => {
         const p = feature.properties || {};
-        const bo = p.bo || DEFAULT_BO;
-        if (!statsByBO[bo]) {
-            statsByBO[bo] = {};
-            metricCols.forEach(col => { statsByBO[bo][col] = 0; });
-        }
-        metricCols.forEach(col => {
-            const num = Number(p[col]);
-            if (Number.isFinite(num)) {
-                statsByBO[bo][col] += num;
+        ["before", "after"].forEach(mode => {
+            const bo = mode === "before"
+                ? (p.originalBO || p.bo || DEFAULT_BO)
+                : (p.bo || DEFAULT_BO);
+            const stats = statsByKey[mode];
+            if (!stats[bo]) {
+                stats[bo] = {};
+                metricCols.forEach(col => { stats[bo][col] = 0; });
             }
+            metricCols.forEach(col => {
+                const num = Number(p[col]);
+                if (Number.isFinite(num)) {
+                    stats[bo][col] += num;
+                }
+            });
         });
     });
 
-    const labels = Object.keys(statsByBO);
-    const datasets = metricCols.map((col, idx) => ({
-        label: col,
-        data: labels.map(bo => Math.round(statsByBO[bo][col] || 0)),
-        backgroundColor: BO_PALETTE[idx % BO_PALETTE.length],
-        borderRadius: 4
-    }));
-
-    const availableWidth = canvas.parentElement ? canvas.parentElement.clientWidth : 0;
-    canvas.width = Math.max(labels.length * 72, 280, availableWidth - 8);
-    canvas.height = 230;
+    const buildBarChart = (targetCanvas, stats) => {
+        if (!targetCanvas || typeof Chart === "undefined") return null;
+        const labels = Object.keys(stats);
+        const datasets = metricCols.map((col, idx) => ({
+            label: col,
+            data: labels.map(bo => Math.round(stats[bo][col] || 0)),
+            backgroundColor: BO_PALETTE[idx % BO_PALETTE.length],
+            borderRadius: 4
+        }));
+        const availableWidth = targetCanvas.parentElement ? targetCanvas.parentElement.clientWidth : 0;
+        targetCanvas.width = Math.max(labels.length * 72, 240, availableWidth - 8);
+        targetCanvas.height = 200;
+        return new Chart(targetCanvas.getContext("2d"), {
+            type: "bar",
+            data: { labels, datasets },
+            options: {
+                responsive: false,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        position: "top",
+                        labels: {
+                            color: "#cbd5e1",
+                            boxWidth: 12,
+                            font: { size: 10 }
+                        }
+                    }
+                },
+                scales: {
+                    x: {
+                        stacked: chartStackedMode,
+                        ticks: { color: "#94a3b8", font: { size: 10 } },
+                        grid: { color: "rgba(148, 163, 184, 0.12)" }
+                    },
+                    y: {
+                        stacked: chartStackedMode,
+                        beginAtZero: true,
+                        ticks: { color: "#94a3b8", font: { size: 10 } },
+                        grid: { color: "rgba(148, 163, 184, 0.12)" }
+                    }
+                }
+            }
+        });
+    };
 
     if (sidebarStatsChart) {
         sidebarStatsChart.destroy();
+        sidebarStatsChart = null;
+    }
+    if (sidebarStatsChartBefore) {
+        sidebarStatsChartBefore.destroy();
+        sidebarStatsChartBefore = null;
     }
 
-    sidebarStatsChart = new Chart(canvas.getContext("2d"), {
-        type: "bar",
-        data: { labels, datasets },
-        options: {
-            responsive: false,
-            maintainAspectRatio: false,
-            plugins: {
-                legend: {
-                    position: "top",
-                    labels: {
-                        color: "#cbd5e1",
-                        boxWidth: 12,
-                        font: { size: 11 }
-                    }
-                }
-            },
-            scales: {
-                x: {
-                    stacked: chartStackedMode,
-                    ticks: { color: "#94a3b8", font: { size: 10 } },
-                    grid: { color: "rgba(148, 163, 184, 0.12)" }
-                },
-                y: {
-                    stacked: chartStackedMode,
-                    beginAtZero: true,
-                    ticks: { color: "#94a3b8", font: { size: 10 } },
-                    grid: { color: "rgba(148, 163, 184, 0.12)" }
-                }
-            }
-        }
-    });
+    const canvasBefore = document.getElementById("statsChartBefore");
+    sidebarStatsChartBefore = buildBarChart(canvasBefore, statsByKey.before);
+    sidebarStatsChart = buildBarChart(canvas, statsByKey.after);
 }
 
 function renderSelectedCommunesList() {

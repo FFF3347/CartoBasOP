@@ -135,6 +135,33 @@ testName("BO export: retired columns removed, origin/destination BO+AI columns a
     assert.deepStrictEqual(keys.slice(at + 1, at + 5), ["Ancienne BO", "Nouvelle BO", "Ancienne AI", "Nouvelle AI"]);
 });
 
+testName("computeDossierData: bascules + compteurs par BO avant/après", () => {
+    eval(fs.readFileSync(path.join(__dirname, "../js/pdf-export.js"), "utf8"));
+    resetState();
+    AppState.currentMetric = "2024";
+    AppState.boData = [
+        { "Département": "65", INSEE: "65440", "Base Opérationnelle": "BO Tarbes", AI: "AI Nord" },
+        { "Département": "65", INSEE: "65286", "Base Opérationnelle": "BO Lourdes", AI: "AI Sud" }
+    ];
+    AppState.communesData.features[0].properties.bo = "BO Lourdes";
+    AppState.communesData.features[0].properties.originalBO = "BO Tarbes";
+    AppState.communesData.features[0].properties["2024"] = 120;
+    AppState.communesData.features[1].properties.bo = "BO Lourdes";
+    AppState.communesData.features[1].properties.originalBO = "BO Lourdes";
+    AppState.communesData.features[1].properties["2024"] = 8;
+
+    const d = window.PDFExport.computeDossierData();
+    assert.strictEqual(d.moves.length, 1);
+    assert.strictEqual(d.moves[0].boBefore, "BO Tarbes");
+    assert.strictEqual(d.moves[0].boAfter, "BO Lourdes");
+    assert.strictEqual(d.moves[0].aiBefore, "AI Nord");
+    assert.strictEqual(d.moves[0].aiAfter, "AI Sud");
+    assert.strictEqual(d.communesBefore["BO Tarbes"], 1);
+    assert.strictEqual(d.communesAfter["BO Lourdes"], 2);
+    assert.strictEqual(d.chantiersBefore["BO Tarbes"], 120);
+    assert.strictEqual(d.chantiersAfter["BO Lourdes"], 128);
+});
+
 testName("splitDeptCodes parses single and multiple departments", () => {
     assert.deepStrictEqual(splitDeptCodes("65"), ["65"]);
     assert.deepStrictEqual(splitDeptCodes("40, 64,31"), ["40", "64", "31"]);
