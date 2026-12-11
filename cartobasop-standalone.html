@@ -3180,16 +3180,16 @@ body.carte-page {
                         </div>
                         <p class="helper-text">Dérive = colonne projetée − colonne historique (données chantiers). Les propositions « Proposer » ne portent que sur les chantiers.</p>
 
+                        <div class="control-row">
+                            <label for="proposalModeSelect">Cas d'étude (menu déroulant)</label>
+                            <select id="proposalModeSelect">
+                                <option value="cross">Toute destination (y compris hors AI) — enclaves / non limitrophes acceptées</option>
+                                <option value="sameAgency">Même AI (Agence Interventions) — communes limitrophes uniquement</option>
+                                <option value="sameAgencyEnclaves">Même AI (Agence Interventions) — enclaves possibles (non limitrophes)</option>
+                            </select>
+                        </div>
                         <div class="analysis-actions">
-                            <button type="button" class="btn-primary proposal-btn" data-proposal-mode="cross" id="proposeBOBtnCross"
-                                title="Rééquilibrer vers n'importe quelle BO, y compris hors AI (Agence Interventions) : communes enclavées ou non limitrophes acceptées">
-                                ✨ Toute destination (hors AI comprise)</button>
-                            <button type="button" class="proposal-btn" data-proposal-mode="sameAgency" id="proposeBOBtnSameAgency"
-                                title="Proposer dans la même AI (Agence Interventions), uniquement sur des communes limitrophes d'une BO voisine">
-                                Même AI · limitrophes</button>
-                            <button type="button" class="proposal-btn" data-proposal-mode="sameAgencyEnclaves" id="proposeBOBtnSameAgencyEnclaves"
-                                title="Proposer dans la même AI (Agence Interventions), avec possibilité de communes enclavées (non limitrophes)">
-                                Même AI · enclaves</button>
+                            <button type="button" class="btn-primary" id="proposeStudyBtn">🚀 Lancer l'étude automatique</button>
                             <button type="button" id="cancelProposalsBtn">Annuler les propositions</button>
                         </div>
                         <div id="proposalSummary" class="analysis-status" role="status"></div>
@@ -3258,15 +3258,16 @@ body.carte-page {
         <tr><td><b>Synthèse</b></td><td>Onglet « Analyse » : graphique et tableau par BO (communes, écart, incidents), mis à jour en temps réel.</td></tr>
     </table>
 
-    <h2>3 · Proposer un rééquilibrage (onglet « Proposer »)</h2>
+    <h2>3 · Lancer l'étude automatique (onglet « Proposer »)</h2>
     <div class="cols">
         <div>
-            <p style="margin-bottom:2pt;"><b>Trois boutons selon le périmètre :</b></p>
+            <p style="margin-bottom:2pt;"><b>Un menu déroulant choisit le cas (un seul à la fois), puis le bouton lance l'étude :</b></p>
             <ul>
-                <li><b>✨ Toute destination (hors AI comprise)</b> : rééquilibrage vers n'importe quelle BO, y compris en dehors de l'<b>AI (Agence Interventions)</b> initiale ; communes enclavées ou non limitrophes acceptées.</li>
+                <li><b>Toute destination (hors AI comprise)</b> : rééquilibrage vers n'importe quelle BO, y compris en dehors de l'<b>AI (Agence Interventions)</b> initiale ; communes enclavées ou non limitrophes acceptées.</li>
                 <li><b>Même AI · limitrophes</b> : bascules entre BO d'une <b>même AI</b>, la commune doit rester limitrophe (s'accrocher à une BO voisine).</li>
                 <li><b>Même AI · enclaves</b> : idem, mais la commune peut être enclavée (non limitrophe de sa BO cible).</li>
             </ul>
+            <p style="margin:4pt 0 0;"><b>🚀 Lancer l'étude automatique</b> applique le cas choisi.</p>
         </div>
         <div>
             <p style="margin-bottom:2pt;"><b>Base de calcul :</b> dérive annuelle des <b>chantiers</b> (colonne projetée − colonne historique). Les propositions « Proposer » ne portent que sur les chantiers.</p>
@@ -6692,7 +6693,7 @@ window.renderSelectedCommunesList = renderSelectedCommunesList;
 
         if (modeLine) {
             const columns = AppState.driftColumns || {};
-            modeLine.textContent = `Base de calcul : dérive annuelle des chantiers (${columns.projected || "?"} − ${columns.historical || "?"}). Les propositions « Proposer » ne portent que sur les chantiers.`;
+            modeLine.textContent = `Base de calcul : dérive annuelle des chantiers (${columns.projected || "?"} − ${columns.historical || "?"}). L’étude automatique ne porte que sur les chantiers.`;
         }
 
         if (!features.length) {
@@ -6709,7 +6710,7 @@ window.renderSelectedCommunesList = renderSelectedCommunesList;
                     ? "même AI (Agence Interventions), communes limitrophes uniquement"
                     : "toute destination, y compris hors AI, enclaves possibles";
             resultEl.innerHTML = weighted
-                ? `<p class="analysis-empty">Aucune proposition pour le moment. Les boutons « Proposer » cherchent des communes à basculer d’une BO à l’autre pour réduire l’écart de charge (${scope}).</p>`
+                ? `<p class="analysis-empty">Aucune proposition pour le moment. « Lancer l’étude automatique » cherche des communes à basculer d’une BO à l’autre pour réduire l’écart de charge (${scope}).</p>`
                 : `<p class="analysis-empty">Il n’y a pas encore de données pour calculer une proposition. Importez un fichier Chantiers puis vérifiez les colonnes ci-dessus.</p>`;
             return;
         }
@@ -8268,9 +8269,14 @@ function bindSidebarAndImportEvents() {
         if (typeof window.BOSpread === "object") window.BOSpread.toggle();
     });
 
-    document.querySelectorAll("[data-proposal-mode]").forEach(button => {
-        button.addEventListener("click", () => proposeBOAssignments(button.dataset.proposalMode, button));
-    });
+    const proposalModeSelect = document.getElementById("proposalModeSelect");
+    const proposeStudyBtn = document.getElementById("proposeStudyBtn");
+    if (proposeStudyBtn) {
+        proposeStudyBtn.addEventListener("click", () => {
+            const mode = proposalModeSelect && proposalModeSelect.value ? proposalModeSelect.value : "cross";
+            proposeBOAssignments(mode, proposeStudyBtn);
+        });
+    }
 
     const cancelProposalsBtn = document.getElementById("cancelProposalsBtn");
     if (cancelProposalsBtn) cancelProposalsBtn.addEventListener("click", cancelBOProposals);

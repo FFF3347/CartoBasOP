@@ -313,16 +313,16 @@
                         </div>
                         <p class="helper-text">Dérive = colonne projetée − colonne historique (données chantiers). Les propositions « Proposer » ne portent que sur les chantiers.</p>
 
+                        <div class="control-row">
+                            <label for="proposalModeSelect">Cas d'étude (menu déroulant)</label>
+                            <select id="proposalModeSelect">
+                                <option value="cross">Toute destination (y compris hors AI) — enclaves / non limitrophes acceptées</option>
+                                <option value="sameAgency">Même AI (Agence Interventions) — communes limitrophes uniquement</option>
+                                <option value="sameAgencyEnclaves">Même AI (Agence Interventions) — enclaves possibles (non limitrophes)</option>
+                            </select>
+                        </div>
                         <div class="analysis-actions">
-                            <button type="button" class="btn-primary proposal-btn" data-proposal-mode="cross" id="proposeBOBtnCross"
-                                title="Rééquilibrer vers n'importe quelle BO, y compris hors AI (Agence Interventions) : communes enclavées ou non limitrophes acceptées">
-                                ✨ Toute destination (hors AI comprise)</button>
-                            <button type="button" class="proposal-btn" data-proposal-mode="sameAgency" id="proposeBOBtnSameAgency"
-                                title="Proposer dans la même AI (Agence Interventions), uniquement sur des communes limitrophes d'une BO voisine">
-                                Même AI · limitrophes</button>
-                            <button type="button" class="proposal-btn" data-proposal-mode="sameAgencyEnclaves" id="proposeBOBtnSameAgencyEnclaves"
-                                title="Proposer dans la même AI (Agence Interventions), avec possibilité de communes enclavées (non limitrophes)">
-                                Même AI · enclaves</button>
+                            <button type="button" class="btn-primary" id="proposeStudyBtn">🚀 Lancer l'étude automatique</button>
                             <button type="button" id="cancelProposalsBtn">Annuler les propositions</button>
                         </div>
                         <div id="proposalSummary" class="analysis-status" role="status"></div>

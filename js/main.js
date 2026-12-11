@@ -682,9 +682,14 @@ function bindSidebarAndImportEvents() {
         if (typeof window.BOSpread === "object") window.BOSpread.toggle();
     });
 
-    document.querySelectorAll("[data-proposal-mode]").forEach(button => {
-        button.addEventListener("click", () => proposeBOAssignments(button.dataset.proposalMode, button));
-    });
+    const proposalModeSelect = document.getElementById("proposalModeSelect");
+    const proposeStudyBtn = document.getElementById("proposeStudyBtn");
+    if (proposeStudyBtn) {
+        proposeStudyBtn.addEventListener("click", () => {
+            const mode = proposalModeSelect && proposalModeSelect.value ? proposalModeSelect.value : "cross";
+            proposeBOAssignments(mode, proposeStudyBtn);
+        });
+    }
 
     const cancelProposalsBtn = document.getElementById("cancelProposalsBtn");
     if (cancelProposalsBtn) cancelProposalsBtn.addEventListener("click", cancelBOProposals);
