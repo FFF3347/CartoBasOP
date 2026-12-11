@@ -497,7 +497,8 @@ function updateStatsPanelAndChart() {
         });
     });
 
-    const buildBarChart = (targetCanvas, stats) => {
+    // commonMax : échelle verticale commune (état initial / état modifié comparables, aussi dans le PDF).
+    const buildBarChart = (targetCanvas, stats, commonMax) => {
         if (!targetCanvas || typeof Chart === "undefined") return null;
         const labels = Object.keys(stats);
         const datasets = metricCols.map((col, idx) => ({
@@ -509,11 +510,12 @@ function updateStatsPanelAndChart() {
         const availableWidth = targetCanvas.parentElement ? targetCanvas.parentElement.clientWidth : 0;
         // Haute résolution (x3) : net à l'écran (rétina) et dans l'export PDF (toDataURL).
         const CHART_PIXEL_RATIO = 3;
+        const CHART_H = 240;
         const cssW = Math.max(labels.length * 72, 240, availableWidth - 8);
         targetCanvas.width = Math.round(cssW * CHART_PIXEL_RATIO);
-        targetCanvas.height = 200 * CHART_PIXEL_RATIO;
+        targetCanvas.height = CHART_H * CHART_PIXEL_RATIO;
         targetCanvas.style.width = `${cssW}px`;
-        targetCanvas.style.height = "200px";
+        targetCanvas.style.height = `${CHART_H}px`;
         return new Chart(targetCanvas.getContext("2d"), {
             type: "bar",
             data: { labels, datasets },
@@ -546,6 +548,7 @@ function updateStatsPanelAndChart() {
                     y: {
                         stacked: chartStackedMode,
                         beginAtZero: true,
+                        ...(commonMax > 0 ? { max: commonMax } : {}),
                         ticks: { color: "#94a3b8", font: { size: 10 } },
                         grid: { color: "rgba(148, 163, 184, 0.12)" }
                     }
@@ -563,9 +566,18 @@ function updateStatsPanelAndChart() {
         sidebarStatsChartBefore = null;
     }
 
+    // Échelle verticale commune aux deux histogrammes (max commun, pour comparaison et export PDF).
+    const allChartValues = [];
+    ["before", "after"].forEach(mode => {
+        Object.values(statsByKey[mode]).forEach(byCol => {
+            Object.values(byCol).forEach(v => allChartValues.push(v));
+        });
+    });
+    const commonMax = allChartValues.length ? Math.ceil(Math.max(...allChartValues) * 1.05) : 0;
+
     const canvasBefore = document.getElementById("statsChartBefore");
-    sidebarStatsChartBefore = buildBarChart(canvasBefore, statsByKey.before);
-    sidebarStatsChart = buildBarChart(canvas, statsByKey.after);
+    sidebarStatsChartBefore = buildBarChart(canvasBefore, statsByKey.before, commonMax);
+    sidebarStatsChart = buildBarChart(canvas, statsByKey.after, commonMax);
 
     // Histogramme des communes basculées, par BO de destination.
     if (sidebarStatsChartMoves) {
@@ -585,7 +597,7 @@ function updateStatsPanelAndChart() {
         if (moveLabels.length) {
             const availableWidth = canvasMoves.parentElement ? canvasMoves.parentElement.clientWidth : 0;
             canvasMoves.width = Math.max(moveLabels.length * 60, 240, availableWidth - 8);
-            canvasMoves.height = 180;
+            canvasMoves.height = 220;
             sidebarStatsChartMoves = new Chart(canvasMoves.getContext("2d"), {
                 type: "bar",
                 data: {
