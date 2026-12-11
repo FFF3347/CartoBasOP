@@ -605,20 +605,68 @@ function bindSidebarAndImportEvents() {
         return `Scénario chargé : ${json.features.length} commune(s).`;
     }
 
-    const importConfigs = [
-        { btnId: "importChantierBtn", title: "Importer les chantiers", description: "Format attendu : .xlsx, .xls ou .csv. Colonnes attendues : INSEE ou Code INSEE/Code Commune, puis une ou plusieurs colonnes de valeurs.", accept: [".xlsx", ".xls", ".csv"], onImport: importChantiers },
-        { btnId: "importBOBtn", title: "Importer les bases opérationnelles", description: "Format attendu : .xlsx, .xls ou .csv. Colonnes attendues : Département, INSEE ou Code INSEE/Code Commune, Base Opérationnelle, et facultativement Agence Interventions / AI (pour les propositions « même AI »).", accept: [".xlsx", ".xls", ".csv"], onImport: importBasesOperationnelles },
-        { btnId: "importIncidentBtn", title: "Importer les incidents", description: "Format attendu : .xlsx, .xls ou .csv. Colonnes attendues : Coordonnées X/Y renseignées, Longitude X, Latitude Y, Date-heure.", accept: [".xlsx", ".xls", ".csv"], onImport: importIncidents },
-        { btnId: "importGeojsonBtn", title: "Importer un scénario", description: "Format attendu : GeoJSON .geojson ou JSON .json contenant les communes, propriétés et géométries.", accept: [".geojson", ".json"], onImport: importScenario }
-    ];
+    // Une seule zone de glisser-déposer : le type de fichier est détecté automatiquement
+    // (Chantiers / Bases Op. / Incidents / GeoJSON) d'après le contenu, puis importé.
+    const dropLabels = {
+        chantiers: "Chantiers",
+        bo: "Bases Opérationnelles",
+        incidents: "Incidents",
+        geojson: "Scénario GeoJSON"
+    };
 
-    importConfigs.forEach(config => {
-        const btn = document.getElementById(config.btnId);
-        if (!btn) return;
-        const dialog = new window.ImportDialog(config);
-        window._importDialogs.push(dialog);
-        btn.addEventListener("click", () => dialog.open(btn));
-    });
+    async function handleDetectedFile(file) {
+        let type = null;
+        try {
+            type = typeof window.detectImportFileType === "function" ? await window.detectImportFileType(file) : null;
+        } catch (err) {
+            console.warn("Détection du type de fichier :", err);
+        }
+        if (!type || !dropLabels[type]) {
+            showSidebarToast("Type de fichier non reconnu (attendu : Chantiers / Bases Op. / Incidents .xlsx/.csv, ou .geojson).");
+            return;
+        }
+        showSidebarToast(`Fichier détecté : ${dropLabels[type]} — import en cours…`);
+        try {
+            if (type === "chantiers") await importChantiers(file);
+            else if (type === "bo") await importBasesOperationnelles(file);
+            else if (type === "incidents") await importIncidents(file);
+            else if (type === "geojson") await importScenario(file);
+        } catch (err) {
+            console.error("Import :", err);
+            showSidebarToast(err.message || "Import impossible.");
+        }
+    }
+
+    const globalDropZone = document.getElementById("globalDropZone");
+    const globalFileInput = document.getElementById("globalFileInput");
+    if (globalDropZone && globalFileInput) {
+        globalDropZone.addEventListener("click", () => globalFileInput.click());
+        globalDropZone.addEventListener("keydown", event => {
+            if (event.key === "Enter" || event.key === " ") {
+                event.preventDefault();
+                globalFileInput.click();
+            }
+        });
+        globalDropZone.addEventListener("dragover", event => {
+            event.preventDefault();
+            globalDropZone.classList.add("is-dragover");
+        });
+        globalDropZone.addEventListener("dragleave", event => {
+            event.preventDefault();
+            globalDropZone.classList.remove("is-dragover");
+        });
+        globalDropZone.addEventListener("drop", event => {
+            event.preventDefault();
+            globalDropZone.classList.remove("is-dragover");
+            const file = event.dataTransfer && event.dataTransfer.files && event.dataTransfer.files[0];
+            if (file) handleDetectedFile(file);
+        });
+        globalFileInput.addEventListener("change", () => {
+            const file = globalFileInput.files && globalFileInput.files[0];
+            if (file) handleDetectedFile(file);
+            globalFileInput.value = "";
+        });
+    }
 
     const metricSelect = document.getElementById("metricSelect");
     if (metricSelect) metricSelect.addEventListener("change", () => {

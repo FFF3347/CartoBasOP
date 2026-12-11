@@ -13,6 +13,47 @@ if (typeof proj4 !== "undefined") {
     );
 }
 
+function normalizeHeaderName(value) {
+    return String(value ?? "")
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .replace(/[\u2019']/g, "")
+        .replace(/\s+/g, " ")
+        .trim()
+        .toLowerCase();
+}
+
+// Détection pure du type de fichier à partir des en-têtes d'un tableau (xlsx/csv).
+function detectTypeFromRows(rows) {
+    if (!Array.isArray(rows) || rows.length === 0 || !rows[0]) return null;
+    const headers = Object.keys(rows[0]).map(normalizeHeaderName);
+    const has = (...keys) => keys.some(k => headers.includes(k));
+    if (has("coordonnees x/y renseignees", "longitude x", "latitude y", "date-heure", "numero bie")) return "incidents";
+    if (has("base operationnelle")) return "bo";
+    if (has("insee", "code insee", "code commune")) return "chantiers";
+    return null;
+}
+
+function detectTypeFromGeoJSON(json) {
+    return json && Array.isArray(json.features) ? "geojson" : null;
+}
+
+// Détection automatique complète d'un fichier déposé (lecture légère, 30 premières lignes).
+async function detectImportFileType(file) {
+    const name = String(file && file.name || "").toLowerCase();
+    if (name.endsWith(".geojson") || name.endsWith(".json")) {
+        try {
+            const json = JSON.parse(await file.text());
+            return detectTypeFromGeoJSON(json);
+        } catch (err) {
+            return null;
+        }
+    }
+    if (!/\.(xlsx?|csv)$/.test(name)) return null;
+    const rows = await readSpreadsheetFile(file, { range: 30 });
+    return detectTypeFromRows(rows);
+}
+
 function readSpreadsheetFile(file, sheetOptions = {}) {
     return new Promise((resolve, reject) => {
         if (!file) {
@@ -601,6 +642,9 @@ window.handleGeoJSONFileImport = handleGeoJSONFileImport;
 window.exportNewBOsExcel = exportNewBOsExcel;
 window.exportMovedCommunesCSV = exportMovedCommunesCSV;
 window.buildBOExportRows = buildBOExportRows;
+window.detectImportFileType = detectImportFileType;
+window.detectTypeFromRows = detectTypeFromRows;
+window.detectTypeFromGeoJSON = detectTypeFromGeoJSON;
 window.importChantiers = handleChantierFileImport;
 window.importBasesOperationnelles = handleBOFileImport;
 window.importIncidents = handleIncidentFileImport;
