@@ -5,6 +5,17 @@
 })(typeof globalThis !== "undefined" ? globalThis : this, function () {
     "use strict";
 
+    // Tolérance d'adjacence (~50 m) : absorbe les écarts introduits par la simplification
+    // des contours (deux communes voisines peuvent ne plus partager de segment exact).
+    const ADJACENCY_EPSILON = 5e-4;
+
+    function bboxesTouch(a, b) {
+        return a[2] >= b[0] - ADJACENCY_EPSILON
+            && b[2] >= a[0] - ADJACENCY_EPSILON
+            && a[3] >= b[1] - ADJACENCY_EPSILON
+            && b[3] >= a[1] - ADJACENCY_EPSILON;
+    }
+
     function buildAdjacency(features) {
         const result = new Map();
         const geometries = features.map(feature => {
@@ -20,7 +31,6 @@
             });
             return {
                 id: String(feature.properties && (feature.properties.insee || feature.properties.code || feature.properties.CODE_INSEE) || ""),
-                rings,
                 bbox: [minX, minY, maxX, maxY]
             };
         }).filter(item => item.id);
@@ -29,13 +39,10 @@
 
         for (let i = 0; i < geometries.length; i += 1) {
             for (let j = i + 1; j < geometries.length; j += 1) {
-                const a = geometries[i].bbox;
-                const b = geometries[j].bbox;
-                if (a[2] < b[0] || b[2] < a[0] || a[3] < b[1] || b[3] < a[1]) continue;
-                if (segmentsTouchArea(geometries[i].rings, geometries[j].rings)) {
-                    result.get(geometries[i].id).add(geometries[j].id);
-                    result.get(geometries[j].id).add(geometries[i].id);
-                }
+                // Limitrophe = boîtes englobantes qui se touchent (robuste aux contours simplifiés).
+                if (!bboxesTouch(geometries[i].bbox, geometries[j].bbox)) continue;
+                result.get(geometries[i].id).add(geometries[j].id);
+                result.get(geometries[j].id).add(geometries[i].id);
             }
         }
         return result;
@@ -60,56 +67,31 @@
         return segments;
     }
 
-    function segmentsTouchArea(aSegments, bSegments) {
-        for (const a of aSegments) {
-            for (const b of bSegments) {
-                if (segmentOverlapLength(a, b) > 1e-9) return true;
+    function countComponents(members, adjacency) {
+        if (!members || members.length === 0) return 0;
+        const allowed = new Set(members);
+        const seen = new Set();
+        let count = 0;
+        for (const start of members) {
+            if (seen.has(start)) continue;
+            count += 1;
+            seen.add(start);
+            const queue = [start];
+            while (queue.length) {
+                const id = queue.shift();
+                (adjacency.get(id) || new Set()).forEach(neighbour => {
+                    if (allowed.has(neighbour) && !seen.has(neighbour)) {
+                        seen.add(neighbour);
+                        queue.push(neighbour);
+                    }
+                });
             }
         }
-        return false;
-    }
-
-    function cross(a, b, c) {
-        return (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
-    }
-
-    function segmentOverlapLength(a, b) {
-        const r = [a[1][0] - a[0][0], a[1][1] - a[0][1]];
-        const s = [b[1][0] - b[0][0], b[1][1] - b[0][1]];
-        const crossRS = cross([0, 0], r, s);
-        const qp = [b[0][0] - a[0][0], b[0][1] - a[0][1]];
-
-        if (Math.abs(crossRS) < 1e-10) {
-            if (Math.abs(cross([0, 0], r, qp)) >= 1e-10) return 0;
-            const rr = r[0] * r[0] + r[1] * r[1];
-            if (rr < 1e-18) return 0;
-            const t0 = ((b[0][0] - a[0][0]) * r[0] + (b[0][1] - a[0][1]) * r[1]) / rr;
-            const t1 = ((b[1][0] - a[0][0]) * r[0] + (b[1][1] - a[0][1]) * r[1]) / rr;
-            const lo = Math.max(0, Math.min(t0, t1));
-            const hi = Math.min(1, Math.max(t0, t1));
-            if (hi <= lo) return 0;
-            return Math.sqrt(rr) * (hi - lo);
-        }
-        return 0;
+        return count;
     }
 
     function isConnected(members, adjacency) {
-        if (!members || members.length === 0) return true;
-        const allowed = new Set(members);
-        const start = members[0];
-        const seen = new Set([start]);
-        const queue = [start];
-        while (queue.length) {
-            const id = queue.shift();
-            const neighbours = adjacency.get(id) || new Set();
-            neighbours.forEach(neighbour => {
-                if (allowed.has(neighbour) && !seen.has(neighbour)) {
-                    seen.add(neighbour);
-                    queue.push(neighbour);
-                }
-            });
-        }
-        return seen.size === members.length;
+        return countComponents(members, adjacency) <= 1;
     }
 
     // requireTargetNeighbour = false autorise les enclaves : la commune basculée
@@ -126,9 +108,13 @@
 
         const sourceMembers = [];
         assignment.forEach((bo, commune) => {
-            if (bo === sourceBO && commune !== id) sourceMembers.push(commune);
+            if (bo === sourceBO) sourceMembers.push(commune);
         });
-        return isConnected(sourceMembers, adjacency);
+        // La BO source peut déjà contenir des enclaves (non connexe au départ) :
+        // la bascule est sûre si elle n'augmente pas le nombre de composantes connexes
+        // (la commune retirée n'est pas un point d'articulation).
+        const without = sourceMembers.filter(commune => commune !== id);
+        return countComponents(without, adjacency) <= countComponents(sourceMembers, adjacency);
     }
 
     function snapshotLoads(assignment, weights, boNames) {
@@ -355,5 +341,5 @@
         return Array.from(new Set(result));
     }
 
-    return { buildAdjacency, runBalance, calculateWeights, calculateDrift, isConnected, isSafeMove, enclaveList, boundarySegments };
+    return { buildAdjacency, runBalance, calculateWeights, calculateDrift, isConnected, countComponents, isSafeMove, enclaveList, boundarySegments };
 });
