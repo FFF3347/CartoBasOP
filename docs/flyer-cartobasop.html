@@ -4,34 +4,38 @@
 <meta charset="UTF-8">
 <title>Flyer — CartoBasOp (A4)</title>
 <style>
-    @page { size: A4; margin: 10mm 12mm; }
+    @page { size: A4; margin: 9mm 11mm; }
     * { box-sizing: border-box; }
     body {
         margin: 0; padding: 0; background: #ffffff; color: #1f2937;
-        font-family: "Segoe UI", Arial, sans-serif; font-size: 10pt; line-height: 1.4;
+        font-family: "Segoe UI", Arial, sans-serif; font-size: 9.3pt; line-height: 1.35;
     }
-    .sheet { width: 186mm; min-height: 277mm; padding: 6mm 4mm; }
-    .header { display: flex; gap: 6mm; align-items: center; border-bottom: 2.5pt solid #0369a1; padding-bottom: 4mm; }
-    .header img { width: 78mm; border-radius: 3mm; }
-    .header h1 { margin: 0; font-size: 26pt; color: #0369a1; }
-    .header .sub { font-size: 11.5pt; color: #4b5563; margin-top: 1mm; }
+    .sheet { width: 188mm; min-height: 279mm; padding: 4mm 3mm; }
+    .header { display: flex; gap: 6mm; align-items: center; border-bottom: 2.5pt solid #0369a1; padding-bottom: 3mm; }
+    .header img { width: 74mm; border-radius: 3mm; }
+    .header h1 { margin: 0; font-size: 24pt; color: #0369a1; }
+    .header .sub { font-size: 10.5pt; color: #4b5563; margin-top: 1mm; }
     .pitch {
-        margin: 5mm 0; padding: 4mm 6mm; background: #0f172a; color: #f8fafc;
-        border-left: 4pt solid #38bdf8; border-radius: 2mm; font-size: 12.5pt; font-weight: 600;
+        margin: 4mm 0; padding: 3mm 5mm; background: #0f172a; color: #f8fafc;
+        border-left: 4pt solid #38bdf8; border-radius: 2mm; font-size: 11.5pt; font-weight: 600;
     }
-    .pitch small { display: block; font-weight: 400; color: #7dd3fc; font-size: 8.5pt; margin-top: 1.5mm; }
-    h2 { font-size: 13pt; color: #0369a1; margin: 5mm 0 2mm; border-bottom: 1pt solid #bae6fd; padding-bottom: 1mm; }
-    .cols { display: flex; gap: 6mm; }
+    .pitch small { display: block; font-weight: 400; color: #7dd3fc; font-size: 8pt; margin-top: 1mm; }
+    h2 { font-size: 12pt; color: #0369a1; margin: 4mm 0 1.5mm; border-bottom: 1pt solid #bae6fd; padding-bottom: 0.8mm; }
+    h3 { font-size: 10pt; color: #075985; margin: 2.5mm 0 1mm; }
+    .cols { display: flex; gap: 5mm; }
     .cols > div { flex: 1; }
-    .box { background: #fff1f2; border: 0.8pt solid #fda4af; border-left: 3pt solid #e11d48; border-radius: 2mm; padding: 3mm 4mm; }
+    .box { background: #fff1f2; border: 0.8pt solid #fda4af; border-left: 3pt solid #e11d48; border-radius: 2mm; padding: 2.5mm 3.5mm; }
     .box.ok { background: #f0fdf4; border-color: #86efac; border-left-color: #16a34a; }
-    ul { margin: 1.5mm 0 2mm 5mm; padding: 0; }
-    li { margin-bottom: 1.4mm; }
+    ul { margin: 1mm 0 1.5mm 4.5mm; padding: 0; }
+    li { margin-bottom: 1mm; }
+    table { width: 100%; border-collapse: collapse; margin: 1mm 0 2mm; }
+    th, td { border: 0.5pt solid #9ca3af; padding: 1.2mm 2mm; vertical-align: top; text-align: left; font-size: 8.6pt; }
+    th { background: #e0f2fe; color: #075985; }
     .steps { display: flex; gap: 4mm; margin-top: 2mm; }
-    .step { flex: 1; background: #f0f9ff; border: 0.8pt solid #7dd3fc; border-radius: 2mm; padding: 3mm; text-align: center; }
-    .step b.num { display: inline-block; background: #0369a1; color: #fff; border-radius: 50%; width: 6mm; height: 6mm; line-height: 6mm; font-size: 11pt; }
-    .footer { margin-top: 5mm; padding-top: 2.5mm; border-top: 0.6pt solid #d1d5db; font-size: 8pt; color: #6b7280; display: flex; justify-content: space-between; }
-    code { font-family: Consolas, monospace; font-size: 9pt; background: #f3f4f6; padding: 0 1.5pt; border-radius: 1mm; }
+    .step { flex: 1; background: #f0f9ff; border: 0.8pt solid #7dd3fc; border-radius: 2mm; padding: 2.5mm; text-align: center; }
+    .step b.num { display: inline-block; background: #0369a1; color: #fff; border-radius: 50%; width: 5.5mm; height: 5.5mm; line-height: 5.5mm; font-size: 10pt; }
+    .footer { margin-top: 4mm; padding-top: 2mm; border-top: 0.6pt solid #d1d5db; font-size: 7.6pt; color: #6b7280; display: flex; justify-content: space-between; }
+    code { font-family: Consolas, monospace; font-size: 8.4pt; background: #f3f4f6; padding: 0 1.5pt; border-radius: 1mm; }
 </style>
 </head>
 <body>
@@ -40,7 +44,7 @@
         <img src="vignette-cartobasop.svg" alt="Vignette CartoBasOp — carte du 65 colorée par BO">
         <div>
             <h1>CartoBasOp</h1>
-            <div class="sub">Cartographie &amp; reventilation des <b>Bases Opérationnelles</b> — Départements 40 · 64 · 65<br>
+            <div class="sub">Cartographie &amp; reventilation des <b>Bases Opérationnelles</b> — Départements 40 · 64 · 65 (+ tout autre département en ligne, et <b>plusieurs zones simultanées</b>).<br>
             Un seul fichier HTML autonome, utilisable <b>hors-ligne</b>.</div>
         </div>
     </div>
@@ -56,34 +60,60 @@
             <div class="box">
                 <ul>
                     <li>Comment répartir les <b>communes entre BO</b> pour équilibrer la charge de chantiers, sans casser les périmètres historiques ni les Agences Interventions ?</li>
-                    <li>Les essais manuels (Excel + cartes papier) sont <b>longs, subjectifs et sources d'erreurs</b> ; aucun outil ne croise chantiers, incidents HTA localisés et territoire.</li>
-                    <li>Un rééquilibrage « à l'aveugle » peut vider une BO de ses effectifs (ex. un BO qui perd brutalement la moitié de ses chantiers).</li>
+                    <li>Essais manuels (Excel + cartes) <b>longs, subjectifs, sources d'erreurs</b> ; aucun outil ne croise chantiers, incidents HTA géolocalisés et territoire.</li>
+                    <li>Un rééquilibrage « à l'aveugle » peut vider une BO de ses effectifs (ex. une BO qui perd brutalement la moitié de ses chantiers).</li>
                 </ul>
+            </div>
+            <h2>Utiliser CartoBasOp en 3 étapes</h2>
+            <div class="steps">
+                <div class="step"><b class="num">1</b><br>Ouvrez <code>cartobasop-standalone.html</code> (double-clic, aucune installation)</div>
+                <div class="step"><b class="num">2</b><br>Choisissez la zone (40/64/65 ou autre en ligne, ou plusieurs)<br>glissez vos fichiers dans la zone unique</div>
+                <div class="step"><b class="num">3</b><br>Lancez <b>« Lancer l'étude automatique »</b><br>exportez CSV / Excel / PDF</div>
             </div>
         </div>
         <div>
-            <h2>La solution proposée</h2>
+            <h2>La solution proposée — CartoBasOp</h2>
             <div class="box ok">
                 <ul>
-                    <li><b>Import auto-détecté</b> : glissez vos 3 fichiers (Chantiers, Frontières BO/AI, Incidents HTA), le type est reconnu tout seul.</li>
-                    <li><b>Carte par commune</b> : chantiers (par année) et incidents HTA géolocalisés, filtres par BO et par tranche de volume.</li>
-                    <li><b>« Proposer »</b> : bascules automatiques entre BO selon 3 périmètres (toute destination / même AI limitrophe / même AI enclaves), chaque BO ramenée vers <b>sa propre moyenne des années précédentes</b>.</li>
-                    <li><b>Export</b> : CSV, Excel et <b>dossier PDF</b> (cartes avant/après, histogrammes, liste des bascules, tableaux par BO et par AI).</li>
+                    <li><b>Import auto-détecté</b>, plusieurs fichiers d'un coup : le type (chantiers / frontières BO-AI / incidents / GeoJSON) est reconnu d'après le contenu.</li>
+                    <li><b>Carte par commune</b> : chantiers par année (indicateur au choix, année la plus récente présélectionnée) et incidents HTA géolocalisés (⚡ par année, pop-up « Incident HTA » avec siège &amp; cause), filtres par BO et par tranche de volume, « Écarter les BO ».</li>
+                    <li><b>Étude automatique « Proposer »</b>, 3 périmètres au choix : toute destination (hors AI comprise) · même AI + communes limitrophes · même AI + enclaves possibles. Chaque BO est ramenée vers <b>sa propre moyenne rognée des années précédentes</b> (pas un niveau commun). Règles : commune <b>siège de la BO verrouillée</b>, BO source connexe, une bascule par commune, scénario réversible (↩ / « Annuler »).</li>
+                    <li>Étoile <b>★ + nom</b> sur chaque commune basculée (carte et PDF).</li>
                 </ul>
             </div>
         </div>
     </div>
 
-    <h2>Utiliser CartoBasOp en 3 étapes</h2>
-    <div class="steps">
-        <div class="step"><b class="num">1</b><br>Ouvrez <code>cartobasop-standalone.html</code><br>(aucune installation, double-clic suffit)</div>
-        <div class="step"><b class="num">2</b><br>Choisissez le département (40 / 64 / 65)<br>puis glissez vos 3 fichiers dans la zone prévue</div>
-        <div class="step"><b class="num">3</b><br>Lancez <b>« Lancer l'étude automatique »</b><br>puis exportez le dossier PDF</div>
-    </div>
+    <h2>Fichiers en entrée → fichiers en sortie</h2>
+    <table>
+        <tr><th style="width:34%;">Entrée (glisser-déposer, auto-détecté)</th><th style="width:33%;">Exemples de fichiers</th><th>Sortie (export)</th></tr>
+        <tr>
+            <td><b>Chantiers</b> (.xlsx/.csv) : code <code>INSEE</code> + une colonne par année (moyenne exclue par défaut)</td>
+            <td><code>Liste chantiers 09-12-2026.xlsx</code></td>
+            <td rowspan="3">
+                <b>CSV « Bascules »</b> : INSEE, commune, BO/AI origine → cible, dérive, enclave (tri Ancienne BO)<br>
+                <b>Excel « Nouvelles BO »</b> : uniquement les communes basculées + Ancienne/Nouvelle BO et AI<br>
+                <b>PDF « Dossier »</b> (~30 s) : p.1 histogrammes état initial / modifié / variation (même échelle, haute résolution) · p.2+ synthèse : liste des bascules, communes / chantiers / incidents par BO (par année, avec var. %) , indicateurs par AI, enclaves, top 5 sièges &amp; causes, parts relatives % · fin : cartes globale avant/après, communes basculées ★, cartes par BO (2/page, BO concernée seule) avec sortantes/entrantes + stats (chantiers, incidents)
+            </td>
+        </tr>
+        <tr>
+            <td><b>Frontières AI / BO</b> (.xlsx) : <code>Département</code>, <code>INSEE</code>, <code>Base Opérationnelle</code>, <code>Agence Interventions</code> (AI)</td>
+            <td><code>Frontières AI BO - DR PYL.xlsx</code></td>
+        </tr>
+        <tr>
+            <td><b>Incidents HTA</b> (.xlsx) : coordonnées X/Y (Lambert II étendu), <code>Date-heure</code>, <code>Siege</code>, <code>Cause</code> — rattachés aux communes par leur position (INSEE)</td>
+            <td><code>IncidentsHTA_2025 et 2026.xlsx</code></td>
+        </tr>
+        <tr>
+            <td><b>Scénario GeoJSON</b> (.geojson/.json, option) + <b>plusieurs départements simultanés</b> (menu « Autres départements », y compris hors 40/64/65 en ligne ; 40/64/65 même hors-ligne)</td>
+            <td>—</td>
+            <td>Respecte le périmètre affiché : seules les BO cochées figurent dans les tableaux et cartes du dossier</td>
+        </tr>
+    </table>
 
     <div class="footer">
         <span>CartoBasOp — outil interne de cartographie et de reventilation des BO (chantiers &amp; incidents HTA)</span>
-        <span>Guide express A4 recto/verso disponible dans l'outil (bouton « Guide »)</span>
+        <span>Guide express A4 recto/verso intégré à l'outil (bouton « Guide ») · <code>docs/flyer-cartobasop.html</code> + <code>docs/vignette-cartobasop.svg</code></span>
     </div>
 </div>
 </body>
