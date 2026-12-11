@@ -5,6 +5,7 @@
 let sidebarStatsChart = null;
 let sidebarStatsChartBefore = null;
 let sidebarStatsChartMoves = null;
+let sidebarStatsChartDelta = null;
 let chartStackedMode = false;
 
 if (typeof Chart !== "undefined" && window.ChartDataLabels) {
@@ -472,6 +473,10 @@ function updateStatsPanelAndChart() {
             sidebarStatsChartMoves.destroy();
             sidebarStatsChartMoves = null;
         }
+        if (sidebarStatsChartDelta) {
+            sidebarStatsChartDelta.destroy();
+            sidebarStatsChartDelta = null;
+        }
         return;
     }
 
@@ -578,6 +583,63 @@ function updateStatsPanelAndChart() {
     const canvasBefore = document.getElementById("statsChartBefore");
     sidebarStatsChartBefore = buildBarChart(canvasBefore, statsByKey.before, commonMax);
     sidebarStatsChart = buildBarChart(canvas, statsByKey.after, commonMax);
+
+    // Histogramme des flux : variation par BO (après − avant) pour l'année affichée,
+    // en barres divergentes (vert = hausse, rouge = baisse), échelle symétrique autour de 0.
+    if (sidebarStatsChartDelta) {
+        sidebarStatsChartDelta.destroy();
+        sidebarStatsChartDelta = null;
+    }
+    const canvasDelta = document.getElementById("statsChartDelta");
+    if (canvasDelta && typeof Chart !== "undefined" && activeMetric) {
+        const boSet = new Set([...Object.keys(statsByKey.before), ...Object.keys(statsByKey.after)]);
+        const deltaLabels = Array.from(boSet).sort((a, b) => a.localeCompare(b, "fr"));
+        const deltas = deltaLabels.map(bo => Math.round(
+            ((statsByKey.after[bo] && statsByKey.after[bo][activeMetric]) || 0)
+            - ((statsByKey.before[bo] && statsByKey.before[bo][activeMetric]) || 0)
+        ));
+        const maxAbs = Math.max(1, ...deltas.map(d => Math.abs(d))) * 1.05;
+        const deltaCssW = Math.max(deltaLabels.length * 60, 240, (canvasDelta.parentElement ? canvasDelta.parentElement.clientWidth : 0) - 8);
+        canvasDelta.width = Math.round(deltaCssW * 3);
+        canvasDelta.height = 240 * 3;
+        canvasDelta.style.width = `${deltaCssW}px`;
+        canvasDelta.style.height = "240px";
+        sidebarStatsChartDelta = new Chart(canvasDelta.getContext("2d"), {
+            type: "bar",
+            data: {
+                labels: deltaLabels,
+                datasets: [{
+                    label: `Variation ${activeMetric} (après − avant)`,
+                    data: deltas,
+                    backgroundColor: deltas.map(d => (d >= 0 ? "#22c55e" : "#ef4444")),
+                    borderRadius: 4
+                }]
+            },
+            options: {
+                responsive: false,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { display: false },
+                    datalabels: {
+                        anchor: "end",
+                        align: d => (d >= 0 ? "top" : "bottom"),
+                        color: "#cbd5e1",
+                        font: { size: 9 },
+                        formatter: v => (v > 0 ? `+${v}` : String(v))
+                    }
+                },
+                scales: {
+                    x: { ticks: { color: "#94a3b8", font: { size: 10 } }, grid: { color: "rgba(148,163,184,0.12)" } },
+                    y: {
+                        min: -maxAbs,
+                        max: maxAbs,
+                        ticks: { color: "#94a3b8", font: { size: 10 } },
+                        grid: { color: "rgba(148,163,184,0.12)" }
+                    }
+                }
+            }
+        });
+    }
 
     // Histogramme des communes basculées, par BO de destination.
     if (sidebarStatsChartMoves) {

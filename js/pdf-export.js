@@ -272,22 +272,26 @@
         doc.text(`Département(s) : ${AppState.deptCode || "—"}  ·  Généré le ${new Date().toLocaleString("fr-FR")}`, margin, 33);
         doc.text(`Communes basculées : ${data.moves.length}  ·  Indicateur chantiers : ${data.metric || "—"}`, margin, 40);
 
-        // Histogrammes état initial / état modifié
+        // Histogrammes état initial / état modifié / variation : empilés, pleine largeur, tous à la même taille.
         const cBefore = document.getElementById("statsChartBefore");
         const cAfter = document.getElementById("statsChart");
+        const cDelta = document.getElementById("statsChartDelta");
         if (cBefore && cAfter) {
-            // Histogrammes l'un au-dessus de l'autre, pleine largeur, pour plus de lisibilité.
             doc.setFontSize(12);
-            doc.text("Chantiers par BO — état initial vs état modifié", margin, 50);
-            const imgB = { dataUrl: cBefore.toDataURL("image/png"), width: cBefore.width, height: cBefore.height };
-            const imgA = { dataUrl: cAfter.toDataURL("image/png"), width: cAfter.width, height: cAfter.height };
+            doc.text(`Chantiers par BO (${data.metric || "?"}) — état initial, état modifié, variation`, margin, 48);
+            const charts = [
+                ["État initial", cBefore],
+                ["État modifié", cAfter]
+            ];
+            if (cDelta) charts.push(["Variation (après − avant)", cDelta]);
+            const chartMaxH = 64;
+            let yChart = 56;
             doc.setFontSize(10);
-            // Les deux histogrammes à la même taille : pleine largeur, même hauteur max.
-            const chartMaxH = 100;
-            doc.text("État initial", margin, 58);
-            addImageFit(doc, imgB, margin, 62, contentW, chartMaxH);
-            doc.text("État modifié", margin, 172);
-            addImageFit(doc, imgA, margin, 176, contentW, chartMaxH);
+            charts.forEach(([label, c]) => {
+                doc.text(label, margin, yChart);
+                const img = { dataUrl: c.toDataURL("image/png"), width: c.width, height: c.height };
+                yChart += 4 + addImageFit(doc, img, margin, yChart + 4, contentW, chartMaxH) + 6;
+            });
         }
 
         // Synthèse en page 2 et plus : listes et tableaux AVANT les cartes.
