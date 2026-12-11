@@ -617,14 +617,18 @@ function bindSidebarAndImportEvents() {
     };
 
     async function handleDetectedFile(file) {
-        let type = null;
+        let detected = null;
         try {
-            type = typeof window.detectImportFileType === "function" ? await window.detectImportFileType(file) : null;
+            detected = typeof window.detectImportFileType === "function" ? await window.detectImportFileType(file) : null;
         } catch (err) {
             console.warn("Détection du type de fichier :", err);
         }
+        const type = detected && detected.type;
         if (!type || !dropLabels[type]) {
-            showSidebarToast("Type de fichier non reconnu (attendu : Chantiers / Bases Op. / Incidents .xlsx/.csv, ou .geojson).");
+            const headers = detected && detected.headers && detected.headers.length
+                ? ` En-têtes lus : ${detected.headers.slice(0, 8).join(", ")}${detected.headers.length > 8 ? "…" : ""}.`
+                : "";
+            showSidebarToast(`Type de fichier non reconnu (attendu : Chantiers / Bases Op. / Incidents .xlsx/.csv, ou .geojson).${headers}`);
             return;
         }
         showSidebarToast(`Fichier détecté : ${dropLabels[type]} — import en cours…`);

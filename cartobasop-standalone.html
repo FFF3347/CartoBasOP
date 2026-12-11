@@ -5362,34 +5362,53 @@ function normalizeHeaderName(value) {
 }
 
 // Détection pure du type de fichier à partir des en-têtes d'un tableau (xlsx/csv).
+// L'union des clés des premières lignes est scannée (tolère une ligne de titre avant les en-têtes).
 function detectTypeFromRows(rows) {
-    if (!Array.isArray(rows) || rows.length === 0 || !rows[0]) return null;
-    const headers = Object.keys(rows[0]).map(normalizeHeaderName);
+    if (!Array.isArray(rows) || rows.length === 0) return null;
+    const headerSet = new Set();
+    rows.slice(0, 10).forEach(row => {
+        if (row && typeof row === "object") Object.keys(row).forEach(k => headerSet.add(normalizeHeaderName(k)));
+    });
+    if (!headerSet.size) return null;
+    const headers = Array.from(headerSet);
     const has = (...keys) => keys.some(k => headers.includes(k));
-    if (has("coordonnees x/y renseignees", "longitude x", "latitude y", "date-heure", "numero bie")) return "incidents";
-    if (has("base operationnelle")) return "bo";
-    if (has("insee", "code insee", "code commune")) return "chantiers";
+
+    if (has("coordonnees x/y renseignees", "longitude x", "latitude y", "date-heure", "numero bie", "n bie", "bie", "depart hta", "regime d'incident", "nb clients coupes au declenchement")) return "incidents";
+    if (has("base operationnelle", "libelle bo") || (has("bo") && has("departement"))) return "bo";
+    if (has("insee", "code insee", "code commune", "codeinsee", "codecommune")) return "chantiers";
     return null;
+}
+
+// En-têtes effectivement lus (pour le message d'erreur en cas de type non reconnu).
+function detectHeadersFromRows(rows) {
+    const headerSet = new Set();
+    if (Array.isArray(rows)) {
+        rows.slice(0, 10).forEach(row => {
+            if (row && typeof row === "object") Object.keys(row).forEach(k => headerSet.add(String(k)));
+        });
+    }
+    return Array.from(headerSet);
 }
 
 function detectTypeFromGeoJSON(json) {
     return json && Array.isArray(json.features) ? "geojson" : null;
 }
 
-// Détection automatique complète d'un fichier déposé (lecture légère, 30 premières lignes).
+// Détection automatique complète d'un fichier déposé (lecture légère, 50 premières lignes).
+// Retourne { type, headers } : type ∈ chantiers | bo | incidents | geojson | null.
 async function detectImportFileType(file) {
     const name = String(file && file.name || "").toLowerCase();
     if (name.endsWith(".geojson") || name.endsWith(".json")) {
         try {
             const json = JSON.parse(await file.text());
-            return detectTypeFromGeoJSON(json);
+            return { type: detectTypeFromGeoJSON(json), headers: [] };
         } catch (err) {
-            return null;
+            return { type: null, headers: [] };
         }
     }
-    if (!/\.(xlsx?|csv)$/.test(name)) return null;
-    const rows = await readSpreadsheetFile(file, { range: 30 });
-    return detectTypeFromRows(rows);
+    if (!/\.(xlsx?|csv)$/.test(name)) return { type: null, headers: [] };
+    const rows = await readSpreadsheetFile(file, { range: 50 });
+    return { type: detectTypeFromRows(rows), headers: detectHeadersFromRows(rows) };
 }
 
 function readSpreadsheetFile(file, sheetOptions = {}) {
@@ -5989,6 +6008,7 @@ window.buildBOExportRows = buildBOExportRows;
 window.detectImportFileType = detectImportFileType;
 window.detectTypeFromRows = detectTypeFromRows;
 window.detectTypeFromGeoJSON = detectTypeFromGeoJSON;
+window.detectHeadersFromRows = detectHeadersFromRows;
 window.importChantiers = handleChantierFileImport;
 window.importBasesOperationnelles = handleBOFileImport;
 window.importIncidents = handleIncidentFileImport;
@@ -8421,14 +8441,18 @@ function bindSidebarAndImportEvents() {
     };
 
     async function handleDetectedFile(file) {
-        let type = null;
+        let detected = null;
         try {
-            type = typeof window.detectImportFileType === "function" ? await window.detectImportFileType(file) : null;
+            detected = typeof window.detectImportFileType === "function" ? await window.detectImportFileType(file) : null;
         } catch (err) {
             console.warn("Détection du type de fichier :", err);
         }
+        const type = detected && detected.type;
         if (!type || !dropLabels[type]) {
-            showSidebarToast("Type de fichier non reconnu (attendu : Chantiers / Bases Op. / Incidents .xlsx/.csv, ou .geojson).");
+            const headers = detected && detected.headers && detected.headers.length
+                ? ` En-têtes lus : ${detected.headers.slice(0, 8).join(", ")}${detected.headers.length > 8 ? "…" : ""}.`
+                : "";
+            showSidebarToast(`Type de fichier non reconnu (attendu : Chantiers / Bases Op. / Incidents .xlsx/.csv, ou .geojson).${headers}`);
             return;
         }
         showSidebarToast(`Fichier détecté : ${dropLabels[type]} — import en cours…`);
