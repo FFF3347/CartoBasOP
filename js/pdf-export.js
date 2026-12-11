@@ -522,11 +522,30 @@
         const bos = Array.from(new Set([...Object.keys(data.communesBefore), ...Object.keys(data.communesAfter)]))
             .filter(bo => bo !== none && AppState.visibleBOs && AppState.visibleBOs.has(bo))
             .sort((a, b) => a.localeCompare(b, "fr"));
-        // Plusieurs cartes de BO par page (2 blocs avant/après par page), uniquement les BO cochées.
+        // Plusieurs cartes de BO par page, uniquement les BO cochées.
+        // Sous chaque carte : communes sortantes / entrantes avec leurs stats (chantiers, incidents).
         const half = (contentW - 6) / 2;
-        const boTitleH = 8;
-        const boImgH = 112;
-        const boBlockH = boTitleH + boImgH + 6;
+        const boImgH = 95;
+        const statsByInsee = new Map();
+        AppState.communesData.features.forEach(feature => {
+            const p = feature.properties || {};
+            const id = getCommuneInsee(p);
+            if (!id) return;
+            const num = data.metric ? Number(p[data.metric]) : NaN;
+            statsByInsee.set(id, {
+                chantiers: Number.isFinite(num) ? Math.round(num) : 0,
+                incidents: countVisibleIncidents(p)
+            });
+        });
+        const MAX_LIST_LINES = 12;
+        const moveLine = m => {
+            const s = statsByInsee.get(m.insee) || { chantiers: 0, incidents: 0 };
+            return `${m.commune} (${s.chantiers} ch., ${s.incidents} inc.)`;
+        };
+        const truncate = lines => {
+            if (lines.length <= MAX_LIST_LINES) return lines;
+            return [...lines.slice(0, MAX_LIST_LINES), `… (+${lines.length - MAX_LIST_LINES} autres)`];
+        };
         let yMap = 0;
         for (const bo of bos) {
             const bBefore = boundsForBO(bo, true);
@@ -536,7 +555,13 @@
             [bBefore, bAfter].forEach(b => { if (b) bounds.extend(b); });
             const imgB = captureMap(true, bounds, bo);
             const imgA = captureMap(false, bounds, bo);
-            if (yMap === 0 || yMap + boBlockH > pageH - margin) {
+
+            const outLines = truncate(data.moves.filter(m => m.boBefore === bo).map(moveLine));
+            const inLines = truncate(data.moves.filter(m => m.boAfter === bo).map(moveLine));
+            const listH = 4 + Math.max(outLines.length, inLines.length, 1) * 3 + 2;
+            const blockH = 7 + boImgH + 2 + listH + 4;
+
+            if (yMap === 0 || yMap + blockH > pageH - margin) {
                 doc.addPage();
                 yMap = margin + 4;
             }
@@ -548,7 +573,15 @@
             doc.text("Après", margin + half + 6, y + 5);
             addImageFit(doc, imgB, margin, y + 7, half, boImgH);
             addImageFit(doc, imgA, margin + half + 6, y + 7, half, boImgH);
-            yMap = y + boBlockH;
+
+            const listY = y + 7 + boImgH + 2;
+            doc.setFontSize(8);
+            doc.text("Sortantes :", margin, listY);
+            doc.text("Entrantes :", margin + half + 6, listY);
+            doc.setFontSize(7);
+            doc.text(outLines.length ? outLines.join("\n") : "—", margin, listY + 4);
+            doc.text(inLines.length ? inLines.join("\n") : "—", margin + half + 6, listY + 4);
+            yMap = y + blockH;
         }
 
         const depSuffix = AppState.deptCode ? `_${AppState.deptCode}` : "";
