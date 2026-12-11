@@ -158,11 +158,11 @@
     function showProgressOverlay() {
         const div = document.createElement("div");
         div.id = "pdfProgressOverlay";
-        div.style.cssText = "position:fixed;inset:0;z-index:5000;background:rgba(2,6,23,0.72);display:flex;align-items:center;justify-content:center;";
-        div.innerHTML = `<div style="background:#0f172a;border:1px solid #334155;border-radius:12px;padding:22px 30px;text-align:center;color:#e2e8f0;font-size:14px;">
-            <div class="import-spinner" style="margin:0 auto 10px;"></div>
+        div.style.cssText = "position:fixed;inset:0;z-index:5000;background:rgba(2,6,23,0.75);display:flex;align-items:center;justify-content:center;";
+        div.innerHTML = `<div style="background:#0f172a;border:1.5px solid #38bdf8;border-radius:16px;padding:36px 52px;text-align:center;color:#e2e8f0;font-size:19px;font-weight:600;box-shadow:0 24px 70px rgba(0,0,0,0.55);">
+            <div class="import-spinner" style="margin:0 auto 16px;width:36px;height:36px;border-width:4px;"></div>
             Génération du dossier PDF en cours…<br>
-            <small style="color:#94a3b8;">Cela prend environ 30 s.</small>
+            <small style="color:#94a3b8;font-weight:400;font-size:14px;">Cela prend environ 30 s.</small>
         </div>`;
         document.body.appendChild(div);
         return div;

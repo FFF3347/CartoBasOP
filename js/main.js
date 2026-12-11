@@ -664,14 +664,21 @@ function bindSidebarAndImportEvents() {
         globalDropZone.addEventListener("drop", event => {
             event.preventDefault();
             globalDropZone.classList.remove("is-dragover");
-            const file = event.dataTransfer && event.dataTransfer.files && event.dataTransfer.files[0];
-            if (file) handleDetectedFile(file);
+            const files = event.dataTransfer && event.dataTransfer.files;
+            if (files && files.length) handleDetectedFiles(Array.from(files));
         });
         globalFileInput.addEventListener("change", () => {
-            const file = globalFileInput.files && globalFileInput.files[0];
-            if (file) handleDetectedFile(file);
+            const files = globalFileInput.files ? Array.from(globalFileInput.files) : [];
+            if (files.length) handleDetectedFiles(files);
             globalFileInput.value = "";
         });
+    }
+
+    // Plusieurs fichiers déposés d'un coup : détection + import séquentiel de chacun.
+    async function handleDetectedFiles(files) {
+        for (const file of files) {
+            await handleDetectedFile(file);
+        }
     }
 
     const metricSelect = document.getElementById("metricSelect");

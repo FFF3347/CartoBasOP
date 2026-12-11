@@ -163,11 +163,11 @@
                          aria-label="Déposer un fichier ici : Chantiers, Bases Opérationnelles, Incidents ou GeoJSON, détecté automatiquement">
                         <span class="drop-zone-icon" aria-hidden="true">📥</span>
                         <span class="drop-zone-text">
-                            <strong>Glissez-déposez un fichier ici</strong> (.xlsx, .csv, .geojson)
-                            — Chantiers, Bases Op., Incidents ou scénario GeoJSON : <em>le type est détecté automatiquement</em>.
-                            <br><small>ou cliquez pour parcourir vos fichiers</small>
+                            <strong>Glissez-déposez un ou plusieurs fichiers ici</strong> (.xlsx, .csv, .geojson)
+                            — Chantiers, Bases Op., Incidents ou scénario GeoJSON : <em>chaque type est détecté automatiquement</em>.
+                            <br><small>ou cliquez pour parcourir vos fichiers (sélection multiple possible)</small>
                         </span>
-                        <input type="file" id="globalFileInput" hidden accept=".xlsx,.xls,.csv,.geojson,.json">
+                        <input type="file" id="globalFileInput" hidden multiple accept=".xlsx,.xls,.csv,.geojson,.json">
                     </div>
 
                     <div class="import-status" id="importStatus">
