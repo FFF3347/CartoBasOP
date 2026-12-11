@@ -5,6 +5,7 @@
 let leafletMap = null;
 let communesGeoLayer = null;
 let incidentMarkerLayer = null;
+let movedStarLayer = null;
 let incidentPointCache = new Map();
 let incidentHighlightedMarker = null;
 
@@ -202,6 +203,7 @@ function renderGeoJSONOnMap(geojson, { fitBounds = true } = {}) {
 
     communesGeoLayer.addTo(map);
     updateIncidentMarkers();
+    updateMovedCommuneStars();
 
     const spreadButton = document.getElementById("spreadBOBtn");
     if (typeof window.BOSpread === "object") {
@@ -240,6 +242,59 @@ function updateMapStyles({ bringSelectedToFront = false, refreshIncidents = fals
     if (refreshIncidents) {
         updateIncidentMarkers();
     }
+
+    updateMovedCommuneStars();
+}
+
+// Étoile + nom au centre des communes basculées (originalBO != BO courante).
+function updateMovedCommuneStars() {
+    const map = initMap();
+
+    if (movedStarLayer) {
+        map.removeLayer(movedStarLayer);
+        movedStarLayer = null;
+    }
+
+    if (!AppState.communesData || !Array.isArray(AppState.communesData.features)) return;
+
+    movedStarLayer = L.layerGroup();
+
+    AppState.communesData.features.forEach(feature => {
+        const p = (feature && feature.properties) || {};
+        if (!(p.originalBO && p.bo && p.bo !== p.originalBO)) return;
+        if (!feature.geometry || typeof turf === "undefined") return;
+
+        let center = null;
+        try {
+            center = turf.centroid(feature).geometry.coordinates;
+        } catch (err) {
+            try {
+                const bb = turf.bbox(feature);
+                center = [(bb[0] + bb[2]) / 2, (bb[1] + bb[3]) / 2];
+            } catch (err2) {
+                return;
+            }
+        }
+        if (!Array.isArray(center) || !Number.isFinite(center[0]) || !Number.isFinite(center[1])) return;
+
+        const name = typeof getCommuneName === "function" ? getCommuneName(p) : "";
+        const esc = typeof escapeHtml === "function" ? escapeHtml : (v => String(v ?? ""));
+
+        const marker = L.marker([center[1], center[0]], {
+            interactive: false,
+            keyboard: false,
+            icon: L.divIcon({
+                className: "moved-commune-star",
+                html: `<span class="moved-star-symbol" aria-hidden="true">\u2605</span><span class="moved-star-name">${esc(name)}</span>`,
+                iconSize: null,
+                iconAnchor: [10, 10]
+            })
+        });
+        marker.options.communeInsee = getCommuneInsee(p);
+        movedStarLayer.addLayer(marker);
+    });
+
+    movedStarLayer.addTo(map);
 }
 
 function focusCommuneByInsee(insee, { openPopup = true } = {}) {
@@ -554,4 +609,5 @@ window.renderGeoJSONOnMap = renderGeoJSONOnMap;
 window.updateMapStyles = updateMapStyles;
 window.focusCommuneByInsee = focusCommuneByInsee;
 window.updateIncidentMarkers = updateIncidentMarkers;
+window.updateMovedCommuneStars = updateMovedCommuneStars;
 window.incidentTooltipHtml = incidentTooltipHtml;

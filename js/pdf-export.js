@@ -88,6 +88,11 @@
 
         const features = AppState.communesData.features;
         const saved = features.map(f => (f.properties || {}).bo);
+        // Mémorisé avant le swap useOriginal : une commune "basculée" reste basculée dans les deux états.
+        const movedFlags = features.map(f => {
+            const p = f.properties || {};
+            return !!(p.originalBO && p.bo && p.bo !== p.originalBO);
+        });
         if (useOriginal) {
             features.forEach(f => {
                 const p = f.properties || (f.properties = {});
@@ -121,6 +126,50 @@
             ctx.strokeStyle = style.color || "#64748b";
             ctx.lineWidth = Math.max(1, (style.weight || 2) * 0.7);
             ctx.stroke();
+        });
+
+        // Étoile + nom au centre des communes basculées.
+        ctx.textAlign = "center";
+        features.forEach((feature, i) => {
+            if (!feature.geometry || !movedFlags[i]) return;
+            if (onlyBO && ((feature.properties || {}).bo || noneBO) !== onlyBO) return;
+            let center = null;
+            try {
+                center = turf.centroid(feature).geometry.coordinates;
+            } catch (err) {
+                try {
+                    const bb = turf.bbox(feature);
+                    center = [(bb[0] + bb[2]) / 2, (bb[1] + bb[3]) / 2];
+                } catch (err2) { return; }
+            }
+            if (!Array.isArray(center) || !Number.isFinite(center[0]) || !Number.isFinite(center[1])) return;
+            const [cx, cy] = project(center[0], center[1]);
+            const R = 11;
+            const r = R * 0.45;
+            ctx.beginPath();
+            for (let k = 0; k < 10; k++) {
+                const ang = -Math.PI / 2 + (k * Math.PI) / 5;
+                const rad = k % 2 === 0 ? R : r;
+                const sx = cx + Math.cos(ang) * rad;
+                const sy = cy + Math.sin(ang) * rad;
+                if (k === 0) ctx.moveTo(sx, sy); else ctx.lineTo(sx, sy);
+            }
+            ctx.closePath();
+            ctx.fillStyle = "#fbbf24";
+            ctx.fill();
+            ctx.lineWidth = 1.5;
+            ctx.strokeStyle = "#0f172a";
+            ctx.stroke();
+
+            const name = typeof getCommuneName === "function" ? getCommuneName(feature.properties || {}) : "";
+            if (name) {
+                ctx.font = "600 13px sans-serif";
+                ctx.lineWidth = 3;
+                ctx.strokeStyle = "rgba(2,6,23,0.9)";
+                ctx.strokeText(name, cx, cy - R - 5);
+                ctx.fillStyle = "#fde68a";
+                ctx.fillText(name, cx, cy - R - 5);
+            }
         });
 
         features.forEach((f, i) => { if (f.properties) f.properties.bo = saved[i]; });
@@ -227,13 +276,16 @@
         const cBefore = document.getElementById("statsChartBefore");
         const cAfter = document.getElementById("statsChart");
         if (cBefore && cAfter) {
+            // Histogrammes l'un au-dessus de l'autre, pleine largeur, pour plus de lisibilité.
             doc.setFontSize(12);
-            doc.text("Chantiers par BO — état initial vs état modifié", margin, 52);
-            const half = (contentW - 6) / 2;
+            doc.text("Chantiers par BO — état initial vs état modifié", margin, 50);
             const imgB = { dataUrl: cBefore.toDataURL("image/png"), width: cBefore.width, height: cBefore.height };
             const imgA = { dataUrl: cAfter.toDataURL("image/png"), width: cAfter.width, height: cAfter.height };
-            addImageFit(doc, imgB, margin, 56, half, 70);
-            addImageFit(doc, imgA, margin + half + 6, 56, half, 70);
+            doc.setFontSize(10);
+            doc.text("État initial", margin, 58);
+            const yAfter = 62 + addImageFit(doc, imgB, margin, 62, contentW, 92);
+            doc.text("État modifié", margin, yAfter + 6);
+            addImageFit(doc, imgA, margin, yAfter + 10, contentW, pageH - (yAfter + 10) - margin);
         }
 
         // Cartes globales avant / après (rendu vectoriel, JPEG)
