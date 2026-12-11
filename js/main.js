@@ -627,6 +627,7 @@ function cancelProposalForCommune(insee) {
     showSidebarToast(`Bascule annulée : ${getCommuneName(p)} revient en ${p.bo}.`);
 }
 window.cancelProposalForCommune = cancelProposalForCommune;
+window.computeBOTargetsFromHistory = computeBOTargetsFromHistory;
 
 function cancelBOProposals(options = {}) {
     if (!AppState.communesData || !Array.isArray(AppState.communesData.features)) return;

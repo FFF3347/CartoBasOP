@@ -7959,33 +7959,73 @@ window._importDialogs = [];
 (function () {
     "use strict";
 
-    // Partie pure (testable sans DOM) : agrégats avant/après + liste des bascules.
+    // Nombre d'incidents visibles (années affichées) d'une commune.
+    function countVisibleIncidents(p) {
+        const accidents = (p && p.accidents) || {};
+        let total = 0;
+        Object.entries(accidents).forEach(([year, value]) => {
+            if (window.IncidentYears && typeof window.IncidentYears.isVisible === "function"
+                && !window.IncidentYears.isVisible(year)) return;
+            total += Number(value) || 0;
+        });
+        return total;
+    }
+
+    function topEntries(obj, n) {
+        return Object.entries(obj).sort((a, b) => b[1] - a[1]).slice(0, n).map(([k, v]) => [k, String(v)]);
+    }
+
+    // Partie pure (testable sans DOM) : agrégats avant/après, bascules + indicateurs complémentaires.
     function computeDossierData() {
         const features = (AppState.communesData && AppState.communesData.features) || [];
         const agencies = typeof getBOAgencies === "function" ? getBOAgencies() : new Map();
         const none = typeof DEFAULT_BO === "string" ? DEFAULT_BO : "Hors périmètre BO";
         const metric = AppState.currentMetric || null;
+        const targets = (typeof window.computeBOTargetsFromHistory === "function")
+            ? window.computeBOTargetsFromHistory()
+            : null;
 
         const moves = [];
         const communesBefore = {};
         const communesAfter = {};
         const chantiersBefore = {};
         const chantiersAfter = {};
+        const incidentsBefore = {};
+        const incidentsAfter = {};
+        const aiCommunesBefore = {};
+        const aiCommunesAfter = {};
+        const aiChantiersBefore = {};
+        const aiChantiersAfter = {};
+        const moveMatrix = {};
+        const enclavesByBO = {};
+        const siegeCounts = {};
+        const causeCounts = {};
+        const enclaveSet = Array.isArray(AppState.proposalEnclaves) ? new Set(AppState.proposalEnclaves) : new Set();
 
         features.forEach(feature => {
             const p = feature.properties || {};
             const insee = getCommuneInsee(p);
             const boAfter = p.bo || none;
             const boBefore = p.originalBO || boAfter;
+            const aiBefore = agencies.get(boBefore) || "—";
+            const aiAfter = agencies.get(boAfter) || "—";
 
             communesBefore[boBefore] = (communesBefore[boBefore] || 0) + 1;
             communesAfter[boAfter] = (communesAfter[boAfter] || 0) + 1;
+            aiCommunesBefore[aiBefore] = (aiCommunesBefore[aiBefore] || 0) + 1;
+            aiCommunesAfter[aiAfter] = (aiCommunesAfter[aiAfter] || 0) + 1;
+
+            const inc = countVisibleIncidents(p);
+            incidentsBefore[boBefore] = (incidentsBefore[boBefore] || 0) + inc;
+            incidentsAfter[boAfter] = (incidentsAfter[boAfter] || 0) + inc;
 
             if (metric) {
                 const num = Number(p[metric]);
                 if (Number.isFinite(num)) {
                     chantiersBefore[boBefore] = (chantiersBefore[boBefore] || 0) + num;
                     chantiersAfter[boAfter] = (chantiersAfter[boAfter] || 0) + num;
+                    aiChantiersBefore[aiBefore] = (aiChantiersBefore[aiBefore] || 0) + num;
+                    aiChantiersAfter[aiAfter] = (aiChantiersAfter[aiAfter] || 0) + num;
                 }
             }
 
@@ -7997,16 +8037,40 @@ window._importDialogs = [];
                     boAfter,
                     aiBefore: agencies.get(boBefore) || "",
                     aiAfter: agencies.get(boAfter) || "",
-                    enclave: Array.isArray(AppState.proposalEnclaves) && AppState.proposalEnclaves.includes(insee) ? "oui" : "non"
+                    enclave: enclaveSet.has(insee) ? "oui" : "non"
                 });
+                if (!moveMatrix[boBefore]) moveMatrix[boBefore] = {};
+                moveMatrix[boBefore][boAfter] = (moveMatrix[boBefore][boAfter] || 0) + 1;
+            }
+
+            if (enclaveSet.has(insee)) {
+                enclavesByBO[boAfter] = (enclavesByBO[boAfter] || 0) + 1;
             }
         });
+
+        // Top sièges / causes des incidents importés (colonnes conservées à l'import).
+        if (Array.isArray(AppState.incidentData)) {
+            AppState.incidentData.forEach(row => {
+                const siege = String(row["Siege"] ?? "").trim();
+                const cause = String(row["Cause"] ?? "").trim();
+                if (siege) siegeCounts[siege] = (siegeCounts[siege] || 0) + 1;
+                if (cause) causeCounts[cause] = (causeCounts[cause] || 0) + 1;
+            });
+        }
 
         // Tri des bascules par Ancienne BO, puis par commune.
         moves.sort((a, b) => String(a.boBefore || "").localeCompare(String(b.boBefore || ""), "fr")
             || String(a.commune || "").localeCompare(String(b.commune || ""), "fr"));
 
-        return { moves, communesBefore, communesAfter, chantiersBefore, chantiersAfter, metric };
+        return {
+            moves,
+            communesBefore, communesAfter, chantiersBefore, chantiersAfter,
+            incidentsBefore, incidentsAfter,
+            aiCommunesBefore, aiCommunesAfter, aiChantiersBefore, aiChantiersAfter,
+            moveMatrix, enclavesByBO,
+            siegeTop: topEntries(siegeCounts, 5), causeTop: topEntries(causeCounts, 5),
+            targets, metric
+        };
     }
 
     function wait(ms) {
@@ -8015,7 +8079,7 @@ window._importDialogs = [];
 
     // Rendu vectoriel de la carte sur un canvas (deterministe, sans dépendance aux tuiles :
     // évite les captures noires et allège le PDF). useOriginal=true affiche les BO d'origine.
-    function renderMapCanvas(useOriginal, bounds, onlyBO) {
+    function renderMapCanvas(useOriginal, bounds, onlyBO, onlyMoved) {
         const W = 1400;
         const H = 980;
         const canvas = document.createElement("canvas");
@@ -8054,10 +8118,12 @@ window._importDialogs = [];
         }
 
         const noneBO = typeof DEFAULT_BO === "string" ? DEFAULT_BO : "Hors périmètre BO";
-        features.forEach(feature => {
+        features.forEach((feature, i) => {
             if (!feature.geometry) return;
             // Carte par BO : on n'affiche que et seulement la BO concernée.
             if (onlyBO && ((feature.properties || {}).bo || noneBO) !== onlyBO) return;
+            // Carte des bascules : seules les communes basculées sont dessinées.
+            if (onlyMoved && !movedFlags[i]) return;
             const style = typeof getCommuneStyle === "function" ? getCommuneStyle(feature) : { fillColor: "#334155", color: "#64748b", weight: 1, fillOpacity: 0.8 };
             const polys = feature.geometry.type === "Polygon"
                 ? [feature.geometry.coordinates]
@@ -8086,6 +8152,7 @@ window._importDialogs = [];
         features.forEach((feature, i) => {
             if (!feature.geometry || !movedFlags[i]) return;
             if (onlyBO && ((feature.properties || {}).bo || noneBO) !== onlyBO) return;
+            if (onlyMoved && !movedFlags[i]) return;
             let center = null;
             try {
                 center = turf.centroid(feature).geometry.coordinates;
@@ -8129,8 +8196,8 @@ window._importDialogs = [];
         return canvas;
     }
 
-    function captureMap(useOriginal, bounds, onlyBO) {
-        const canvas = renderMapCanvas(useOriginal, bounds, onlyBO);
+    function captureMap(useOriginal, bounds, onlyBO, onlyMoved) {
+        const canvas = renderMapCanvas(useOriginal, bounds, onlyBO, onlyMoved);
         // JPEG qualité 0.8 : drastiquement plus léger que le PNG pour les fonds de carte.
         return { dataUrl: canvas.toDataURL("image/jpeg", 0.8), width: canvas.width, height: canvas.height };
     }
@@ -8279,6 +8346,107 @@ window._importDialogs = [];
             );
         }
 
+        // Matrice des flux : Ancienne BO -> Nouvelle BO (nb de communes basculées)
+        const matrixFrom = Object.keys(data.moveMatrix).sort((a, b) => a.localeCompare(b, "fr"));
+        if (matrixFrom.length) {
+            const matrixTo = Array.from(new Set(matrixFrom.flatMap(f => Object.keys(data.moveMatrix[f]))))
+                .sort((a, b) => a.localeCompare(b, "fr"));
+            cursor = addTable(
+                doc,
+                "Matrice des flux — Ancienne BO → Nouvelle BO (nb de communes)",
+                ["De \\ Vers", ...matrixTo],
+                matrixFrom.map(f => [f, ...matrixTo.map(t => String(data.moveMatrix[f][t] || "—"))]),
+                cursor + 10
+            );
+        }
+
+        // Écart à la cible par BO (cible = moyenne rognée des années précédentes de la BO)
+        if (data.targets && data.targets.size && data.metric) {
+            const tBOs = Array.from(new Set([...Object.keys(data.chantiersBefore), ...Object.keys(data.chantiersAfter), ...data.targets.keys()]))
+                .sort((a, b) => a.localeCompare(b, "fr"));
+            cursor = addTable(
+                doc,
+                `Écart à la cible par BO — chantiers ${data.metric} (cible = moyenne rognée des années précédentes)`,
+                ["BO", "Avant", "Après", "Cible", "Résidu après"],
+                tBOs.map(bo => [
+                    bo,
+                    String(Math.round(data.chantiersBefore[bo] || 0)),
+                    String(Math.round(data.chantiersAfter[bo] || 0)),
+                    String(Math.round(data.targets.get(bo) || 0)),
+                    String(Math.round((data.chantiersAfter[bo] || 0) - (data.targets.get(bo) || 0)))
+                ]),
+                cursor + 10
+            );
+        }
+
+        // Incidents HTA par BO avant/après (années affichées)
+        const incBOs = Array.from(new Set([...Object.keys(data.incidentsBefore), ...Object.keys(data.incidentsAfter)]))
+            .sort((a, b) => a.localeCompare(b, "fr"));
+        if (incBOs.length) {
+            cursor = addTable(
+                doc,
+                "Incidents HTA par BO — avant / après (années affichées)",
+                ["BO", "Avant", "Après"],
+                incBOs.map(bo => [bo, String(data.incidentsBefore[bo] || 0), String(data.incidentsAfter[bo] || 0)]),
+                cursor + 10
+            );
+        }
+
+        // Indicateurs par AI (Agence Interventions) avant/après
+        const aiNames = Array.from(new Set([...Object.keys(data.aiCommunesBefore), ...Object.keys(data.aiCommunesAfter)]))
+            .sort((a, b) => a.localeCompare(b, "fr"));
+        if (aiNames.length) {
+            cursor = addTable(
+                doc,
+                `Indicateurs par AI — avant / après (chantiers ${data.metric || "—"})`,
+                ["AI", "Communes avant", "Communes après", "Chantiers avant", "Chantiers après"],
+                aiNames.map(ai => [
+                    ai,
+                    String(data.aiCommunesBefore[ai] || 0),
+                    String(data.aiCommunesAfter[ai] || 0),
+                    String(Math.round(data.aiChantiersBefore[ai] || 0)),
+                    String(Math.round(data.aiChantiersAfter[ai] || 0))
+                ]),
+                cursor + 10
+            );
+        }
+
+        // Enclaves par BO après bascule
+        const enclaveBOs = Object.keys(data.enclavesByBO).sort((a, b) => a.localeCompare(b, "fr"));
+        if (enclaveBOs.length) {
+            cursor = addTable(
+                doc,
+                "Communes enclavées par BO (après bascule)",
+                ["BO", "Nb enclavées"],
+                enclaveBOs.map(bo => [bo, String(data.enclavesByBO[bo])]),
+                cursor + 10
+            );
+        }
+
+        // Top sièges et causes d'incidents
+        if (data.siegeTop.length) {
+            cursor = addTable(doc, "Top 5 des sièges d'incidents", ["Siège", "Nb"], data.siegeTop, cursor + 10);
+        }
+        if (data.causeTop.length) {
+            cursor = addTable(doc, "Top 5 des causes d'incidents", ["Cause", "Nb"], data.causeTop, cursor + 10);
+        }
+
+        // Part relative de chaque BO dans le total des chantiers (%)
+        const totalCBefore = Object.values(data.chantiersBefore).reduce((s, v) => s + v, 0);
+        const totalCAfter = Object.values(data.chantiersAfter).reduce((s, v) => s + v, 0);
+        const allBOs3 = Array.from(new Set([...Object.keys(data.chantiersBefore), ...Object.keys(data.chantiersAfter)]))
+            .sort((a, b) => a.localeCompare(b, "fr"));
+        if (allBOs3.length && data.metric) {
+            const pct = (v, t) => (t > 0 ? `${((v / t) * 100).toFixed(1)} %` : "—");
+            cursor = addTable(
+                doc,
+                `Part de chaque BO dans le total des chantiers (${data.metric}) — avant / après`,
+                ["BO", "% avant", "% après"],
+                allBOs3.map(bo => [bo, pct(data.chantiersBefore[bo] || 0, totalCBefore), pct(data.chantiersAfter[bo] || 0, totalCAfter)]),
+                cursor + 10
+            );
+        }
+
         // Cartes globales avant / après (rendu vectoriel, JPEG), à la fin du dossier
         doc.addPage();
         doc.setFontSize(14);
@@ -8292,6 +8460,15 @@ window._importDialogs = [];
             const y = 32 + addImageFit(doc, imgBefore, margin, 32, contentW, pageH - 40 - 32);
             doc.text("État modifié", margin, y + 6);
             addImageFit(doc, imgAfter, margin, y + 10, contentW, pageH - (y + 10) - margin);
+        }
+
+        // Carte des communes basculées seules (étoiles + noms), avant les cartes par BO
+        if (data.moves.length && globalBounds) {
+            doc.addPage();
+            doc.setFontSize(14);
+            doc.text(`Communes basculées (${data.moves.length}) — étoiles`, margin, 18);
+            const imgMoves = captureMap(false, globalBounds, null, true);
+            addImageFit(doc, imgMoves, margin, 24, contentW, pageH - 24 - margin);
         }
 
         // Cartes par BO avant/après — uniquement les BO cochées (visibles)
@@ -8968,6 +9145,7 @@ function cancelProposalForCommune(insee) {
     showSidebarToast(`Bascule annulée : ${getCommuneName(p)} revient en ${p.bo}.`);
 }
 window.cancelProposalForCommune = cancelProposalForCommune;
+window.computeBOTargetsFromHistory = computeBOTargetsFromHistory;
 
 function cancelBOProposals(options = {}) {
     if (!AppState.communesData || !Array.isArray(AppState.communesData.features)) return;
