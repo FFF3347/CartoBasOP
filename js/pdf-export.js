@@ -37,6 +37,9 @@
         const chantiersAfter = {};
         const incidentsBefore = {};
         const incidentsAfter = {};
+        const incidentsBeforeByYear = {};
+        const incidentsAfterByYear = {};
+        const incidentYears = new Set();
         const aiCommunesBefore = {};
         const aiCommunesAfter = {};
         const aiChantiersBefore = {};
@@ -63,6 +66,18 @@
             const inc = countVisibleIncidents(p);
             incidentsBefore[boBefore] = (incidentsBefore[boBefore] || 0) + inc;
             incidentsAfter[boAfter] = (incidentsAfter[boAfter] || 0) + inc;
+
+            // Détail par année d'incident.
+            const accidents = p.accidents || {};
+            Object.entries(accidents).forEach(([year, value]) => {
+                const n = Number(value) || 0;
+                if (!n) return;
+                incidentYears.add(String(year));
+                if (!incidentsBeforeByYear[boBefore]) incidentsBeforeByYear[boBefore] = {};
+                if (!incidentsAfterByYear[boAfter]) incidentsAfterByYear[boAfter] = {};
+                incidentsBeforeByYear[boBefore][year] = (incidentsBeforeByYear[boBefore][year] || 0) + n;
+                incidentsAfterByYear[boAfter][year] = (incidentsAfterByYear[boAfter][year] || 0) + n;
+            });
 
             if (metric) {
                 const num = Number(p[metric]);
@@ -110,7 +125,8 @@
         return {
             moves,
             communesBefore, communesAfter, chantiersBefore, chantiersAfter,
-            incidentsBefore, incidentsAfter,
+            incidentsBefore, incidentsAfter, incidentsBeforeByYear, incidentsAfterByYear,
+            incidentYears: Array.from(incidentYears).sort((a, b) => a.localeCompare(b, "fr")),
             aiCommunesBefore, aiCommunesAfter, aiChantiersBefore, aiChantiersAfter,
             moveMatrix, enclavesByBO,
             siegeTop: topEntries(siegeCounts, 5), causeTop: topEntries(causeCounts, 5),
@@ -422,15 +438,26 @@
             );
         }
 
-        // Incidents HTA par BO avant/après (années affichées)
+        // Incidents HTA par BO, avant/après, avec une colonne par année importée
         const incBOs = Array.from(new Set([...Object.keys(data.incidentsBefore), ...Object.keys(data.incidentsAfter)]))
             .sort((a, b) => a.localeCompare(b, "fr"));
         if (incBOs.length) {
+            const years = data.incidentYears || [];
+            const head = ["BO", ...years.flatMap(y => [`${y} avant`, `${y} après`]), "Total avant", "Total après"];
+            const body = incBOs.map(bo => [
+                bo,
+                ...years.flatMap(y => [
+                    String((data.incidentsBeforeByYear[bo] || {})[y] || 0),
+                    String((data.incidentsAfterByYear[bo] || {})[y] || 0)
+                ]),
+                String(data.incidentsBefore[bo] || 0),
+                String(data.incidentsAfter[bo] || 0)
+            ]);
             cursor = addTable(
                 doc,
-                "Incidents HTA par BO — avant / après (toutes années importées)",
-                ["BO", "Avant", "Après"],
-                incBOs.map(bo => [bo, String(data.incidentsBefore[bo] || 0), String(data.incidentsAfter[bo] || 0)]),
+                `Incidents HTA par BO — avant / après, par année (${years.join(", ") || "toutes années importées"})`,
+                head,
+                body,
                 cursor + 10
             );
         }
