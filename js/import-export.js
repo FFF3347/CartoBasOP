@@ -148,7 +148,7 @@ function mergeChantiersIntoCommunes() {
 
     const chantierMap = {};
     AppState.chantierData.forEach(row => {
-        const rawInsee = row.INSEE ?? row["Code INSEE"] ?? row["Code Commune"];
+        const rawInsee = getRowInsee(row);
         if (rawInsee !== undefined && rawInsee !== null) {
             chantierMap[String(rawInsee).trim()] = row;
         }
@@ -183,6 +183,23 @@ function mergeChantiersIntoCommunes() {
     }
 }
 
+// Lecture robuste de la colonne INSEE d'une ligne (insensible à la casse, aux accents,
+// aux espaces/underscores : « INSEE », « code_insee », « Code Commune »…).
+function getRowInsee(row) {
+    const normalizeHeader = value => String(value ?? "")
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .replace(/[\s_]+/g, " ")
+        .trim()
+        .toLowerCase();
+    const entry = Object.entries(row).find(([header]) => {
+        const key = normalizeHeader(header);
+        return key === "insee" || key === "code insee" || key === "codeinsee"
+            || key === "code commune" || key === "codecommune";
+    });
+    return entry ? entry[1] : undefined;
+}
+
 function mergeBOsIntoCommunes() {
     if (!AppState.communesData || !Array.isArray(AppState.boData)) return;
 
@@ -192,7 +209,7 @@ function mergeBOsIntoCommunes() {
 
     const boMap = {};
     filteredBO.forEach(row => {
-        const rawInsee = row.INSEE ?? row["Code INSEE"] ?? row["Code Commune"];
+        const rawInsee = getRowInsee(row);
         if (rawInsee !== undefined && rawInsee !== null) {
             boMap[String(rawInsee).trim()] = String(row["Base Opérationnelle"] ?? DEFAULT_BO).trim() || DEFAULT_BO;
         }
