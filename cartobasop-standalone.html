@@ -5394,21 +5394,177 @@ function detectTypeFromGeoJSON(json) {
     return json && Array.isArray(json.features) ? "geojson" : null;
 }
 
-// Détection automatique complète d'un fichier déposé (lecture légère, 50 premières lignes).
-// Retourne { type, headers } : type ∈ chantiers | bo | incidents | geojson | null.
+// Lecture brute (tableau de tableaux) pour la détection : tolère préambules et fichiers sans en-têtes.
+function readSpreadsheetFileRaw(file, maxRows = 100) {
+    return new Promise((resolve, reject) => {
+        if (!file) {
+            reject(new Error("Aucun fichier sélectionné."));
+            return;
+        }
+        const reader = new FileReader();
+        reader.onload = event => {
+            try {
+                const data = new Uint8Array(event.target.result);
+                const workbook = XLSX.read(data, { type: "array" });
+                const sheet = workbook.Sheets[workbook.SheetNames[0]];
+                const opts = { header: 1 };
+                if (maxRows > 0) opts.range = maxRows;
+                resolve(XLSX.utils.sheet_to_json(sheet, opts));
+            } catch (err) {
+                reject(err);
+            }
+        };
+        reader.onerror = () => reject(new Error("Erreur de lecture du fichier."));
+        reader.readAsArrayBuffer(file);
+    });
+}
+
+// En-têtes caractéristiques par type (normalisés).
+const KNOWN_HEADER_SETS = {
+    incidents: ["coordonnees x/y renseignees", "longitude x", "latitude y", "date-heure", "numero bie", "depart hta", "regime d'incident", "nb clients coupes au declenchement"],
+    bo: ["base operationnelle", "libelle bo"],
+    chantiers: ["insee", "code insee", "code commune", "codeinsee", "codecommune"]
+};
+
+// Cherche la ligne d'en-têtes dans les premières lignes (fichiers ETARESO avec préambule, etc.).
+function findHeaderRowIndex(rawRows) {
+    const limit = Math.min(rawRows.length, 25);
+    for (let i = 0; i < limit; i++) {
+        const row = rawRows[i];
+        if (!Array.isArray(row)) continue;
+        const norm = row.map(c => normalizeHeaderName(c));
+        const counts = {
+            incidents: KNOWN_HEADER_SETS.incidents.filter(k => norm.includes(k)).length,
+            bo: KNOWN_HEADER_SETS.bo.filter(k => norm.includes(k)).length,
+            chantiers: KNOWN_HEADER_SETS.chantiers.filter(k => norm.includes(k)).length
+        };
+        const best = Object.entries(counts).sort((a, b) => b[1] - a[1])[0];
+        if (best[1] >= 2) return { index: i, type: best[0] };
+        if (counts.incidents >= 1 && norm.some(n => n.includes("numero bie") || n.includes("date-heure"))) {
+            return { index: i, type: "incidents" };
+        }
+    }
+    return null;
+}
+
+// Détection depuis des lignes brutes : en-têtes d'abord, sinon structure positionnelle.
+//  - BO sans en-têtes : [Département(2 chiffres), INSEE(5 chiffres), Commune, Concession, AI, BO, ...]
+//  - Chantiers sans en-têtes : [INSEE(5 chiffres), valeurs numériques par année..., moyenne]
+function detectFromRawRows(rawRows) {
+    const header = findHeaderRowIndex(rawRows);
+    if (header) return { type: header.type, headerIndex: header.index };
+
+    const first = rawRows.find(r => Array.isArray(r) && r.some(c => c !== null && String(c).trim() !== ""));
+    if (first) {
+        const c0 = String(first[0]).trim();
+        const c1 = String(first[1] ?? "").trim();
+        if (/^\d{2}$/.test(c0) && /^\d{5}$/.test(c1) && first.length >= 6) {
+            return { type: "bo", headerIndex: -1 };
+        }
+        if (/^\d{5}$/.test(c0) && first.slice(1).filter(c => typeof c === "number").length >= 2) {
+            return { type: "chantiers", headerIndex: -1 };
+        }
+    }
+    return { type: null, headerIndex: -1 };
+}
+
+// Lignes brutes -> objets clés par la ligne d'en-têtes d'index donné.
+function rawRowsToObjects(rawRows, headerIndex) {
+    const headers = rawRows[headerIndex] || [];
+    return rawRows.slice(headerIndex + 1)
+        .filter(r => Array.isArray(r) && r.some(c => c !== null && String(c).trim() !== ""))
+        .map(r => {
+            const obj = {};
+            headers.forEach((h, i) => {
+                const key = (h === null || h === undefined || String(h).trim() === "") ? `Colonne ${i + 1}` : String(h);
+                obj[key] = r[i];
+            });
+            return obj;
+        });
+}
+
+// Mapping positionnel du fichier « Frontières AI BO » (sans en-têtes) :
+// A=Département, B=INSEE, C=Commune, D=Libellé Concession, E=Agence Intervention (AI),
+// F=Base Opérationnelle (BO), G=Couleur, H=Libellé EPCI, I=Libellé Unité Urbaine.
+const BO_POSITIONAL_HEADERS = [
+    "Département", "INSEE", "Commune", "Libellé Concession", "Agence Intervention",
+    "Base Opérationnelle", "Couleur", "Libellé EPCI", "Libellé Unité Urbaine"
+];
+
+// Adaptation des lignes brutes au type détecté, pour l'import effectif.
+function adaptRowsForImport(rawRows, detected) {
+    const type = detected && detected.type;
+    const headerIndex = detected ? detected.headerIndex : -1;
+    const nonEmpty = r => Array.isArray(r) && r.some(c => c !== null && String(c).trim() !== "");
+
+    if (type === "incidents") {
+        return headerIndex >= 0 ? rawRowsToObjects(rawRows, headerIndex) : rawRows.filter(nonEmpty);
+    }
+
+    if (type === "bo") {
+        if (headerIndex >= 0) return rawRowsToObjects(rawRows, headerIndex);
+        return rawRows.filter(nonEmpty).map(r => {
+            const obj = {};
+            BO_POSITIONAL_HEADERS.forEach((h, i) => { obj[h] = r[i]; });
+            return obj;
+        });
+    }
+
+    if (type === "chantiers") {
+        if (headerIndex >= 0) return rawRowsToObjects(rawRows, headerIndex);
+        // Sans en-têtes : A=INSEE, colonnes suivantes = valeurs par année ; la dernière colonne,
+        // si elle vaut la moyenne des autres, est nommée « Moyenne ».
+        const dataRows = rawRows.filter(r => nonEmpty(r) && /^\d{5}$/.test(String(r[0]).trim()));
+        const width = dataRows.length ? Math.max(...dataRows.map(r => r.length)) : 0;
+        const valueCount = Math.max(0, width - 1);
+        // détection de la moyenne en dernière colonne (échantillon de 30 lignes)
+        let moyenneLast = false;
+        if (valueCount >= 3) {
+            const sample = dataRows.slice(0, 30);
+            let matches = 0;
+            sample.forEach(r => {
+                const vals = r.slice(1, 1 + valueCount).filter(c => typeof c === "number");
+                if (vals.length < 2) return;
+                const last = r[1 + valueCount - 1];
+                if (typeof last !== "number") return;
+                const rest = vals.slice(0, -1);
+                const mean = rest.reduce((s, v) => s + v, 0) / rest.length;
+                if (Math.abs(last - mean) <= Math.max(0.01, Math.abs(mean) * 0.01)) matches++;
+            });
+            moyenneLast = sample.length > 0 && matches / sample.length > 0.8;
+        }
+        const yearCount = moyenneLast ? valueCount - 1 : valueCount;
+        return dataRows.map(r => {
+            const obj = { INSEE: String(r[0]).trim() };
+            for (let i = 0; i < yearCount; i++) obj[`Année ${i + 1}`] = r[i + 1];
+            if (moyenneLast) obj["Moyenne"] = r[valueCount];
+            return obj;
+        });
+    }
+
+    return rawRows.filter(nonEmpty);
+}
+
+// Détection automatique complète d'un fichier déposé.
+// Retourne { type, headers, headerIndex } : type ∈ chantiers | bo | incidents | geojson | null.
 async function detectImportFileType(file) {
     const name = String(file && file.name || "").toLowerCase();
     if (name.endsWith(".geojson") || name.endsWith(".json")) {
         try {
             const json = JSON.parse(await file.text());
-            return { type: detectTypeFromGeoJSON(json), headers: [] };
+            return { type: detectTypeFromGeoJSON(json), headers: [], headerIndex: -1 };
         } catch (err) {
-            return { type: null, headers: [] };
+            return { type: null, headers: [], headerIndex: -1 };
         }
     }
-    if (!/\.(xlsx?|csv)$/.test(name)) return { type: null, headers: [] };
-    const rows = await readSpreadsheetFile(file, { range: 50 });
-    return { type: detectTypeFromRows(rows), headers: detectHeadersFromRows(rows) };
+    if (!/\.(xlsx?|csv)$/.test(name)) return { type: null, headers: [], headerIndex: -1 };
+    const rawRows = await readSpreadsheetFileRaw(file, 100);
+    const detected = detectFromRawRows(rawRows);
+    return {
+        type: detected.type,
+        headers: detectHeadersFromRows(rawRows),
+        headerIndex: detected.headerIndex
+    };
 }
 
 function readSpreadsheetFile(file, sheetOptions = {}) {
@@ -5560,10 +5716,20 @@ function pickDefaultMetricColumn(cols) {
         return match ? Number(match[0]) : null;
     };
     const candidates = cols.filter(col => yearOf(col) !== null && !/moy/i.test(String(col)));
-    if (!candidates.length) return cols[0];
-    const isProjected = col => /projet/i.test(String(col)) ? 1 : 0;
-    candidates.sort((a, b) => (yearOf(b) - yearOf(a)) || (isProjected(b) - isProjected(a)));
-    return candidates[0];
+    if (candidates.length) {
+        const isProjected = col => /projet/i.test(String(col)) ? 1 : 0;
+        candidates.sort((a, b) => (yearOf(b) - yearOf(a)) || (isProjected(b) - isProjected(a)));
+        return candidates[0];
+    }
+    // Colonnes nommées « Année N » (fichier sans en-têtes) : la plus récente = N max.
+    const numbered = cols.filter(col => !/moy/i.test(String(col)) && /année\s*(\d+)/i.test(String(col)));
+    if (numbered.length) {
+        numbered.sort((a, b) => Number(String(b).match(/année\s*(\d+)/i)[1]) - Number(String(a).match(/année\s*(\d+)/i)[1]));
+        return numbered[0];
+    }
+    // Sinon : dernière colonne non « moyenne » (la plus récente en position).
+    const nonMoyenne = cols.filter(col => !/moy/i.test(String(col)));
+    return nonMoyenne.length ? nonMoyenne[nonMoyenne.length - 1] : cols[0];
 }
 window.pickDefaultMetricColumn = pickDefaultMetricColumn;
 
@@ -5744,7 +5910,8 @@ function compactIncidentRow(row) {
 }
 
 async function handleChantierFileImport(file) {
-    const rows = await readSpreadsheetFile(file);
+    const rawRows = await readSpreadsheetFileRaw(file, 0); // 0 = feuille complète
+    const rows = adaptRowsForImport(rawRows, detectFromRawRows(rawRows));
     AppState.chantierData = rows;
     mergeChantiersIntoCommunes();
     saveStateToSession();
@@ -5752,7 +5919,8 @@ async function handleChantierFileImport(file) {
 }
 
 async function handleBOFileImport(file) {
-    const rows = await readSpreadsheetFile(file);
+    const rawRows = await readSpreadsheetFileRaw(file, 0);
+    const rows = adaptRowsForImport(rawRows, detectFromRawRows(rawRows));
     AppState.boData = rows;
     rebuildBOListFromData();
     mergeBOsIntoCommunes();
@@ -5761,7 +5929,8 @@ async function handleBOFileImport(file) {
 }
 
 async function handleIncidentFileImport(file) {
-    let rows = await readSpreadsheetFile(file, { range: 14 });
+    const rawRows = await readSpreadsheetFileRaw(file, 0);
+    let rows = adaptRowsForImport(rawRows, detectFromRawRows(rawRows));
     rows = rows.filter(
         row => String(row["Coordonnées X/Y renseignées"] ?? "").trim().toLowerCase() === "oui"
     );
@@ -6009,6 +6178,9 @@ window.detectImportFileType = detectImportFileType;
 window.detectTypeFromRows = detectTypeFromRows;
 window.detectTypeFromGeoJSON = detectTypeFromGeoJSON;
 window.detectHeadersFromRows = detectHeadersFromRows;
+window.detectFromRawRows = detectFromRawRows;
+window.adaptRowsForImport = adaptRowsForImport;
+window.findHeaderRowIndex = findHeaderRowIndex;
 window.importChantiers = handleChantierFileImport;
 window.importBasesOperationnelles = handleBOFileImport;
 window.importIncidents = handleIncidentFileImport;

@@ -164,7 +164,8 @@ testName("pickDefaultMetricColumn: année la plus récente, moyenne exclue", () 
     assert.strictEqual(pickDefaultMetricColumn(["2024", "2025", "2026 projeté"]), "2026 projeté");
     assert.strictEqual(pickDefaultMetricColumn(["2024", "Moyenne 2024-2026", "2025"]), "2025");
     assert.strictEqual(pickDefaultMetricColumn(["Moyenne", "2024"]), "2024");
-    assert.strictEqual(pickDefaultMetricColumn(["Volume", "Total"]), "Volume");
+    assert.strictEqual(pickDefaultMetricColumn(["Volume", "Total"]), "Total"); // sans année nommée : dernière colonne non moyenne
+    assert.strictEqual(pickDefaultMetricColumn(["Année 1", "Année 2", "Moyenne"]), "Année 2");
     assert.strictEqual(pickDefaultMetricColumn([]), null);
 });
 
@@ -187,6 +188,48 @@ testName("detectTypeFromGeoJSON", () => {
     assert.strictEqual(detectTypeFromGeoJSON({ type: "FeatureCollection", features: [] }), "geojson");
     assert.strictEqual(detectTypeFromGeoJSON({ hello: "world" }), null);
     assert.strictEqual(detectTypeFromGeoJSON(null), null);
+});
+
+testName("detectFromRawRows + adaptRowsForImport: vrais formats (préambule, positionnel, TCD brut)", () => {
+    // Fichier BO « Frontières AI BO » sans en-têtes : A=dept, B=INSEE, C=commune, D=concession, E=AI, F=BO, ...
+    const boRaw = [
+        ["40", "40008", "ARGELOUSE", "SYNDICAT X", "INTERVENTIONS LANDES", "PARENTIS EN BORN", "Coul14", "CC COEUR HAUTE LANDE", "hors unité urbaine"],
+        ["40", "40009", "ARJUZANX", "SYNDICAT X", "INTERVENTIONS LANDES", "MORCENX", "Coul13", "CC PAYS MORCENAIS", "Morcenx"]
+    ];
+    const boDet = detectFromRawRows(boRaw);
+    assert.strictEqual(boDet.type, "bo");
+    assert.strictEqual(boDet.headerIndex, -1);
+    const boRows = adaptRowsForImport(boRaw, boDet);
+    assert.strictEqual(boRows[0]["INSEE"], "40008");
+    assert.strictEqual(boRows[0]["Base Opérationnelle"], "PARENTIS EN BORN");
+    assert.strictEqual(boRows[0]["Agence Intervention"], "INTERVENTIONS LANDES");
+
+    // Fichier chantiers TCD brut : A=INSEE, B..=années, dernière=moyenne
+    const chRaw = [
+        [40015, 1, 2, 3, 3, 4, 1, 2.3333333333333335],
+        [40018, 34, 70, 100, 152, 50, 39, 74.16666666666667]
+    ];
+    const chDet = detectFromRawRows(chRaw);
+    assert.strictEqual(chDet.type, "chantiers");
+    const chRows = adaptRowsForImport(chRaw, chDet);
+    assert.strictEqual(chRows[0].INSEE, "40015");
+    assert.strictEqual(chRows[0]["Année 1"], 1);
+    assert.strictEqual(chRows[0]["Année 7"], 1);
+    assert.strictEqual(chRows[0]["Moyenne"], 2.3333333333333335, "dernière colonne détectée comme moyenne");
+    assert.strictEqual(pickDefaultMetricColumn(Object.keys(chRows[0]).filter(k => k !== "INSEE")), "Année 7");
+
+    // Fichier incidents avec préambule (en-têtes ligne 14)
+    const incRaw = [];
+    for (let i = 0; i < 14; i++) incRaw.push(["meta", ""]);
+    incRaw.push(["Numéro BIE", "Date-heure", "Départ HTA", "Coordonnées X/Y renseignées", "Longitude X", "Latitude Y"]);
+    incRaw.push([63878, "01/01/2025 02:17:31", "BRINDOS", "Oui", 288778, 1836783]);
+    const incDet = detectFromRawRows(incRaw);
+    assert.strictEqual(incDet.type, "incidents");
+    assert.strictEqual(incDet.headerIndex, 14);
+    const incRows = adaptRowsForImport(incRaw, incDet);
+    assert.strictEqual(incRows.length, 1);
+    assert.strictEqual(incRows[0]["Longitude X"], 288778);
+    assert.strictEqual(incRows[0]["Coordonnées X/Y renseignées"], "Oui");
 });
 
 testName("splitDeptCodes parses single and multiple departments", () => {
