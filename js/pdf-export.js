@@ -291,6 +291,18 @@
         return div;
     }
 
+    // Image d'un graphique de l'outil : fond sombre identique au panneau (le texte clair reste lisible sur le PDF).
+    function chartDataUrl(canvas) {
+        const tmp = document.createElement("canvas");
+        tmp.width = canvas.width;
+        tmp.height = canvas.height;
+        const ctx = tmp.getContext("2d");
+        ctx.fillStyle = "#1e293b";
+        ctx.fillRect(0, 0, tmp.width, tmp.height);
+        ctx.drawImage(canvas, 0, 0);
+        return { dataUrl: tmp.toDataURL("image/png"), width: canvas.width, height: canvas.height };
+    }
+
     function addImageFit(doc, img, x, y, maxW, maxH) {
         const ratio = img.height / Math.max(1, img.width);
         let w = maxW;
@@ -356,7 +368,7 @@
             doc.setFontSize(10);
             charts.forEach(([label, c]) => {
                 doc.text(label, margin, yChart);
-                const img = { dataUrl: c.toDataURL("image/png"), width: c.width, height: c.height };
+                const img = chartDataUrl(c);
                 yChart += 4 + addImageFit(doc, img, margin, yChart + 4, contentW, chartMaxH) + 6;
             });
         }

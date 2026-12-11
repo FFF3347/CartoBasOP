@@ -513,12 +513,11 @@ function updateStatsPanelAndChart() {
             borderRadius: 4
         }));
         const availableWidth = targetCanvas.parentElement ? targetCanvas.parentElement.clientWidth : 0;
-        // Haute résolution (x3) : net à l'écran (rétina) et dans l'export PDF (toDataURL).
-        const CHART_PIXEL_RATIO = 3;
-        const CHART_H = 240;
+        // Haute résolution via devicePixelRatio (le backing store est x3, la mise en page reste en taille CSS).
+        const CHART_H = 260;
         const cssW = Math.max(labels.length * 72, 240, availableWidth - 8);
-        targetCanvas.width = Math.round(cssW * CHART_PIXEL_RATIO);
-        targetCanvas.height = CHART_H * CHART_PIXEL_RATIO;
+        targetCanvas.width = Math.round(cssW);
+        targetCanvas.height = CHART_H;
         targetCanvas.style.width = `${cssW}px`;
         targetCanvas.style.height = `${CHART_H}px`;
         return new Chart(targetCanvas.getContext("2d"), {
@@ -527,34 +526,35 @@ function updateStatsPanelAndChart() {
             options: {
                 responsive: false,
                 maintainAspectRatio: false,
+                devicePixelRatio: 3,
                 plugins: {
                     legend: {
                         position: "top",
                         labels: {
-                            color: "#cbd5e1",
-                            boxWidth: 12,
-                            font: { size: 10 }
+                            color: "#e2e8f0",
+                            boxWidth: 14,
+                            font: { size: 12 }
                         }
                     },
                     datalabels: {
                         anchor: "end",
                         align: "top",
-                        color: "#cbd5e1",
-                        font: { size: 9 },
+                        color: "#f1f5f9",
+                        font: { size: 10 },
                         formatter: value => value
                     }
                 },
                 scales: {
                     x: {
                         stacked: chartStackedMode,
-                        ticks: { color: "#94a3b8", font: { size: 10 } },
+                        ticks: { color: "#cbd5e1", font: { size: 11 } },
                         grid: { color: "rgba(148, 163, 184, 0.12)" }
                     },
                     y: {
                         stacked: chartStackedMode,
                         beginAtZero: true,
                         ...(commonMax > 0 ? { max: commonMax } : {}),
-                        ticks: { color: "#94a3b8", font: { size: 10 } },
+                        ticks: { color: "#cbd5e1", font: { size: 11 } },
                         grid: { color: "rgba(148, 163, 184, 0.12)" }
                     }
                 }
@@ -600,10 +600,10 @@ function updateStatsPanelAndChart() {
         ));
         const maxAbs = Math.max(1, ...deltas.map(d => Math.abs(d))) * 1.05;
         const deltaCssW = Math.max(deltaLabels.length * 60, 240, (canvasDelta.parentElement ? canvasDelta.parentElement.clientWidth : 0) - 8);
-        canvasDelta.width = Math.round(deltaCssW * 3);
-        canvasDelta.height = 240 * 3;
+        canvasDelta.width = Math.round(deltaCssW);
+        canvasDelta.height = 260;
         canvasDelta.style.width = `${deltaCssW}px`;
-        canvasDelta.style.height = "240px";
+        canvasDelta.style.height = "260px";
         sidebarStatsChartDelta = new Chart(canvasDelta.getContext("2d"), {
             type: "bar",
             data: {
@@ -618,22 +618,23 @@ function updateStatsPanelAndChart() {
             options: {
                 responsive: false,
                 maintainAspectRatio: false,
+                devicePixelRatio: 3,
                 plugins: {
                     legend: { display: false },
                     datalabels: {
                         anchor: "end",
                         align: d => (d >= 0 ? "top" : "bottom"),
-                        color: "#cbd5e1",
-                        font: { size: 9 },
+                        color: "#f1f5f9",
+                        font: { size: 10 },
                         formatter: v => (v > 0 ? `+${v}` : String(v))
                     }
                 },
                 scales: {
-                    x: { ticks: { color: "#94a3b8", font: { size: 10 } }, grid: { color: "rgba(148,163,184,0.12)" } },
+                    x: { ticks: { color: "#cbd5e1", font: { size: 11 } }, grid: { color: "rgba(148,163,184,0.12)" } },
                     y: {
                         min: -maxAbs,
                         max: maxAbs,
-                        ticks: { color: "#94a3b8", font: { size: 10 } },
+                        ticks: { color: "#cbd5e1", font: { size: 11 } },
                         grid: { color: "rgba(148,163,184,0.12)" }
                     }
                 }
@@ -659,7 +660,7 @@ function updateStatsPanelAndChart() {
         if (moveLabels.length) {
             const availableWidth = canvasMoves.parentElement ? canvasMoves.parentElement.clientWidth : 0;
             canvasMoves.width = Math.max(moveLabels.length * 60, 240, availableWidth - 8);
-            canvasMoves.height = 220;
+            canvasMoves.height = 240;
             sidebarStatsChartMoves = new Chart(canvasMoves.getContext("2d"), {
                 type: "bar",
                 data: {
@@ -674,19 +675,20 @@ function updateStatsPanelAndChart() {
                 options: {
                     responsive: false,
                     maintainAspectRatio: false,
+                    devicePixelRatio: 3,
                     plugins: {
                         legend: { display: false },
                         datalabels: {
                             anchor: "end",
                             align: "top",
-                            color: "#cbd5e1",
-                            font: { size: 9 },
+                            color: "#f1f5f9",
+                            font: { size: 10 },
                             formatter: value => value
                         }
                     },
                     scales: {
-                        x: { ticks: { color: "#94a3b8", font: { size: 10 } }, grid: { color: "rgba(148,163,184,0.12)" } },
-                        y: { beginAtZero: true, ticks: { color: "#94a3b8", font: { size: 10 }, precision: 0 }, grid: { color: "rgba(148,163,184,0.12)" } }
+                        x: { ticks: { color: "#cbd5e1", font: { size: 11 } }, grid: { color: "rgba(148,163,184,0.12)" } },
+                        y: { beginAtZero: true, ticks: { color: "#cbd5e1", font: { size: 11 }, precision: 0 }, grid: { color: "rgba(148,163,184,0.12)" } }
                     }
                 }
             });
