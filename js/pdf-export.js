@@ -6,13 +6,11 @@
 (function () {
     "use strict";
 
-    // Nombre d'incidents visibles (années affichées) d'une commune.
+    // Nombre d'incidents d'une commune (toutes les années importées — l'export n'est pas filtré par l'affichage).
     function countVisibleIncidents(p) {
         const accidents = (p && p.accidents) || {};
         let total = 0;
-        Object.entries(accidents).forEach(([year, value]) => {
-            if (window.IncidentYears && typeof window.IncidentYears.isVisible === "function"
-                && !window.IncidentYears.isVisible(year)) return;
+        Object.entries(accidents).forEach(([, value]) => {
             total += Number(value) || 0;
         });
         return total;
@@ -405,20 +403,6 @@
             );
         }
 
-        // Matrice des flux : Ancienne BO -> Nouvelle BO (nb de communes basculées)
-        const matrixFrom = Object.keys(data.moveMatrix).sort((a, b) => a.localeCompare(b, "fr"));
-        if (matrixFrom.length) {
-            const matrixTo = Array.from(new Set(matrixFrom.flatMap(f => Object.keys(data.moveMatrix[f]))))
-                .sort((a, b) => a.localeCompare(b, "fr"));
-            cursor = addTable(
-                doc,
-                "Matrice des flux — Ancienne BO → Nouvelle BO (nb de communes)",
-                ["De \\ Vers", ...matrixTo],
-                matrixFrom.map(f => [f, ...matrixTo.map(t => String(data.moveMatrix[f][t] || "—"))]),
-                cursor + 10
-            );
-        }
-
         // Écart à la cible par BO (cible = moyenne rognée des années précédentes de la BO)
         if (data.targets && data.targets.size && data.metric) {
             const tBOs = Array.from(new Set([...Object.keys(data.chantiersBefore), ...Object.keys(data.chantiersAfter), ...data.targets.keys()]))
@@ -444,7 +428,7 @@
         if (incBOs.length) {
             cursor = addTable(
                 doc,
-                "Incidents HTA par BO — avant / après (années affichées)",
+                "Incidents HTA par BO — avant / après (toutes années importées)",
                 ["BO", "Avant", "Après"],
                 incBOs.map(bo => [bo, String(data.incidentsBefore[bo] || 0), String(data.incidentsAfter[bo] || 0)]),
                 cursor + 10
@@ -550,9 +534,11 @@
             });
         });
         const MAX_LIST_LINES = 12;
-        const moveLine = m => {
+        // Chaque ligne indique la BO de l'autre côté de la bascule (→ destination pour une sortante, ← origine pour une entrante).
+        const moveLine = (m, dir) => {
             const s = statsByInsee.get(m.insee) || { chantiers: 0, incidents: 0 };
-            return `${m.commune} (${s.chantiers} ch., ${s.incidents} inc.)`;
+            const stats = `(${s.chantiers} ch., ${s.incidents} inc.)`;
+            return dir === "out" ? `${m.commune} ${stats} → ${m.boAfter}` : `${m.boBefore} → ${m.commune} ${stats}`;
         };
         const truncate = lines => {
             if (lines.length <= MAX_LIST_LINES) return lines;
@@ -568,8 +554,8 @@
             const imgB = captureMap(true, bounds, bo);
             const imgA = captureMap(false, bounds, bo);
 
-            const outLines = truncate(data.moves.filter(m => m.boBefore === bo).map(moveLine));
-            const inLines = truncate(data.moves.filter(m => m.boAfter === bo).map(moveLine));
+            const outLines = truncate(data.moves.filter(m => m.boBefore === bo).map(m => moveLine(m, "out")));
+            const inLines = truncate(data.moves.filter(m => m.boAfter === bo).map(m => moveLine(m, "in")));
             const listH = 4 + Math.max(outLines.length, inLines.length, 1) * 3 + 2;
             const blockH = 7 + boImgH + 2 + listH + 4;
 
@@ -594,6 +580,10 @@
             doc.text(outLines.length ? outLines.join("\n") : "—", margin, listY + 4);
             doc.text(inLines.length ? inLines.join("\n") : "—", margin + half + 6, listY + 4);
             yMap = y + blockH;
+            // Trait de séparation entre les BO.
+            doc.setDrawColor(203, 213, 225);
+            doc.setLineWidth(0.4);
+            doc.line(margin, yMap - 2, pageW - margin, yMap - 2);
         }
 
         const depSuffix = AppState.deptCode ? `_${AppState.deptCode}` : "";

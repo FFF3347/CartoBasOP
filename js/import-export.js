@@ -497,6 +497,15 @@ function mergeIncidentsIntoCommunes() {
         return;
     }
 
+    // Centroïdes des communes (calculés une fois) pour le repli « plus proche commune ».
+    const centroidCache = AppState.communesData.features.map(feature => {
+        try {
+            return { feature, centroid: turf.centroid(feature) };
+        } catch (err) {
+            return null;
+        }
+    }).filter(Boolean);
+
     AppState.incidentData.forEach(row => {
         const rawLon = String(row["Longitude X"] ?? "").replace(/\s/g, "").replace(",", ".");
         const rawLat = String(row["Latitude Y"] ?? "").replace(/\s/g, "").replace(",", ".");
@@ -523,18 +532,40 @@ function mergeIncidentsIntoCommunes() {
 
         const pt = turf.point([wgsLon, wgsLat]);
 
-       for (const feature of AppState.communesData.features) {
+        let matched = null;
+        for (const feature of AppState.communesData.features) {
             try {
                 if (turf.booleanPointInPolygon(pt, feature)) {
-                    const p = feature.properties || (feature.properties = {});
-                    if (!p.accidents) p.accidents = {};
-                    p.accidents[year] = (p.accidents[year] || 0) + 1;
-                    matchedCount += 1;
+                    matched = feature;
                     break;
                 }
             } catch (err) {
                 // Ignore géométrie invalide isolée
             }
+        }
+
+        // Repli : rapproche le point XY de la commune la plus proche (centroïde < 2 km),
+        // pour les points tombés dans un interstice des contours.
+        if (!matched) {
+            let bestDist = 2;
+            for (const entry of centroidCache) {
+                try {
+                    const d = turf.distance(pt, entry.centroid, { units: "kilometers" });
+                    if (d < bestDist) {
+                        bestDist = d;
+                        matched = entry.feature;
+                    }
+                } catch (err) {
+                    // ignore
+                }
+            }
+        }
+
+        if (matched) {
+            const p = matched.properties || (matched.properties = {});
+            if (!p.accidents) p.accidents = {};
+            p.accidents[year] = (p.accidents[year] || 0) + 1;
+            matchedCount += 1;
         }
     });
 
