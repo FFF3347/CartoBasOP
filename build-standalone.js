@@ -10,10 +10,13 @@
 
 const fs = require("fs");
 const path = require("path");
+const crypto = require("crypto");
 
 const ROOT = __dirname;
 const DIST_DIR = path.join(ROOT, "dist");
 const OUTPUT = path.join(DIST_DIR, "cartobasop.html");
+const CDN_CACHE_DIR = path.join(ROOT, ".build-cache");
+const DEPARTMENTS = ["40", "64", "65"];
 
 const JS_ORDER = [
     "js/state.js",
@@ -106,14 +109,19 @@ function escapeForInlineCss(css) {
     return css.replace(/<\/style/gi, "<\\/style");
 }
 
-const cdnCache = new Map();
-
+// Cache disque des téléchargements CDN : les rebuilds suivants sont instantanés hors réseau.
 async function fetchText(url) {
-    if (cdnCache.has(url)) return cdnCache.get(url);
+    const cacheFile = path.join(CDN_CACHE_DIR, crypto.createHash("sha1").update(url).digest("hex") + ".txt");
+    if (fs.existsSync(cacheFile)) return fs.readFileSync(cacheFile, "utf8");
     const response = await fetch(url, { signal: AbortSignal.timeout(30000) });
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     const text = await response.text();
-    cdnCache.set(url, text);
+    try {
+        fs.mkdirSync(CDN_CACHE_DIR, { recursive: true });
+        fs.writeFileSync(cacheFile, text);
+    } catch (err) {
+        console.warn("WARN cache CDN non écrite :", err.message);
+    }
     return text;
 }
 
@@ -155,7 +163,10 @@ async function build() {
     const indexHtml = readFile("index.html");
     const carteHtml = readFile("carte.html");
     const guideHtml = readFile("docs/guide-express-cartobasop.html");
-    const geojsonRaw = readFile("data/communes-paca.geojson").trim();
+    const embeddedByDept = DEPARTMENTS.map(dep => {
+        const raw = readFile(`data/communes-${dep}.geojson`).trim();
+        return `"${dep}": ${raw.replace(/</g, "\\u003c")}`;
+    }).join(",\n");
 
     const carteHead = extractHead(carteHtml);
     const cdn = await buildCdnBlocks(carteHead);
@@ -170,7 +181,7 @@ async function build() {
     const themeCss = readFile("css/theme.css");
     const carteCss = readFile("css/carte.css");
 
-    const embeddedGeo = `window.EMBEDDED_COMMUNES_GEOJSON = ${geojsonRaw.replace(/</g, "\\u003c")};`;
+    const embeddedGeo = `window.EMBEDDED_COMMUNES_BY_DEPT = {\n${embeddedByDept}\n};`;
 
     const localScripts = JS_ORDER.map(rel => `<script>\n/* ${rel} */\n${escapeForInlineJs(readFile(rel))}\n</script>`).join("\n");
 

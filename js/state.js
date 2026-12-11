@@ -3,7 +3,34 @@
    ========================================================================== */
 
 const STORAGE_PREFIX = "cartobasop_state_v1_";
-const FALLBACK_GEOJSON_PATH = "data/communes-paca.geojson";
+
+// Fond de secours hors-ligne, par département (40 / 64 / 65).
+function getFallbackGeoJSONPath(depCode) {
+    return `data/communes-${String(depCode || "65").trim()}.geojson`;
+}
+
+// Échappement HTML pour toute valeur issue des fichiers importés, avant injection dans innerHTML.
+function escapeHtml(value) {
+    return String(value ?? "").replace(/[&<>"']/g, ch => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+    }[ch]));
+}
+
+function serializeAdjacency(adjacency) {
+    if (!(adjacency instanceof Map)) return null;
+    const out = {};
+    adjacency.forEach((neighbours, id) => { out[id] = Array.from(neighbours); });
+    return out;
+}
+
+function deserializeAdjacency(saved) {
+    if (!saved || typeof saved !== "object") return null;
+    const map = new Map();
+    Object.entries(saved).forEach(([id, neighbours]) => {
+        if (Array.isArray(neighbours)) map.set(id, new Set(neighbours));
+    });
+    return map.size ? map : null;
+}
 
 const DEFAULT_RANGES_CHANTIER = [
     { key: "nodata", label: "Pas de données", color: "#1e3a8a", min: null, max: null },
@@ -117,6 +144,7 @@ function saveStateToSession() {
             incidentDisplay: AppState.incidentDisplay,
             moves: AppState.moves,
             proposalMoves: AppState.proposalMoves,
+            proposalAdjacency: serializeAdjacency(AppState.proposalAdjacency),
             matchedIncidentsCount: AppState.matchedIncidentsCount ?? 0
         };
         sessionStorage.setItem(getStorageKey(AppState.deptCode), JSON.stringify(payload));
@@ -188,6 +216,7 @@ function restoreStateFromSession(deptCode) {
         );
         AppState.moves = saved.moves && typeof saved.moves === "object" ? saved.moves : {};
         AppState.proposalMoves = saved.proposalMoves && typeof saved.proposalMoves === "object" ? saved.proposalMoves : {};
+        AppState.proposalAdjacency = deserializeAdjacency(saved.proposalAdjacency);
         AppState.matchedIncidentsCount = typeof saved.matchedIncidentsCount === "number" ? saved.matchedIncidentsCount : 0;
         AppState.incidentDisplay = typeof saved.incidentDisplay === "string" && saved.incidentDisplay ? saved.incidentDisplay : "all";
 
@@ -296,16 +325,20 @@ async function fetchDepartmentGeoJSONWithFallback(depCode) {
         }
     }
 
-    // Build mono-fichier : fond de secours embarqué dans le HTML (window.EMBEDDED_COMMUNES_GEOJSON).
-    // Prioritaire sur le fetch d'un fichier local, qui échoue en file://.
-    if (typeof window !== "undefined" && window.EMBEDDED_COMMUNES_GEOJSON) {
-        return {
-            source: "fallback",
-            data: normalizeCommunesGeoJSON(window.EMBEDDED_COMMUNES_GEOJSON)
-        };
+    // Build mono-fichier : fonds de secours embarqués dans le HTML (window.EMBEDDED_COMMUNES_BY_DEPT).
+    // Prioritaires sur le fetch d'un fichier local, qui échoue en file://.
+    if (typeof window !== "undefined") {
+        const embedded = (window.EMBEDDED_COMMUNES_BY_DEPT && window.EMBEDDED_COMMUNES_BY_DEPT[depCode])
+            || window.EMBEDDED_COMMUNES_GEOJSON;
+        if (embedded) {
+            return {
+                source: "fallback",
+                data: normalizeCommunesGeoJSON(embedded)
+            };
+        }
     }
 
-    const fallbackResponse = await fetch(FALLBACK_GEOJSON_PATH);
+    const fallbackResponse = await fetch(getFallbackGeoJSONPath(depCode));
     if (!fallbackResponse.ok) {
         throw new Error(`Échec chargement secours local (${fallbackResponse.status})`);
     }
@@ -342,6 +375,8 @@ async function initDepartmentState(depCode, { forceReload = false } = {}) {
 window.DEFAULT_RANGES_CHANTIER = DEFAULT_RANGES_CHANTIER;
 window.BO_PALETTE = BO_PALETTE;
 window.DEFAULT_BO = DEFAULT_BO;
+window.getFallbackGeoJSONPath = getFallbackGeoJSONPath;
+window.escapeHtml = escapeHtml;
 window.AppState = AppState;
 window.getCommuneInsee = getCommuneInsee;
 window.getCommuneName = getCommuneName;

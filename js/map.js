@@ -110,21 +110,22 @@ function buildCommunePopupHtml(feature) {
     const nom = getCommuneName(p);
     const currentBO = p.bo || DEFAULT_BO;
 
+    const esc = typeof escapeHtml === "function" ? escapeHtml : (v => String(v ?? ""));
     let metricHtml = "";
     if (AppState.currentMetric) {
         const raw = p[AppState.currentMetric];
         const formatted = (raw !== undefined && raw !== null && raw !== "" && !Number.isNaN(Number(raw)))
             ? Math.round(Number(raw))
             : "—";
-        metricHtml = `<div style="color:#38bdf8;"><b>${AppState.currentMetric} :</b> ${formatted}</div>`;
+        metricHtml = `<div style="color:#38bdf8;"><b>${esc(AppState.currentMetric)} :</b> ${esc(formatted)}</div>`;
     }
 
     return `
         <div style="min-width:210px;">
-            <h3>${nom}</h3>
-            <div><b>INSEE :</b> ${insee || "—"}</div>
-            <div><b>Base Opérationnelle :</b> ${currentBO}</div>
-            ${p.originalBO && p.originalBO !== currentBO ? `<div><b>BO d’origine :</b> ${p.originalBO}</div>` : ""}
+            <h3>${esc(nom)}</h3>
+            <div><b>INSEE :</b> ${esc(insee) || "—"}</div>
+            <div><b>Base Opérationnelle :</b> ${esc(currentBO)}</div>
+            ${p.originalBO && p.originalBO !== currentBO ? `<div><b>BO d’origine :</b> ${esc(p.originalBO)}</div>` : ""}
             ${metricHtml ? `<hr style="border-color:rgba(148,163,184,0.2);margin:8px 0;">${metricHtml}` : ""}
         </div>
     `;

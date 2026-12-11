@@ -140,16 +140,6 @@
         return loads;
     }
 
-    function spreadOf(loads, boNames) {
-        const active = boNames.map(bo => loads.get(bo) || 0).filter((_, i) => {
-            const bo = boNames[i];
-            let hasMember = false;
-            return bo;
-        });
-        if (active.length < 2) return 0;
-        return Math.max(...active) - Math.min(...active);
-    }
-
     function proposalMetrics(loadsBefore, loadsAfter, boNames, activeMembersBefore, activeMembersAfter) {
         const activeBefore = boNames.filter(bo => (activeMembersBefore.get(bo) || 0) > 0);
         const activeAfter = boNames.filter(bo => (activeMembersAfter.get(bo) || 0) > 0);
