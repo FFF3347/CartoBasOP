@@ -30,6 +30,12 @@ function selectDepartmentAndNavigate(depCode) {
         console.warn("Impossible d'enregistrer selectedDeptCode dans sessionStorage :", err);
     }
 
+    // Build mono-fichier (SPA) : on affiche la vue carte dans la même page.
+    if (window.__cartoSPA && typeof window.showCarteView === "function") {
+        window.showCarteView();
+        return;
+    }
+
     window.location.href = `carte.html?dep=${encodeURIComponent(normalizedCode)}`;
 }
 
