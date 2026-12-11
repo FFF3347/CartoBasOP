@@ -384,7 +384,7 @@
         // Nb de chantiers par BO avant/après
         if (data.metric) {
             const allBOs2 = Array.from(new Set([...Object.keys(data.chantiersBefore), ...Object.keys(data.chantiersAfter)])).sort((a, b) => a.localeCompare(b, "fr"));
-            addTable(
+            cursor = addTable(
                 doc,
                 `Nombre de chantiers (${data.metric}) par BO — avant / après`,
                 ["BO", "Avant", "Après"],
