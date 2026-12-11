@@ -7589,9 +7589,13 @@ window._importDialogs = [];
         const maxLat = bounds.getNorth();
         const pad = 34;
         const cosLat = Math.cos(((minLat + maxLat) / 2) * Math.PI / 180);
-        const sx = (W - 2 * pad) / Math.max(1e-9, (maxLng - minLng) * cosLat);
-        const sy = (H - 2 * pad) / Math.max(1e-9, maxLat - minLat);
-        const project = (lng, lat) => [pad + (lng - minLng) * cosLat * sx, H - (pad + (lat - minLat) * sy)];
+        // Échelle unique (conservation du format) + centrage dans le canvas.
+        const spanX = Math.max(1e-9, (maxLng - minLng) * cosLat);
+        const spanY = Math.max(1e-9, maxLat - minLat);
+        const scale = Math.min((W - 2 * pad) / spanX, (H - 2 * pad) / spanY);
+        const offsetX = (W - spanX * scale) / 2;
+        const offsetY = (H - spanY * scale) / 2;
+        const project = (lng, lat) => [offsetX + (lng - minLng) * cosLat * scale, H - (offsetY + (lat - minLat) * scale)];
 
         const features = AppState.communesData.features;
         const saved = features.map(f => (f.properties || {}).bo);
