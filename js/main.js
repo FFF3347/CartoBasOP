@@ -222,10 +222,75 @@ function updateSelectedCommunesBO(newBO) {
     return updatedCount;
 }
 
+const PANEL_WIDTHS_KEY = "cartobasop-panel-widths";
+
+function persistPanelWidths() {
+    try {
+        const sidebar = document.getElementById("sidebar");
+        const panel = document.getElementById("analysisPanel");
+        sessionStorage.setItem(PANEL_WIDTHS_KEY, JSON.stringify({
+            sidebar: sidebar ? sidebar.style.getPropertyValue("--sidebar-width") || null : null,
+            analysis: panel ? panel.style.getPropertyValue("--analysis-width") || null : null
+        }));
+    } catch (error) { /* stockage indisponible : largeurs non mémorisées */ }
+}
+
+// Séparateurs permettant de régler manuellement la largeur des deux bandeaux (gauche / droite).
+function initPanelSplitters() {
+    const sidebar = document.getElementById("sidebar");
+    const panel = document.getElementById("analysisPanel");
+    const sidebarSplitter = document.getElementById("sidebarSplitter");
+    const analysisSplitter = document.getElementById("analysisSplitter");
+    if (!sidebar || !sidebarSplitter) return;
+
+    const invalidateMap = () => {
+        try { if (typeof initMap === "function") initMap().invalidateSize(); } catch (error) { /* carte pas prête */ }
+    };
+
+    try {
+        const saved = JSON.parse(sessionStorage.getItem(PANEL_WIDTHS_KEY) || "null");
+        if (saved && saved.sidebar) sidebar.style.setProperty("--sidebar-width", saved.sidebar);
+        if (saved && panel && saved.analysis) panel.style.setProperty("--analysis-width", saved.analysis);
+    } catch (error) { /* ignore */ }
+
+    function dragSplitter(splitter, apply) {
+        splitter.addEventListener("mousedown", event => {
+            event.preventDefault();
+            document.body.classList.add("is-resizing-panel");
+            const onMove = moveEvent => {
+                apply(moveEvent.clientX);
+                invalidateMap();
+            };
+            const onUp = () => {
+                document.removeEventListener("mousemove", onMove);
+                document.removeEventListener("mouseup", onUp);
+                document.body.classList.remove("is-resizing-panel");
+                invalidateMap();
+                persistPanelWidths();
+            };
+            document.addEventListener("mousemove", onMove);
+            document.addEventListener("mouseup", onUp);
+        });
+    }
+
+    dragSplitter(sidebarSplitter, x => {
+        const w = Math.min(600, Math.max(280, Math.round(x)));
+        sidebar.style.setProperty("--sidebar-width", `${w}px`);
+    });
+
+    if (panel && analysisSplitter) {
+        dragSplitter(analysisSplitter, x => {
+            const w = Math.min(640, Math.max(320, Math.round(window.innerWidth - x)));
+            panel.style.setProperty("--analysis-width", `${w}px`);
+        });
+    }
+}
+
 async function bootstrapCartePage() {
     const depCode = resolveDepartmentCode();
     initMap();
     bindSidebarAndImportEvents();
+    initPanelSplitters();
     renderChantierLegendFilters();
     renderBOLegendFilters();
 

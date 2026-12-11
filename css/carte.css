@@ -17,9 +17,9 @@ body.carte-page {
 
 /* Barre latérale gauche */
 .sidebar {
-    width: 390px;
-    min-width: 320px;
-    max-width: 520px;
+    width: var(--sidebar-width, 390px);
+    min-width: 280px;
+    max-width: 600px;
     height: 100vh;
     background-color: var(--bg-secondary);
     border-right: 1px solid var(--border-subtle);
@@ -105,6 +105,74 @@ body.carte-page {
     display: flex;
     align-items: center;
     justify-content: space-between;
+}
+
+/* Sections repliables de la barre latérale (details/summary) */
+details.collapsible-section > summary.panel-title {
+    cursor: pointer;
+    list-style: none;
+    user-select: none;
+}
+
+details.collapsible-section > summary.panel-title::-webkit-details-marker {
+    display: none;
+}
+
+details.collapsible-section > summary.panel-title::after {
+    content: "▾";
+    font-size: 11px;
+    color: var(--text-muted);
+    transition: transform var(--transition-fast);
+}
+
+details.collapsible-section[open] > summary.panel-title::after {
+    transform: rotate(180deg);
+}
+
+details.collapsible-section:not([open]) > summary.panel-title {
+    margin-bottom: 0;
+}
+
+/* Séparateurs de redimensionnement des deux bandeaux */
+.splitter {
+    flex: none;
+    width: 8px;
+    cursor: col-resize;
+    position: relative;
+    z-index: 1002;
+    background: transparent;
+}
+
+.splitter::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 3px;
+    width: 2px;
+    background: var(--border-strong);
+    transition: background var(--transition-fast);
+}
+
+.splitter:hover::before,
+body.is-resizing-panel .splitter::before {
+    background: var(--accent-primary);
+}
+
+.sidebar.is-collapsed + .splitter,
+.splitter:has(+ .analysis-panel.is-collapsed) {
+    display: none;
+}
+
+body.is-resizing-panel,
+body.is-resizing-panel * {
+    cursor: col-resize !important;
+    user-select: none !important;
+}
+
+body.is-resizing-panel .sidebar,
+body.is-resizing-panel .analysis-panel {
+    transition: none;
 }
 
 .control-row {

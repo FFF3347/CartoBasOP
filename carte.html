@@ -150,11 +150,11 @@
 
             <div class="sidebar-content">
                 <!-- Étape 1 : Données & Indicateur -->
-                <section class="panel-card" aria-labelledby="step1Title">
-                    <h2 class="panel-title" id="step1Title">
+                <details class="panel-card collapsible-section" open aria-labelledby="step1Title">
+                    <summary class="panel-title" id="step1Title">
                         <span><span class="step-badge">1</span>Données</span>
                         <span class="badge" id="communeCountBadge">0 communes</span>
-                    </h2>
+                    </summary>
                     <p class="helper-text">
                         Importez vos fichiers Excel (.xlsx) ou un GeoJSON déjà préparé, puis choisissez l'indicateur à observer.
                     </p>
@@ -176,13 +176,13 @@
                         <div><span class="status-pill" id="statusIncident">Incidents : non chargés</span></div>
                     </div>
 
-                </section>
+                </details>
 
                 <!-- Étape 2 : Recherche & Fiche Commune -->
-                <section class="panel-card" aria-labelledby="step2Title">
-                    <h2 class="panel-title" id="step2Title">
+                <details class="panel-card collapsible-section" open aria-labelledby="step2Title">
+                    <summary class="panel-title" id="step2Title">
                         <span><span class="step-badge">2</span>Commune &amp; Affectation BO</span>
-                    </h2>
+                    </summary>
                     <p class="helper-text">
                         Recherchez une commune ou cliquez dessus sur la carte pour consulter ses chiffres et ajuster sa BO.
                     </p>
@@ -200,13 +200,13 @@
                             Aucune commune sélectionnée. Cliquez sur un territoire sur la carte ou lancez une recherche.
                         </span>
                     </div>
-                </section>
+                </details>
 
                 <!-- Étape 3 : Filtres & Légendes -->
-                <section class="panel-card" aria-labelledby="step3Title">
-                    <h2 class="panel-title" id="step3Title">
+                <details class="panel-card collapsible-section" open aria-labelledby="step3Title">
+                    <summary class="panel-title" id="step3Title">
                         <span><span class="step-badge">3</span>Filtres &amp; Légendes</span>
-                    </h2>
+                    </summary>
 
                     <div class="control-row">
                         <label for="metricSelect">Indicateur affiché sur la carte (chantiers)</label>
@@ -246,9 +246,10 @@
                             </span>
                         </div>
                     </div>
-                </section>
+                </details>
             </div>
         </aside>
+        <div class="splitter" id="sidebarSplitter" role="separator" aria-orientation="vertical" title="Glisser pour redimensionner le panneau"></div>
 
         <!-- Zone carte -->
         <main class="map-viewport">
@@ -260,6 +261,7 @@
             </button>
             <div id="map"></div>
         </main>
+        <div class="splitter" id="analysisSplitter" role="separator" aria-orientation="vertical" title="Glisser pour redimensionner le panneau d'analyse"></div>
 
         <!-- Panneau d'analyse (à droite de la carte) -->
         <aside class="analysis-panel is-collapsed" id="analysisPanel" aria-label="Analyse des bases opérationnelles" aria-hidden="true">
