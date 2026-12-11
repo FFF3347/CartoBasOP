@@ -1,8 +1,9 @@
 /* ==========================================================================
    CartoBasOp - Build mono-fichier (build-standalone.js)
-   Génère dist/cartobasop.html : une seule page autonome contenant l'accueil
-   et la carte, avec CSS/JS locaux inlinés, les librairies CDN téléchargées
-   et inlinées (si le réseau le permet), et le fond GeoJSON de secours embarqué.
+   Génère dist/cartobasop.html : une seule page autonome contenant l'accueil,
+   la carte et le guide express, avec CSS/JS locaux inlinés, les librairies CDN
+   téléchargées et inlinées (si le réseau le permet), et le fond GeoJSON de
+   secours embarqué.
    Usage : node build-standalone.js
    ========================================================================== */
 "use strict";
@@ -82,6 +83,11 @@ function extractBody(html) {
     return match ? match[1] : "";
 }
 
+function extractHead(html) {
+    const match = html.match(/<head[^>]*>([\s\S]*?)<\/head>/i);
+    return match ? match[1] : "";
+}
+
 function extractInlineStyles(html) {
     const styles = [];
     const re = /<style[^>]*>([\s\S]*?)<\/style>/gi;
@@ -90,8 +96,14 @@ function extractInlineStyles(html) {
     return styles;
 }
 
-function stripTag(html, re) {
-    return html.replace(re, "");
+// Échappement indispensable : un contenu inliné ne doit jamais contenir "</"
+// (sinon le parseur HTML ferme prématurément le bloc <script>/<style>).
+function escapeForInlineJs(js) {
+    return js.replace(/<\//g, "<\\/");
+}
+
+function escapeForInlineCss(css) {
+    return css.replace(/<\/style/gi, "<\\/style");
 }
 
 const cdnCache = new Map();
@@ -105,52 +117,38 @@ async function fetchText(url) {
     return text;
 }
 
-async function inlineExternalTags(html) {
-    let out = html;
+// Extrait les balises CDN du <head> ORIGINAL de carte.html (avant tout inlining),
+// puis tente de les télécharger et de les inliner (échappé). En cas d'échec,
+// la balise CDN d'origine est conservée telle quelle.
+async function buildCdnBlocks(carteHead) {
+    const blocks = [];
     const warnings = [];
 
-    const linkRe = /<link\b[^>]*href="(https?:\/\/[^"]+)"[^>]*>/gi;
-    let m;
-    const links = [];
-    while ((m = linkRe.exec(html)) !== null) links.push({ tag: m[0], url: m[1] });
+    const links = [...carteHead.matchAll(/<link\b[^>]*href="(https?:\/\/[^"]+)"[^>]*>/gi)]
+        .map(m => ({ tag: m[0], url: m[1] }));
     for (const link of links) {
         try {
             const css = await fetchText(link.url);
-            // fonction de remplacement : neutralise les motifs $&/$' présents dans le CSS minifié
-            out = out.replace(link.tag, () => `<style>\n${css}\n</style>`);
+            blocks.push(`<style>\n${escapeForInlineCss(css)}\n</style>`);
         } catch (err) {
             warnings.push(`CDN conservé tel quel (téléchargement impossible) : ${link.url} (${err.message})`);
+            blocks.push(link.tag);
         }
     }
 
-    const scriptRe = /<script\b[^>]*src="(https?:\/\/[^"]+)"[^>]*>\s*<\/script>/gi;
-    const scripts = [];
-    while ((m = scriptRe.exec(html)) !== null) scripts.push({ tag: m[0], url: m[1] });
+    const scripts = [...carteHead.matchAll(/<script\b[^>]*src="(https?:\/\/[^"]+)"[^>]*>\s*<\/script>/gi)]
+        .map(m => ({ tag: m[0], url: m[1] }));
     for (const script of scripts) {
         try {
             const js = await fetchText(script.url);
-            // fonction de remplacement : neutralise les motifs $&/$' présents dans le JS minifié
-            const inlined = `<script>\n${js.replace(/<\/script/gi, "<\\/script")}\n</script>`;
-            out = out.replace(script.tag, () => inlined);
+            blocks.push(`<script>\n${escapeForInlineJs(js)}\n</script>`);
         } catch (err) {
             warnings.push(`CDN conservé tel quel (téléchargement impossible) : ${script.url} (${err.message})`);
+            blocks.push(script.tag);
         }
     }
 
-    return { html: out, warnings };
-}
-
-function inlineLocalCss(html) {
-    return html.replace(/<link\b[^>]*href="(css\/[^"]+)"[^>]*>/gi, (tag, href) => {
-        const css = readFile(href);
-        return `<style>\n/* ${href} */\n${css}\n</style>`;
-    });
-}
-
-// (remplacement par fonction déjà utilisé : les CSS peuvent contenir des $&/$')
-
-function inlineLocalJsBody(html) {
-    return html.replace(/<script\b[^>]*src="(js\/[^"]+)"[^>]*>\s*<\/script>/gi, "");
+    return { blocks, warnings };
 }
 
 async function build() {
@@ -159,32 +157,22 @@ async function build() {
     const guideHtml = readFile("docs/guide-express-cartobasop.html");
     const geojsonRaw = readFile("data/communes-paca.geojson").trim();
 
-    const carteCdn = await inlineExternalTags(
-        stripTag(carteHtml, /<link\b[^>]*href="css\/[^"]+"[^>]*>/gi)
-    );
+    const carteHead = extractHead(carteHtml);
+    const cdn = await buildCdnBlocks(carteHead);
 
-    const indexBody = stripTag(extractBody(indexHtml), /<script\b[^>]*src="js\/[^"]+"[^>]*>\s*<\/script>/gi);
-    let carteBody = extractBody(carteHtml);
-    carteBody = inlineLocalJsBody(carteBody);
+    const indexBody = extractBody(indexHtml).replace(/<script\b[^>]*src="js\/[^"]+"[^>]*>\s*<\/script>/gi, "");
+    const carteBody = extractBody(carteHtml).replace(/<script\b[^>]*src="[^"]+"[^>]*>\s*<\/script>/gi, "");
+    const guideBody = extractBody(guideHtml);
 
     const indexStyles = extractInlineStyles(indexHtml).join("\n");
-    const carteStyles = extractInlineStyles(carteCdn.html).join("\n");
+    const carteStyles = extractInlineStyles(carteHtml).join("\n");
     const guideStyles = extractInlineStyles(guideHtml).join("\n");
-    const guideBody = extractBody(guideHtml);
     const themeCss = readFile("css/theme.css");
     const carteCss = readFile("css/carte.css");
 
     const embeddedGeo = `window.EMBEDDED_COMMUNES_GEOJSON = ${geojsonRaw.replace(/</g, "\\u003c")};`;
 
-    const localScripts = JS_ORDER.map(rel => `<script>\n/* ${rel} */\n${readFile(rel).replace(/<\/script/gi, "<\\/script")}\n</script>`).join("\n");
-
-    const cdnHead = carteCdn.html.match(/<head[^>]*>([\s\S]*?)<\/head>/i)[1]
-        .replace(/<meta[^>]*>/gi, "")
-        .replace(/<title>[\s\S]*?<\/title>/i, "")
-        .replace(/<link\b[^>]*href="css\/[^"]+"[^>]*>/gi, "")
-        .replace(/<style[^>]*>[\s\S]*?<\/style>/gi, "")
-        .replace(/<script\b[^>]*src="js\/[^"]+"[^>]*>\s*<\/script>/gi, "")
-        .trim();
+    const localScripts = JS_ORDER.map(rel => `<script>\n/* ${rel} */\n${escapeForInlineJs(readFile(rel))}\n</script>`).join("\n");
 
     const html = `<!DOCTYPE html>
 <html lang="fr">
@@ -192,7 +180,7 @@ async function build() {
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>CartoBasOp — version autonome</title>
-${cdnHead}
+${cdn.blocks.join("\n")}
 <style>
 /* css/theme.css */
 ${themeCss}
@@ -223,7 +211,6 @@ ${indexBody}
 ${carteBody}
 </div>
 ${guideBody}
-
 <script>
 ${embeddedGeo}
 </script>
@@ -240,9 +227,8 @@ ${localScripts}
 
     const sizeMb = (Buffer.byteLength(html) / 1048576).toFixed(1);
     console.log(`OK ${path.relative(ROOT, OUTPUT)} généré (${sizeMb} Mo)`);
-    cdnCache.clear();
-    for (const w of carteCdn.warnings) console.log("WARN " + w);
-    if (!carteCdn.warnings.length) console.log("Toutes les librairies CDN ont été inlinées.");
+    for (const w of cdn.warnings) console.log("WARN " + w);
+    if (!cdn.warnings.length) console.log("Toutes les librairies CDN ont été inlinées.");
 }
 
 build().catch(err => {
