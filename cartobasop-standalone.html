@@ -2801,8 +2801,8 @@ body.carte-page {
 
     <h2>4 · Exporter le résultat</h2>
     <ul>
-        <li><b>📄 Bascules (CSV)</b> : liste des communes basculées (origine → nouvelle BO, poids).</li>
-        <li><b>💾 Nouvelles BO (Excel)</b> : nouvelle affectation complète, réimportable dans l'outil.</li>
+        <li><b>📄 Bascules (CSV)</b> : communes basculées avec BO origine/cible, AI origine/cible, dérive et indicateur d'enclave.</li>
+        <li><b>💾 Nouvelles BO (Excel)</b> : affectation complète. Colonnes <i>Ancienne BO / Nouvelle BO / Ancienne AI / Nouvelle AI</i> explicites ; « Base Opérationnelle » et « Agence Intervention » = valeurs de <b>destination</b>. Les colonnes Concession, Couleur, EPCI et Unité Urbaine ne sont pas exportées.</li>
     </ul>
 
     <p class="footer">CartoBasOp — Guide Express · Recto : utilisation de l'outil · Imprimer en A4 recto/verso</p>
@@ -4919,7 +4919,7 @@ function getBOAgencies() {
         .trim()
         .toLowerCase();
 
-    const isAgencyHeader = key => ["agence", "ai", "agence interventions", "agenceinterventions"].includes(key);
+    const isAgencyHeader = key => ["agence", "ai", "agence intervention", "agenceintervention"].includes(key);
 
     AppState.boData.forEach(row => {
         const header = Object.keys(row).find(key => isAgencyHeader(normalizeHeader(key)));
@@ -5232,26 +5232,66 @@ function triggerDownload(content, filename, mimeType) {
     URL.revokeObjectURL(url);
 }
 
-function exportNewBOsExcel() {
-    if (typeof XLSX === "undefined") {
-        throw new Error("La bibliothèque Excel n'est pas disponible.");
-    }
+// Colonnes du fichier APOR retirées de l'export (peu utiles côté portail).
+const EXCLUDED_EXPORT_HEADERS = new Set([
+    "libelle concession",
+    "couleur",
+    "libelle epci",
+    "libelle unite urbaine"
+]);
 
+function normalizeExportHeader(header) {
+    return String(header ?? "")
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .replace(/[\u2019']/g, "")
+        .replace(/\s+/g, " ")
+        .trim()
+        .toLowerCase();
+}
+
+const NEW_EXPORT_COLS = ["Ancienne BO", "Nouvelle BO", "Ancienne AI", "Nouvelle AI"];
+
+// Réordonne les clés pour insérer les 4 nouvelles colonnes juste après « Base Opérationnelle ».
+function orderExportRow(row) {
+    const keys = Object.keys(row).filter(k => !NEW_EXPORT_COLS.includes(k));
+    const out = {};
+    keys.forEach(k => { out[k] = row[k]; });
+    const at = keys.indexOf("Base Opérationnelle");
+    const ordered = {};
+    keys.forEach((k, i) => {
+        ordered[k] = out[k];
+        if (i === at) NEW_EXPORT_COLS.forEach(c => { ordered[c] = row[c]; });
+    });
+    if (at === -1) NEW_EXPORT_COLS.forEach(c => { ordered[c] = row[c]; });
+    return ordered;
+}
+
+// Construit les lignes de l'export Excel (testable sans XLSX) : structure origine -> destination.
+function buildBOExportRows() {
     if (!AppState.communesData || !Array.isArray(AppState.communesData.features)) {
         throw new Error("Aucune donnée de communes à exporter.");
     }
 
     const hasImportedBORows = Array.isArray(AppState.boData) && AppState.boData.length > 0;
+    const deptCodes = typeof splitDeptCodes === "function" ? splitDeptCodes(AppState.deptCode) : [];
 
-    // On part du fichier BO complet importé afin de conserver toutes les lignes existantes.
+    // On part du fichier BO complet importé afin de conserver toutes les lignes existantes,
+    // en retirant les colonnes non souhaitées (Concession, Couleur, EPCI, Unité Urbaine).
     const exportRows = hasImportedBORows
         ? AppState.boData
             .filter(row => {
-                if (!AppState.deptCode) return true;
+                if (!deptCodes.length) return true;
                 const rowDept = String(row["Département"] ?? "").trim();
-                return !rowDept || rowDept === String(AppState.deptCode).trim();
+                return !rowDept || deptCodes.includes(rowDept);
             })
-            .map(row => ({ ...row }))
+            .map(row => {
+                const clean = {};
+                Object.entries(row).forEach(([key, value]) => {
+                    if (!EXCLUDED_EXPORT_HEADERS.has(normalizeExportHeader(key))) clean[key] = value;
+                });
+                return clean;
+            })
         : [];
 
     let modifiedCount = 0;
@@ -5264,12 +5304,7 @@ function exportNewBOsExcel() {
 
         if (!insee || newBO === originalBO) return;
 
-        let matchingRow = exportRows.find(row => {
-            const rowInsee = String(
-                row.INSEE ?? row["Code INSEE"] ?? row["Code Commune"] ?? ""
-            ).trim();
-            return rowInsee === insee;
-        });
+        let matchingRow = exportRows.find(row => String(getRowInsee(row) ?? "").trim() === insee);
 
         if (!matchingRow) {
             matchingRow = {
@@ -5286,7 +5321,44 @@ function exportNewBOsExcel() {
         modifiedCount += 1;
     });
 
-    if (exportRows.length === 0) {
+    // Structure explicite origine -> destination :
+    // « Base Opérationnelle » et « Agence Intervention » = DESTINATION (nouvelles valeurs),
+    // les 4 nouvelles colonnes détaillent ancienne/nouvelle BO et ancienne/nouvelle AI.
+    const agencies = getBOAgencies();
+    const propsByInsee = new Map();
+    AppState.communesData.features.forEach(feature => {
+        const insee = getCommuneInsee(feature.properties || {});
+        if (insee) propsByInsee.set(insee, feature.properties || {});
+    });
+
+    exportRows.forEach(row => {
+        const insee = String(getRowInsee(row) ?? "").trim();
+        const p = propsByInsee.get(insee);
+        const newBO = p ? (p.bo || DEFAULT_BO) : (String(row["Base Opérationnelle"] ?? "").trim() || DEFAULT_BO);
+        const oldBO = p ? (p.originalBO || newBO) : newBO;
+        const newAI = agencies.get(newBO) || String(row["Agence Intervention"] ?? row["AI"] ?? "").trim() || "";
+        const oldAI = agencies.get(oldBO) || "";
+
+        row["Ancienne BO"] = oldBO;
+        row["Nouvelle BO"] = newBO;
+        row["Ancienne AI"] = oldAI;
+        row["Nouvelle AI"] = newAI;
+        row["Base Opérationnelle"] = newBO;
+        row["Agence Intervention"] = newAI;
+    });
+
+    const orderedRows = exportRows.map(orderExportRow);
+    return { rows: orderedRows, modifiedCount };
+}
+
+function exportNewBOsExcel() {
+    if (typeof XLSX === "undefined") {
+        throw new Error("La bibliothèque Excel n'est pas disponible.");
+    }
+
+    const { rows: orderedRows, modifiedCount } = buildBOExportRows();
+
+    if (orderedRows.length === 0) {
         throw new Error("Aucune ligne BO à exporter.");
     }
 
@@ -5294,8 +5366,8 @@ function exportNewBOsExcel() {
         throw new Error("Aucune nouvelle affectation BO à exporter.");
     }
 
-    const worksheet = XLSX.utils.json_to_sheet(exportRows);
-    worksheet["!cols"] = Object.keys(exportRows[0]).map(key => ({
+    const worksheet = XLSX.utils.json_to_sheet(orderedRows);
+    worksheet["!cols"] = Object.keys(orderedRows[0]).map(key => ({
         wch: Math.max(key.length + 2, 18)
     }));
 
@@ -5321,11 +5393,14 @@ function exportMovedCommunesCSV() {
             const insee = getCommuneInsee(p);
             const drift = window.BOPropose ? window.BOPropose.calculateDrift(p, AppState.driftColumns) : 0;
             const incidents = window.IncidentYears.countVisible(p.accidents);
+            const agencies = getBOAgencies();
             return {
                 INSEE: insee,
                 Commune: getCommuneName(p),
                 "BO origine": p.originalBO,
                 "BO cible": p.bo,
+                "AI origine": agencies.get(p.originalBO) || "",
+                "AI cible": agencies.get(p.bo) || "",
                 "Dérive": Array.isArray(AppState.incidentData) ? incidents : drift,
                 Enclave: Array.isArray(AppState.proposalEnclaves) && AppState.proposalEnclaves.includes(insee) ? "oui" : "non"
             };
@@ -5333,7 +5408,7 @@ function exportMovedCommunesCSV() {
 
     if (rows.length === 0) throw new Error("Aucune commune basculée à exporter.");
 
-    const headers = ["INSEE", "Commune", "BO origine", "BO cible", "Dérive", "Enclave"];
+    const headers = ["INSEE", "Commune", "BO origine", "BO cible", "AI origine", "AI cible", "Dérive", "Enclave"];
     const escapeCsv = value => `"${String(value ?? "").replace(/"/g, '""')}"`;
     const csvRows = [headers.map(escapeCsv).join(";")];
     rows.forEach(row => csvRows.push(headers.map(header => escapeCsv(row[header])).join(";")));
@@ -5354,6 +5429,7 @@ window.handleIncidentFileImport = handleIncidentFileImport;
 window.handleGeoJSONFileImport = handleGeoJSONFileImport;
 window.exportNewBOsExcel = exportNewBOsExcel;
 window.exportMovedCommunesCSV = exportMovedCommunesCSV;
+window.buildBOExportRows = buildBOExportRows;
 window.importChantiers = handleChantierFileImport;
 window.importBasesOperationnelles = handleBOFileImport;
 window.importIncidents = handleIncidentFileImport;
