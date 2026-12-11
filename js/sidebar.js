@@ -507,8 +507,13 @@ function updateStatsPanelAndChart() {
             borderRadius: 4
         }));
         const availableWidth = targetCanvas.parentElement ? targetCanvas.parentElement.clientWidth : 0;
-        targetCanvas.width = Math.max(labels.length * 72, 240, availableWidth - 8);
-        targetCanvas.height = 200;
+        // Haute résolution (x3) : net à l'écran (rétina) et dans l'export PDF (toDataURL).
+        const CHART_PIXEL_RATIO = 3;
+        const cssW = Math.max(labels.length * 72, 240, availableWidth - 8);
+        targetCanvas.width = Math.round(cssW * CHART_PIXEL_RATIO);
+        targetCanvas.height = 200 * CHART_PIXEL_RATIO;
+        targetCanvas.style.width = `${cssW}px`;
+        targetCanvas.style.height = "200px";
         return new Chart(targetCanvas.getContext("2d"), {
             type: "bar",
             data: { labels, datasets },

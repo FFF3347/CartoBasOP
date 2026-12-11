@@ -446,7 +446,16 @@ function computeBOTargetsFromHistory() {
     const targets = new Map();
     totals.forEach((byCol, bo) => {
         const yearlyTotals = hist.map(col => byCol.get(col) || 0);
-        targets.set(bo, yearlyTotals.reduce((sum, v) => sum + v, 0) / yearlyTotals.length);
+        // Moyenne rognée : on exclut la valeur min et la valeur max des années précédentes.
+        let target;
+        if (yearlyTotals.length > 2) {
+            const sorted = [...yearlyTotals].sort((a, b) => a - b);
+            const trimmed = sorted.slice(1, -1);
+            target = trimmed.reduce((sum, v) => sum + v, 0) / trimmed.length;
+        } else {
+            target = yearlyTotals.reduce((sum, v) => sum + v, 0) / yearlyTotals.length;
+        }
+        targets.set(bo, target);
     });
     return targets;
 }

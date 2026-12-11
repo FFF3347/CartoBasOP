@@ -282,51 +282,15 @@
             const imgB = { dataUrl: cBefore.toDataURL("image/png"), width: cBefore.width, height: cBefore.height };
             const imgA = { dataUrl: cAfter.toDataURL("image/png"), width: cAfter.width, height: cAfter.height };
             doc.setFontSize(10);
+            // Les deux histogrammes à la même taille : pleine largeur, même hauteur max.
+            const chartMaxH = 100;
             doc.text("État initial", margin, 58);
-            const yAfter = 62 + addImageFit(doc, imgB, margin, 62, contentW, 92);
-            doc.text("État modifié", margin, yAfter + 6);
-            addImageFit(doc, imgA, margin, yAfter + 10, contentW, pageH - (yAfter + 10) - margin);
+            addImageFit(doc, imgB, margin, 62, contentW, chartMaxH);
+            doc.text("État modifié", margin, 172);
+            addImageFit(doc, imgA, margin, 176, contentW, chartMaxH);
         }
 
-        // Cartes globales avant / après (rendu vectoriel, JPEG)
-        doc.addPage();
-        doc.setFontSize(14);
-        doc.text("Carte globale", margin, 18);
-        const globalBounds = allCommunesBounds();
-        const imgAfter = globalBounds ? captureMap(false, globalBounds) : null;
-        const imgBefore = globalBounds ? captureMap(true, globalBounds) : null;
-        doc.setFontSize(11);
-        if (imgBefore && imgAfter) {
-            doc.text("État initial", margin, 28);
-            const y = 32 + addImageFit(doc, imgBefore, margin, 32, contentW, pageH - 40 - 32);
-            doc.text("État modifié", margin, y + 6);
-            addImageFit(doc, imgAfter, margin, y + 10, contentW, pageH - (y + 10) - margin);
-        }
-
-        // Cartes par BO avant/après — uniquement les BO cochées (visibles)
-        const bos = Array.from(new Set([...Object.keys(data.communesBefore), ...Object.keys(data.communesAfter)]))
-            .filter(bo => bo !== none && AppState.visibleBOs && AppState.visibleBOs.has(bo))
-            .sort((a, b) => a.localeCompare(b, "fr"));
-        for (const bo of bos) {
-            const bBefore = boundsForBO(bo, true);
-            const bAfter = boundsForBO(bo, false);
-            if (!bBefore && !bAfter) continue;
-            const bounds = L.latLngBounds([]);
-            [bBefore, bAfter].forEach(b => { if (b) bounds.extend(b); });
-            const imgB = captureMap(true, bounds, bo);
-            const imgA = captureMap(false, bounds, bo);
-            doc.addPage();
-            doc.setFontSize(14);
-            doc.text(`BO : ${bo}`, margin, 18);
-            doc.setFontSize(10);
-            const half = (contentW - 6) / 2;
-            doc.text("Avant", margin, 26);
-            doc.text("Après", margin + half + 6, 26);
-            addImageFit(doc, imgB, margin, 30, half, pageH - 30 - margin);
-            addImageFit(doc, imgA, margin + half + 6, 30, half, pageH - 30 - margin);
-        }
-
-        // Liste des communes qui basculent
+        // Synthèse en page 2 et plus : listes et tableaux AVANT les cartes.
         doc.addPage();
         let cursor = addTable(
             doc,
@@ -356,6 +320,54 @@
                 allBOs2.map(bo => [bo, String(Math.round(data.chantiersBefore[bo] || 0)), String(Math.round(data.chantiersAfter[bo] || 0))]),
                 cursor + 10
             );
+        }
+
+        // Cartes globales avant / après (rendu vectoriel, JPEG), à la fin du dossier
+        doc.addPage();
+        doc.setFontSize(14);
+        doc.text("Carte globale", margin, 18);
+        const globalBounds = allCommunesBounds();
+        const imgAfter = globalBounds ? captureMap(false, globalBounds) : null;
+        const imgBefore = globalBounds ? captureMap(true, globalBounds) : null;
+        doc.setFontSize(11);
+        if (imgBefore && imgAfter) {
+            doc.text("État initial", margin, 28);
+            const y = 32 + addImageFit(doc, imgBefore, margin, 32, contentW, pageH - 40 - 32);
+            doc.text("État modifié", margin, y + 6);
+            addImageFit(doc, imgAfter, margin, y + 10, contentW, pageH - (y + 10) - margin);
+        }
+
+        // Cartes par BO avant/après — uniquement les BO cochées (visibles)
+        const bos = Array.from(new Set([...Object.keys(data.communesBefore), ...Object.keys(data.communesAfter)]))
+            .filter(bo => bo !== none && AppState.visibleBOs && AppState.visibleBOs.has(bo))
+            .sort((a, b) => a.localeCompare(b, "fr"));
+        // Plusieurs cartes de BO par page (2 blocs avant/après par page), uniquement les BO cochées.
+        const half = (contentW - 6) / 2;
+        const boTitleH = 8;
+        const boImgH = 112;
+        const boBlockH = boTitleH + boImgH + 6;
+        let yMap = 0;
+        for (const bo of bos) {
+            const bBefore = boundsForBO(bo, true);
+            const bAfter = boundsForBO(bo, false);
+            if (!bBefore && !bAfter) continue;
+            const bounds = L.latLngBounds([]);
+            [bBefore, bAfter].forEach(b => { if (b) bounds.extend(b); });
+            const imgB = captureMap(true, bounds, bo);
+            const imgA = captureMap(false, bounds, bo);
+            if (yMap === 0 || yMap + boBlockH > pageH - margin) {
+                doc.addPage();
+                yMap = margin + 4;
+            }
+            const y = yMap;
+            doc.setFontSize(13);
+            doc.text(`BO : ${bo}`, margin, y);
+            doc.setFontSize(9);
+            doc.text("Avant", margin, y + 5);
+            doc.text("Après", margin + half + 6, y + 5);
+            addImageFit(doc, imgB, margin, y + 7, half, boImgH);
+            addImageFit(doc, imgA, margin + half + 6, y + 7, half, boImgH);
+            yMap = y + boBlockH;
         }
 
         const depSuffix = AppState.deptCode ? `_${AppState.deptCode}` : "";
