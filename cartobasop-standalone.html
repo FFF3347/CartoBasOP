@@ -2708,8 +2708,8 @@ body.carte-page {
 
                         <div class="analysis-actions">
                             <button type="button" class="btn-primary proposal-btn" data-proposal-mode="cross" id="proposeBOBtnCross"
-                                title="Proposer des bascules hors agence (fonctionnalité actuelle)">
-                                ✨ Proposer hors agence</button>
+                                title="Rééquilibrer vers n'importe quelle BO (y compris hors agence) : communes enclavées ou non limitrophes acceptées">
+                                ✨ Toute destination</button>
                             <button type="button" class="proposal-btn" data-proposal-mode="sameAgency" id="proposeBOBtnSameAgency"
                                 title="Proposer sur la même agence, uniquement sur des communes limitrophes">
                                 Même agence · limitrophes</button>
@@ -2787,9 +2787,9 @@ body.carte-page {
         <div>
             <p style="margin-bottom:2pt;"><b>Trois boutons selon le périmètre :</b></p>
             <ul>
-                <li><b>✨ Proposer hors agence</b> : bascules entre toutes les BO (comportement historique).</li>
-                <li><b>Même agence · limitrophes</b> : bascules entre BO d'une <b>même agence</b>, uniquement sur des communes limitrophes.</li>
-                <li><b>Même agence · enclaves</b> : idem, en autorisant des communes enclavées (non limitrophes de leur BO cible).</li>
+                <li><b>✨ Toute destination</b> : rééquilibrage vers n'importe quelle BO (y compris hors agence) ; communes enclavées ou non limitrophes acceptées.</li>
+                <li><b>Même agence · limitrophes</b> : bascules entre BO d'une <b>même agence</b>, la commune doit rester limitrophe (s'accrocher à une BO voisine).</li>
+                <li><b>Même agence · enclaves</b> : idem, mais la commune peut être enclavée (non limitrophe de sa BO cible).</li>
             </ul>
         </div>
         <div>
@@ -6140,7 +6140,7 @@ window.renderSelectedCommunesList = renderSelectedCommunesList;
                 ? "au sein de la même agence, en autorisant les communes enclavées"
                 : (AppState.proposalMode === "sameAgency")
                     ? "au sein de la même agence, uniquement sur des communes limitrophes"
-                    : "hors agence";
+                    : "vers toute BO (hors agence), enclaves possibles";
             resultEl.innerHTML = weighted
                 ? `<p class="analysis-empty">Aucune proposition pour le moment. Les boutons « Proposer » cherchent des communes à basculer d’une BO à l’autre pour réduire l’écart de charge (${scope}).</p>`
                 : `<p class="analysis-empty">Il n’y a pas encore de données pour calculer une proposition. Importez un fichier Chantiers puis vérifiez les colonnes ci-dessus.</p>`;
@@ -7087,7 +7087,7 @@ function getProposalWeightMode() {
 }
 
 const PROPOSAL_MODE_LABELS = {
-    cross: "hors agence",
+    cross: "toute destination (hors agence), enclaves possibles",
     sameAgency: "même agence, communes limitrophes",
     sameAgencyEnclaves: "même agence, enclaves possibles"
 };
@@ -7151,8 +7151,12 @@ function runProposalCalculation(proposalMode = "cross") {
     }
 
     // Modes « même agence » : il faut connaître l'agence de chaque BO (colonne « Agence » du fichier BO).
+    // Approches :
+    //  - cross              : toute destination (hors agence comprise), enclaves / non limitrophes acceptées ;
+    //  - sameAgency         : même agence uniquement, commune limitrophe de la BO cible obligatoire ;
+    //  - sameAgencyEnclaves : même agence, enclaves (non limitrophes) acceptées.
     let agencies = null;
-    let allowEnclaves = false;
+    let allowEnclaves = proposalMode !== "sameAgency";
     if (proposalMode === "sameAgency" || proposalMode === "sameAgencyEnclaves") {
         agencies = typeof window.getBOAgencies === "function" ? window.getBOAgencies() : new Map();
         if (!agencies.size) {
@@ -7161,7 +7165,6 @@ function runProposalCalculation(proposalMode = "cross") {
             showSidebarToast(message);
             return;
         }
-        allowEnclaves = proposalMode === "sameAgencyEnclaves";
     }
 
     // Une nouvelle proposition repart de l'affectation d'origine : on annule l'ancienne AVANT de calculer.
