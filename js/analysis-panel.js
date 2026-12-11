@@ -198,13 +198,6 @@
         const after = sumWeights(afterEntries, weights);
         const before = sumWeights(beforeEntries, weights);
 
-        const spread = loads => {
-            const values = boNames.map(bo => loads.get(bo) || 0);
-            return values.length > 1 ? Math.max(...values) - Math.min(...values) : 0;
-        };
-        const spreadBefore = spread(before);
-        const spreadAfter = spread(after);
-
         const maxAbs = Math.max(1, ...boNames.map(bo => Math.max(Math.abs(before.get(bo) || 0), Math.abs(after.get(bo) || 0))));
         const bar = value => `${Math.round(Math.abs(value) / maxAbs * 100)}%`;
 
@@ -255,10 +248,6 @@
                 <div class="proposal-kpi">
                     <span class="proposal-kpi-label">Bascules</span>
                     <span class="proposal-kpi-value">${formatNumber(moved.length)}</span>
-                </div>
-                <div class="proposal-kpi">
-                    <span class="proposal-kpi-label">Écart entre BO</span>
-                    <span class="proposal-kpi-value">${formatNumber(spreadBefore)} <small>→</small> ${formatNumber(spreadAfter)}</span>
                 </div>
             </div>
 
