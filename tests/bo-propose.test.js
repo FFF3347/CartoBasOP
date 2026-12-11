@@ -152,6 +152,22 @@ testName("same agency BO can exchange bordering communes", () => {
     assert.strictEqual(result.moves[0].to, "BO3");
 });
 
+testName("cross-agency mode with allowEnclaves moves a non-bordering commune", () => {
+    const features = lineFeatures(["A", "B", "C", "D"]);
+    const adjacency = buildAdjacency(features);
+    const weights = new Map([["A", 10], ["B", 0], ["C", 0], ["D", -10]]);
+    const assignment = new Map([["A", "BO1"], ["B", "BO1"], ["C", "BO2"], ["D", "BO2"]]);
+    const boNames = ["BO1", "BO2"];
+    // Sans agence (hors agence) + enclaves : A peut sauter vers BO2 sans la toucher.
+    const relaxed = runBalance({ weights, assignment, boNames, adjacency, allowEnclaves: true, maxIterations: 400 });
+    assert.strictEqual(relaxed.moves.length, 1);
+    assert.strictEqual(relaxed.moves[0].insee, "A");
+    assert.strictEqual(relaxed.moves[0].to, "BO2");
+    // La même configuration sans enclave autorisée ne bouge rien.
+    const strict = runBalance({ weights, assignment, boNames, adjacency, maxIterations: 400 });
+    assert.deepStrictEqual(strict.moves, []);
+});
+
 testName("allowEnclaves permits a move to a non-bordering commune of the same BO", () => {
     const features = lineFeatures(["A", "B", "C", "D"]);
     const adjacency = buildAdjacency(features);

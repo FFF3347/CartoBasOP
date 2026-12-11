@@ -348,7 +348,7 @@ function getProposalWeightMode() {
 }
 
 const PROPOSAL_MODE_LABELS = {
-    cross: "hors agence",
+    cross: "toute destination (hors agence), enclaves possibles",
     sameAgency: "même agence, communes limitrophes",
     sameAgencyEnclaves: "même agence, enclaves possibles"
 };
@@ -412,8 +412,12 @@ function runProposalCalculation(proposalMode = "cross") {
     }
 
     // Modes « même agence » : il faut connaître l'agence de chaque BO (colonne « Agence » du fichier BO).
+    // Approches :
+    //  - cross              : toute destination (hors agence comprise), enclaves / non limitrophes acceptées ;
+    //  - sameAgency         : même agence uniquement, commune limitrophe de la BO cible obligatoire ;
+    //  - sameAgencyEnclaves : même agence, enclaves (non limitrophes) acceptées.
     let agencies = null;
-    let allowEnclaves = false;
+    let allowEnclaves = proposalMode !== "sameAgency";
     if (proposalMode === "sameAgency" || proposalMode === "sameAgencyEnclaves") {
         agencies = typeof window.getBOAgencies === "function" ? window.getBOAgencies() : new Map();
         if (!agencies.size) {
@@ -422,7 +426,6 @@ function runProposalCalculation(proposalMode = "cross") {
             showSidebarToast(message);
             return;
         }
-        allowEnclaves = proposalMode === "sameAgencyEnclaves";
     }
 
     // Une nouvelle proposition repart de l'affectation d'origine : on annule l'ancienne AVANT de calculer.
