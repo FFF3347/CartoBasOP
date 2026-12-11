@@ -153,6 +153,22 @@ function detectDriftColumns(metricCols) {
 }
 window.detectDriftColumns = detectDriftColumns;
 
+// Colonne d'indicateur par défaut : l'année la plus récente (colonne contenant une année 19xx/20xx),
+// en excluant les moyennes ; repli sur la première colonne sinon.
+function pickDefaultMetricColumn(cols) {
+    if (!Array.isArray(cols) || cols.length === 0) return null;
+    const yearOf = col => {
+        const match = String(col).match(/(?:19|20)\d{2}/);
+        return match ? Number(match[0]) : null;
+    };
+    const candidates = cols.filter(col => yearOf(col) !== null && !/moy/i.test(String(col)));
+    if (!candidates.length) return cols[0];
+    const isProjected = col => /projet/i.test(String(col)) ? 1 : 0;
+    candidates.sort((a, b) => (yearOf(b) - yearOf(a)) || (isProjected(b) - isProjected(a)));
+    return candidates[0];
+}
+window.pickDefaultMetricColumn = pickDefaultMetricColumn;
+
 function mergeChantiersIntoCommunes() {
     if (!AppState.communesData || !Array.isArray(AppState.chantierData)) return;
 
@@ -189,7 +205,9 @@ function mergeChantiersIntoCommunes() {
     });
 
     if (!AppState.currentMetric || !metricCols.includes(AppState.currentMetric)) {
-        AppState.currentMetric = metricCols[0] || null;
+        AppState.currentMetric = (typeof pickDefaultMetricColumn === "function"
+            ? pickDefaultMetricColumn(metricCols)
+            : metricCols[0]) || null;
     }
 }
 
@@ -386,7 +404,9 @@ function handleGeoJSONFileImport(file) {
                         return obj;
                     });
                     if (!AppState.currentMetric) {
-                        AppState.currentMetric = colsArr[0];
+                        AppState.currentMetric = typeof pickDefaultMetricColumn === "function"
+                            ? pickDefaultMetricColumn(colsArr)
+                            : colsArr[0];
                     }
                 }
 

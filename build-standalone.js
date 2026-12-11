@@ -28,6 +28,7 @@ const JS_ORDER = [
     "js/sidebar.js",
     "js/analysis-panel.js",
     "js/import-dialog.js",
+    "js/pdf-export.js",
     "js/main.js",
     "js/home.js"
 ];
