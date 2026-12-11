@@ -5,56 +5,61 @@
 <title>Guide Express — CartoBasOp (A4 recto/verso)</title>
 <style>
     @page { size: A4; margin: 11mm 12mm; }
-    * { box-sizing: border-box; }
-    body {
+    #guideView { box-sizing: border-box; }
+    #guideView, #guideView * { box-sizing: border-box; }
+    #guideView {
         margin: 0;
         font-family: "Segoe UI", Arial, sans-serif;
         font-size: 9.2pt;
         line-height: 1.32;
         color: #1f2937;
     }
-    .sheet { page-break-after: always; }
-    .sheet:last-child { page-break-after: auto; }
+    #guideView .sheet { page-break-after: always; }
+    #guideView .sheet:last-child { page-break-after: auto; }
 
-    h1 { font-size: 16pt; margin: 0 0 2pt; color: #0369a1; }
-    h2 {
+    #guideView h1 { font-size: 16pt; margin: 0 0 2pt; color: #0369a1; }
+    #guideView h2 {
         font-size: 11pt; margin: 8pt 0 3pt; color: #0369a1;
         border-bottom: 1.5pt solid #0369a1; padding-bottom: 1.5pt;
     }
-    h3 { font-size: 9.6pt; margin: 6pt 0 2pt; color: #111827; }
-    p { margin: 0 0 4pt; }
-    .baseline { color: #4b5563; margin-bottom: 4pt; }
-    .tag {
+    #guideView h3 { font-size: 9.6pt; margin: 6pt 0 2pt; color: #111827; }
+    #guideView p { margin: 0 0 4pt; }
+    #guideView .baseline { color: #4b5563; margin-bottom: 4pt; }
+    #guideView .tag {
         display: inline-block; background: #e0f2fe; color: #075985;
         border-radius: 8pt; padding: 0 6pt; font-size: 8pt; font-weight: 600;
         margin-right: 4pt;
     }
-    table { width: 100%; border-collapse: collapse; margin: 3pt 0 5pt; }
-    th, td { border: 0.6pt solid #9ca3af; padding: 2.5pt 4pt; vertical-align: top; text-align: left; }
-    th { background: #e0f2fe; color: #075985; font-size: 8.6pt; }
-    td { font-size: 8.8pt; }
-    ul, ol { margin: 2pt 0 4pt 14pt; padding: 0; }
-    li { margin-bottom: 1.6pt; }
-    .cols { display: flex; gap: 10pt; }
-    .cols > div { flex: 1; }
-    .box {
+    #guideView table { width: 100%; border-collapse: collapse; margin: 3pt 0 5pt; }
+    #guideView th, #guideView td { border: 0.6pt solid #9ca3af; padding: 2.5pt 4pt; vertical-align: top; text-align: left; }
+    #guideView th { background: #e0f2fe; color: #075985; font-size: 8.6pt; }
+    #guideView td { font-size: 8.8pt; }
+    #guideView ul, #guideView ol { margin: 2pt 0 4pt 14pt; padding: 0; }
+    #guideView li { margin-bottom: 1.6pt; }
+    #guideView .cols { display: flex; gap: 10pt; }
+    #guideView .cols > div { flex: 1; }
+    #guideView .box {
         background: #f0f9ff; border: 0.8pt solid #7dd3fc; border-left: 3pt solid #0284c7;
         border-radius: 3pt; padding: 4pt 6pt; margin: 4pt 0;
     }
-    .warn {
+    #guideView .warn {
         background: #fffbeb; border: 0.8pt solid #fcd34d; border-left: 3pt solid #d97706;
         border-radius: 3pt; padding: 4pt 6pt; margin: 4pt 0;
     }
-    .footer {
+    #guideView .footer {
         margin-top: 6pt; padding-top: 3pt; border-top: 0.6pt solid #d1d5db;
         font-size: 7.6pt; color: #6b7280;
     }
-    code { font-family: Consolas, monospace; font-size: 8.4pt; background: #f3f4f6; padding: 0 2pt; border-radius: 2pt; }
-    a { color: #0369a1; text-decoration: none; word-break: break-all; }
-    b.k { color: #075985; }
+    #guideView code { font-family: Consolas, monospace; font-size: 8.4pt; background: #f3f4f6; padding: 0 2pt; border-radius: 2pt; }
+    #guideView a { color: #0369a1; text-decoration: none; word-break: break-all; }
+    #guideView b.k { color: #075985; }
+    #guideView .backbar { margin: 0 0 8pt; font-size: 9pt; }
+    #guideView .backbar a { font-weight: 600; }
 </style>
 </head>
 <body>
+<div id="guideView">
+<p class="backbar"><a class="js-guide-back" href="../index.html">← Retour à l'accueil</a> · <a href="#" onclick="window.print();return false;">🖨 Imprimer (A4 recto/verso)</a></p>
 
 <!-- ============================ RECTO ============================ -->
 <section class="sheet">
@@ -163,6 +168,7 @@
 
     <p class="footer">CartoBasOp — Guide Express · Verso : préparation des fichiers sources · Imprimer en A4 recto/verso</p>
 </section>
+</div>
 
 </body>
 </html>

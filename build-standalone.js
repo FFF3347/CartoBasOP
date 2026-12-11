@@ -32,12 +32,16 @@ const SPA_GLUE = `
 (function () {
     window.__cartoSPA = true;
     let carteStarted = false;
+    const view = id => document.getElementById(id);
+    function showOnly(id) {
+        ["homeView", "carteView", "guideView"].forEach(v => {
+            const el = view(v);
+            if (el) el.hidden = (v !== id);
+        });
+    }
     window.showCarteView = function () {
-        const home = document.getElementById("homeView");
-        const carte = document.getElementById("carteView");
-        if (!carte) return;
-        if (home) home.hidden = true;
-        carte.hidden = false;
+        if (!view("carteView")) return;
+        showOnly("carteView");
         if (!carteStarted) {
             carteStarted = true;
             if (typeof bootstrapCartePage === "function") bootstrapCartePage();
@@ -46,13 +50,23 @@ const SPA_GLUE = `
             try { if (typeof initMap === "function") initMap().invalidateSize(); } catch (err) { /* carte pas prete */ }
         }, 300);
     };
-    window.showHomeView = function () {
-        const home = document.getElementById("homeView");
-        const carte = document.getElementById("carteView");
-        if (carte) carte.hidden = true;
-        if (home) home.hidden = false;
-    };
+    window.showHomeView = function () { showOnly("homeView"); };
+    window.showGuideView = function () { showOnly("guideView"); };
     document.addEventListener("DOMContentLoaded", () => {
+        const guide = view("guideView");
+        if (guide) guide.hidden = true;
+        document.querySelectorAll(".js-open-guide").forEach(a => {
+            a.addEventListener("click", event => {
+                event.preventDefault();
+                window.showGuideView();
+            });
+        });
+        document.querySelectorAll(".js-guide-back").forEach(a => {
+            a.addEventListener("click", event => {
+                event.preventDefault();
+                window.showHomeView();
+            });
+        });
         const params = new URLSearchParams(window.location.search);
         if (params.get("dep")) window.showCarteView();
     });
@@ -142,6 +156,7 @@ function inlineLocalJsBody(html) {
 async function build() {
     const indexHtml = readFile("index.html");
     const carteHtml = readFile("carte.html");
+    const guideHtml = readFile("docs/guide-express-cartobasop.html");
     const geojsonRaw = readFile("data/communes-paca.geojson").trim();
 
     const carteCdn = await inlineExternalTags(
@@ -154,6 +169,8 @@ async function build() {
 
     const indexStyles = extractInlineStyles(indexHtml).join("\n");
     const carteStyles = extractInlineStyles(carteCdn.html).join("\n");
+    const guideStyles = extractInlineStyles(guideHtml).join("\n");
+    const guideBody = extractBody(guideHtml);
     const themeCss = readFile("css/theme.css");
     const carteCss = readFile("css/carte.css");
 
@@ -191,7 +208,11 @@ ${indexStyles}
 ${carteStyles}
 </style>
 <style>
-#carteView[hidden], #homeView[hidden] { display: none !important; }
+/* guide express (docs/guide-express-cartobasop.html), scopé dans #guideView */
+${guideStyles}
+</style>
+<style>
+#carteView[hidden], #homeView[hidden], #guideView[hidden] { display: none !important; }
 </style>
 </head>
 <body>
@@ -201,6 +222,8 @@ ${indexBody}
 <div id="carteView" hidden>
 ${carteBody}
 </div>
+${guideBody}
+
 <script>
 ${embeddedGeo}
 </script>
