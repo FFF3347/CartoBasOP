@@ -306,6 +306,18 @@ body.carte-page {
     padding-bottom: 4px;
 }
 
+.chart-duo {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+}
+
+@media (max-width: 1500px) {
+    .chart-duo {
+        grid-template-columns: 1fr;
+    }
+}
+
 #statsSummary {
     margin-top: 8px;
     font-size: 12px;

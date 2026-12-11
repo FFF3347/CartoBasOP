@@ -17,6 +17,9 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/proj4js/2.9.2/proj4.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/@turf/turf@6/turf.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 
     <style>
         .step-badge {
@@ -277,8 +280,15 @@
                     <section class="analysis-pane is-active" id="analysisPaneSynthese" role="tabpanel" aria-labelledby="analysisTabSynthese">
                         <p class="helper-text">Le graphique et le tableau suivent vos filtres et vos modifications de périmètre.</p>
                         <div id="statsSummary"></div>
-                        <div class="chart-wrapper">
-                            <canvas id="statsChart" height="240"></canvas>
+                        <div class="chart-duo">
+                            <div class="chart-wrapper">
+                                <h3 class="analysis-heading">État initial</h3>
+                                <canvas id="statsChartBefore" height="200"></canvas>
+                            </div>
+                            <div class="chart-wrapper">
+                                <h3 class="analysis-heading">État modifié</h3>
+                                <canvas id="statsChart" height="200"></canvas>
+                            </div>
                         </div>
                         <div class="analysis-table-wrap" id="boSummaryWrap"></div>
                     </section>
@@ -325,6 +335,7 @@
                     <button type="button" id="resetChangesBtn" title="Annuler les modifications manuelles de BO">↩️ Réinitialiser BO</button>
                     <button type="button" id="exportMovesCsvBtn">📄 Bascules (CSV)</button>
                     <button type="button" class="btn-primary" id="exportBOExcelBtn">💾 Nouvelles BO (Excel)</button>
+                    <button type="button" class="btn-primary" id="exportPdfBtn" title="Dossier PDF : cartes avant/après, liste des bascules, tableaux par BO">📑 Dossier (PDF)</button>
                 </footer>
             </div>
         </aside>
@@ -343,6 +354,7 @@
     <script src="js/sidebar.js"></script>
     <script src="js/analysis-panel.js"></script>
     <script src="js/import-dialog.js"></script>
+    <script src="js/pdf-export.js"></script>
     <script src="js/main.js"></script>
 </body>
 

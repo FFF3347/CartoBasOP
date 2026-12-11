@@ -656,6 +656,20 @@ function bindSidebarAndImportEvents() {
         catch (err) { showSidebarToast(err.message || "Export CSV impossible."); }
     });
 
+    const exportPdfBtn = document.getElementById("exportPdfBtn");
+    if (exportPdfBtn) exportPdfBtn.addEventListener("click", async () => {
+        exportPdfBtn.disabled = true;
+        try {
+            const count = await window.PDFExport.exportDossier();
+            showSidebarToast(`Dossier PDF téléchargé (${count} bascule(s)).`, 5200);
+        } catch (err) {
+            console.error("Export PDF :", err);
+            showSidebarToast(err.message || "Export PDF impossible.");
+        } finally {
+            exportPdfBtn.disabled = false;
+        }
+    });
+
     const spreadBOBtn = document.getElementById("spreadBOBtn");
     if (spreadBOBtn) spreadBOBtn.addEventListener("click", () => {
         if (typeof window.BOSpread === "object") window.BOSpread.toggle();
