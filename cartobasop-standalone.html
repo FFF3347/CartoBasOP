@@ -813,6 +813,16 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
 
 </script>
 <script>
+/*!
+ * chartjs-plugin-datalabels v2.2.0
+ * https://chartjs-plugin-datalabels.netlify.app
+ * (c) 2017-2022 chartjs-plugin-datalabels contributors
+ * Released under the MIT license
+ */
+!function(t,e){"object"==typeof exports&&"undefined"!=typeof module?module.exports=e(require("chart.js/helpers"),require("chart.js")):"function"==typeof define&&define.amd?define(["chart.js/helpers","chart.js"],e):(t="undefined"!=typeof globalThis?globalThis:t||self).ChartDataLabels=e(t.Chart.helpers,t.Chart)}(this,(function(t,e){"use strict";var r=function(){if("undefined"!=typeof window){if(window.devicePixelRatio)return window.devicePixelRatio;var t=window.screen;if(t)return(t.deviceXDPI||1)/(t.logicalXDPI||1)}return 1}(),a=function(e){var r,a=[];for(e=[].concat(e);e.length;)"string"==typeof(r=e.pop())?a.unshift.apply(a,r.split("\n")):Array.isArray(r)?e.push.apply(e,r):t.isNullOrUndef(e)||a.unshift(""+r);return a},o=function(t,e,r){var a,o=[].concat(e),n=o.length,i=t.font,l=0;for(t.font=r.string,a=0;a<n;++a)l=Math.max(t.measureText(o[a]).width,l);return t.font=i,{height:n*r.lineHeight,width:l}},n=function(t,e,r){return Math.max(t,Math.min(e,r))},i=function(t,e){var r,a,o,n,i=t.slice(),l=[];for(r=0,o=e.length;r<o;++r)n=e[r],-1===(a=i.indexOf(n))?l.push([n,1]):i.splice(a,1);for(r=0,o=i.length;r<o;++r)l.push([i[r],-1]);return l};function l(t,e){var r=e.x,a=e.y;if(null===r)return{x:0,y:-1};if(null===a)return{x:1,y:0};var o=t.x-r,n=t.y-a,i=Math.sqrt(o*o+n*n);return{x:i?o/i:0,y:i?n/i:-1}}function s(t,e,r){var a=0;return t<r.left?a|=1:t>r.right&&(a|=2),e<r.top?a|=8:e>r.bottom&&(a|=4),a}function u(t,e){var r,a,o=e.anchor,n=t;return e.clamp&&(n=function(t,e){for(var r,a,o,n=t.x0,i=t.y0,l=t.x1,u=t.y1,d=s(n,i,e),c=s(l,u,e);d|c&&!(d&c);)8&(r=d||c)?(a=n+(l-n)*(e.top-i)/(u-i),o=e.top):4&r?(a=n+(l-n)*(e.bottom-i)/(u-i),o=e.bottom):2&r?(o=i+(u-i)*(e.right-n)/(l-n),a=e.right):1&r&&(o=i+(u-i)*(e.left-n)/(l-n),a=e.left),r===d?d=s(n=a,i=o,e):c=s(l=a,u=o,e);return{x0:n,x1:l,y0:i,y1:u}}(n,e.area)),"start"===o?(r=n.x0,a=n.y0):"end"===o?(r=n.x1,a=n.y1):(r=(n.x0+n.x1)/2,a=(n.y0+n.y1)/2),function(t,e,r,a,o){switch(o){case"center":r=a=0;break;case"bottom":r=0,a=1;break;case"right":r=1,a=0;break;case"left":r=-1,a=0;break;case"top":r=0,a=-1;break;case"start":r=-r,a=-a;break;case"end":break;default:o*=Math.PI/180,r=Math.cos(o),a=Math.sin(o)}return{x:t,y:e,vx:r,vy:a}}(r,a,t.vx,t.vy,e.align)}var d=function(t,e){var r=(t.startAngle+t.endAngle)/2,a=Math.cos(r),o=Math.sin(r),n=t.innerRadius,i=t.outerRadius;return u({x0:t.x+a*n,y0:t.y+o*n,x1:t.x+a*i,y1:t.y+o*i,vx:a,vy:o},e)},c=function(t,e){var r=l(t,e.origin),a=r.x*t.options.radius,o=r.y*t.options.radius;return u({x0:t.x-a,y0:t.y-o,x1:t.x+a,y1:t.y+o,vx:r.x,vy:r.y},e)},h=function(t,e){var r=l(t,e.origin),a=t.x,o=t.y,n=0,i=0;return t.horizontal?(a=Math.min(t.x,t.base),n=Math.abs(t.base-t.x)):(o=Math.min(t.y,t.base),i=Math.abs(t.base-t.y)),u({x0:a,y0:o+i,x1:a+n,y1:o,vx:r.x,vy:r.y},e)},f=function(t,e){var r=l(t,e.origin);return u({x0:t.x,y0:t.y,x1:t.x+(t.width||0),y1:t.y+(t.height||0),vx:r.x,vy:r.y},e)},x=function(t){return Math.round(t*r)/r};function y(t,e){var r=e.chart.getDatasetMeta(e.datasetIndex).vScale;if(!r)return null;if(void 0!==r.xCenter&&void 0!==r.yCenter)return{x:r.xCenter,y:r.yCenter};var a=r.getBasePixel();return t.horizontal?{x:a,y:null}:{x:null,y:a}}function v(t,e,r){var a=r.backgroundColor,o=r.borderColor,n=r.borderWidth;(a||o&&n)&&(t.beginPath(),function(t,e,r,a,o,n){var i=Math.PI/2;if(n){var l=Math.min(n,o/2,a/2),s=e+l,u=r+l,d=e+a-l,c=r+o-l;t.moveTo(e,u),s<d&&u<c?(t.arc(s,u,l,-Math.PI,-i),t.arc(d,u,l,-i,0),t.arc(d,c,l,0,i),t.arc(s,c,l,i,Math.PI)):s<d?(t.moveTo(s,r),t.arc(d,u,l,-i,i),t.arc(s,u,l,i,Math.PI+i)):u<c?(t.arc(s,u,l,-Math.PI,0),t.arc(s,c,l,0,Math.PI)):t.arc(s,u,l,-Math.PI,Math.PI),t.closePath(),t.moveTo(e,r)}else t.rect(e,r,a,o)}(t,x(e.x)+n/2,x(e.y)+n/2,x(e.w)-n,x(e.h)-n,r.borderRadius),t.closePath(),a&&(t.fillStyle=a,t.fill()),o&&n&&(t.strokeStyle=o,t.lineWidth=n,t.lineJoin="miter",t.stroke()))}function b(t,e,r){var a=t.shadowBlur,o=r.stroked,n=x(r.x),i=x(r.y),l=x(r.w);o&&t.strokeText(e,n,i,l),r.filled&&(a&&o&&(t.shadowBlur=0),t.fillText(e,n,i,l),a&&o&&(t.shadowBlur=a))}var _=function(t,e,r,a){var o=this;o._config=t,o._index=a,o._model=null,o._rects=null,o._ctx=e,o._el=r};t.merge(_.prototype,{_modelize:function(r,a,n,i){var l,s=this,u=s._index,x=t.toFont(t.resolve([n.font,{}],i,u)),v=t.resolve([n.color,e.defaults.color],i,u);return{align:t.resolve([n.align,"center"],i,u),anchor:t.resolve([n.anchor,"center"],i,u),area:i.chart.chartArea,backgroundColor:t.resolve([n.backgroundColor,null],i,u),borderColor:t.resolve([n.borderColor,null],i,u),borderRadius:t.resolve([n.borderRadius,0],i,u),borderWidth:t.resolve([n.borderWidth,0],i,u),clamp:t.resolve([n.clamp,!1],i,u),clip:t.resolve([n.clip,!1],i,u),color:v,display:r,font:x,lines:a,offset:t.resolve([n.offset,4],i,u),opacity:t.resolve([n.opacity,1],i,u),origin:y(s._el,i),padding:t.toPadding(t.resolve([n.padding,4],i,u)),positioner:(l=s._el,l instanceof e.ArcElement?d:l instanceof e.PointElement?c:l instanceof e.BarElement?h:f),rotation:t.resolve([n.rotation,0],i,u)*(Math.PI/180),size:o(s._ctx,a,x),textAlign:t.resolve([n.textAlign,"start"],i,u),textShadowBlur:t.resolve([n.textShadowBlur,0],i,u),textShadowColor:t.resolve([n.textShadowColor,v],i,u),textStrokeColor:t.resolve([n.textStrokeColor,v],i,u),textStrokeWidth:t.resolve([n.textStrokeWidth,0],i,u)}},update:function(e){var r,o,n,i=this,l=null,s=null,u=i._index,d=i._config,c=t.resolve([d.display,!0],e,u);c&&(r=e.dataset.data[u],o=t.valueOrDefault(t.callback(d.formatter,[r,e]),r),(n=t.isNullOrUndef(o)?[]:a(o)).length&&(s=function(t){var e=t.borderWidth||0,r=t.padding,a=t.size.height,o=t.size.width,n=-o/2,i=-a/2;return{frame:{x:n-r.left-e,y:i-r.top-e,w:o+r.width+2*e,h:a+r.height+2*e},text:{x:n,y:i,w:o,h:a}}}(l=i._modelize(c,n,d,e)))),i._model=l,i._rects=s},geometry:function(){return this._rects?this._rects.frame:{}},rotation:function(){return this._model?this._model.rotation:0},visible:function(){return this._model&&this._model.opacity},model:function(){return this._model},draw:function(t,e){var r,a=t.ctx,o=this._model,i=this._rects;this.visible()&&(a.save(),o.clip&&(r=o.area,a.beginPath(),a.rect(r.left,r.top,r.right-r.left,r.bottom-r.top),a.clip()),a.globalAlpha=n(0,o.opacity,1),a.translate(x(e.x),x(e.y)),a.rotate(o.rotation),v(a,i.frame,o),function(t,e,r,a){var o,n=a.textAlign,i=a.color,l=!!i,s=a.font,u=e.length,d=a.textStrokeColor,c=a.textStrokeWidth,h=d&&c;if(u&&(l||h))for(r=function(t,e,r){var a=r.lineHeight,o=t.w,n=t.x;return"center"===e?n+=o/2:"end"!==e&&"right"!==e||(n+=o),{h:a,w:o,x:n,y:t.y+a/2}}(r,n,s),t.font=s.string,t.textAlign=n,t.textBaseline="middle",t.shadowBlur=a.textShadowBlur,t.shadowColor=a.textShadowColor,l&&(t.fillStyle=i),h&&(t.lineJoin="round",t.lineWidth=c,t.strokeStyle=d),o=0,u=e.length;o<u;++o)b(t,e[o],{stroked:h,filled:l,w:r.w,x:r.x,y:r.y+r.h*o})}(a,o.lines,i.text,o),a.restore())}});var p=Number.MIN_SAFE_INTEGER||-9007199254740991,g=Number.MAX_SAFE_INTEGER||9007199254740991;function m(t,e,r){var a=Math.cos(r),o=Math.sin(r),n=e.x,i=e.y;return{x:n+a*(t.x-n)-o*(t.y-i),y:i+o*(t.x-n)+a*(t.y-i)}}function w(t,e){var r,a,o,n,i,l=g,s=p,u=e.origin;for(r=0;r<t.length;++r)o=(a=t[r]).x-u.x,n=a.y-u.y,i=e.vx*o+e.vy*n,l=Math.min(l,i),s=Math.max(s,i);return{min:l,max:s}}function M(t,e){var r=e.x-t.x,a=e.y-t.y,o=Math.sqrt(r*r+a*a);return{vx:(e.x-t.x)/o,vy:(e.y-t.y)/o,origin:t,ln:o}}var k=function(){this._rotation=0,this._rect={x:0,y:0,w:0,h:0}};function $(t,e,r){var a=e.positioner(t,e),o=a.vx,n=a.vy;if(!o&&!n)return{x:a.x,y:a.y};var i=r.w,l=r.h,s=e.rotation,u=Math.abs(i/2*Math.cos(s))+Math.abs(l/2*Math.sin(s)),d=Math.abs(i/2*Math.sin(s))+Math.abs(l/2*Math.cos(s)),c=1/Math.max(Math.abs(o),Math.abs(n));return u*=o*c,d*=n*c,u+=e.offset*o,d+=e.offset*n,{x:a.x+u,y:a.y+d}}t.merge(k.prototype,{center:function(){var t=this._rect;return{x:t.x+t.w/2,y:t.y+t.h/2}},update:function(t,e,r){this._rotation=r,this._rect={x:e.x+t.x,y:e.y+t.y,w:e.w,h:e.h}},contains:function(t){var e=this,r=e._rect;return!((t=m(t,e.center(),-e._rotation)).x<r.x-1||t.y<r.y-1||t.x>r.x+r.w+2||t.y>r.y+r.h+2)},intersects:function(t){var e,r,a,o=this._points(),n=t._points(),i=[M(o[0],o[1]),M(o[0],o[3])];for(this._rotation!==t._rotation&&i.push(M(n[0],n[1]),M(n[0],n[3])),e=0;e<i.length;++e)if(r=w(o,i[e]),a=w(n,i[e]),r.max<a.min||a.max<r.min)return!1;return!0},_points:function(){var t=this,e=t._rect,r=t._rotation,a=t.center();return[m({x:e.x,y:e.y},a,r),m({x:e.x+e.w,y:e.y},a,r),m({x:e.x+e.w,y:e.y+e.h},a,r),m({x:e.x,y:e.y+e.h},a,r)]}});var C={prepare:function(t){var e,r,a,o,n,i=[];for(e=0,a=t.length;e<a;++e)for(r=0,o=t[e].length;r<o;++r)n=t[e][r],i.push(n),n.$layout={_box:new k,_hidable:!1,_visible:!0,_set:e,_idx:n._index};return i.sort((function(t,e){var r=t.$layout,a=e.$layout;return r._idx===a._idx?a._set-r._set:a._idx-r._idx})),this.update(i),i},update:function(t){var e,r,a,o,n,i=!1;for(e=0,r=t.length;e<r;++e)o=(a=t[e]).model(),(n=a.$layout)._hidable=o&&"auto"===o.display,n._visible=a.visible(),i|=n._hidable;i&&function(t){var e,r,a,o,n,i,l;for(e=0,r=t.length;e<r;++e)(o=(a=t[e]).$layout)._visible&&(l=new Proxy(a._el,{get:(t,e)=>t.getProps([e],!0)[e]}),n=a.geometry(),i=$(l,a.model(),n),o._box.update(i,n,a.rotation()));(function(t,e){var r,a,o,n;for(r=t.length-1;r>=0;--r)for(o=t[r].$layout,a=r-1;a>=0&&o._visible;--a)(n=t[a].$layout)._visible&&o._box.intersects(n._box)&&e(o,n)})(t,(function(t,e){var r=t._hidable,a=e._hidable;r&&a||a?e._visible=!1:r&&(t._visible=!1)}))}(t)},lookup:function(t,e){var r,a;for(r=t.length-1;r>=0;--r)if((a=t[r].$layout)&&a._visible&&a._box.contains(e))return t[r];return null},draw:function(t,e){var r,a,o,n,i,l;for(r=0,a=e.length;r<a;++r)(n=(o=e[r]).$layout)._visible&&(i=o.geometry(),l=$(o._el,o.model(),i),n._box.update(l,i,o.rotation()),o.draw(t,l))}},P="$default";function S(e,r,a,o){if(r){var n,i=a.$context,l=a.$groups;r[l._set]&&(n=r[l._set][l._key])&&!0===t.callback(n,[i,o])&&(e.$datalabels._dirty=!0,a.update(i))}}function I(t,e){var r,a,o=t.$datalabels,n=o._listeners;if(n.enter||n.leave){if("mousemove"===e.type)a=C.lookup(o._labels,e);else if("mouseout"!==e.type)return;r=o._hovered,o._hovered=a,function(t,e,r,a,o){var n,i;(r||a)&&(r?a?r!==a&&(i=n=!0):i=!0:n=!0,i&&S(t,e.leave,r,o),n&&S(t,e.enter,a,o))}(t,n,r,a,e)}}return{id:"datalabels",defaults:{align:"center",anchor:"center",backgroundColor:null,borderColor:null,borderRadius:0,borderWidth:0,clamp:!1,clip:!1,color:void 0,display:!0,font:{family:void 0,lineHeight:1.2,size:void 0,style:void 0,weight:null},formatter:function(e){if(t.isNullOrUndef(e))return null;var r,a,o,n=e;if(t.isObject(e))if(t.isNullOrUndef(e.label))if(t.isNullOrUndef(e.r))for(n="",o=0,a=(r=Object.keys(e)).length;o<a;++o)n+=(0!==o?", ":"")+r[o]+": "+e[r[o]];else n=e.r;else n=e.label;return""+n},labels:void 0,listeners:{},offset:4,opacity:1,padding:{top:4,right:4,bottom:4,left:4},rotation:0,textAlign:"start",textStrokeColor:void 0,textStrokeWidth:0,textShadowBlur:0,textShadowColor:void 0},beforeInit:function(t){t.$datalabels={_actives:[]}},beforeUpdate:function(t){var e=t.$datalabels;e._listened=!1,e._listeners={},e._datasets=[],e._labels=[]},afterDatasetUpdate:function(e,r,a){var o,n,i,l,s,u,d,c,h=r.index,f=e.$datalabels,x=f._datasets[h]=[],y=e.isDatasetVisible(h),v=e.data.datasets[h],b=function(e,r){var a,o,n,i=e.datalabels,l=[];return!1===i?null:(!0===i&&(i={}),r=t.merge({},[r,i]),o=r.labels||{},n=Object.keys(o),delete r.labels,n.length?n.forEach((function(e){o[e]&&l.push(t.merge({},[r,o[e],{_key:e}]))})):l.push(r),a=l.reduce((function(e,r){return t.each(r.listeners||{},(function(t,a){e[a]=e[a]||{},e[a][r._key||P]=t})),delete r.listeners,e}),{}),{labels:l,listeners:a})}(v,a),p=r.meta.data||[],g=e.ctx;for(g.save(),o=0,i=p.length;o<i;++o)if((d=p[o]).$datalabels=[],y&&d&&e.getDataVisibility(o)&&!d.skip)for(n=0,l=b.labels.length;n<l;++n)u=(s=b.labels[n])._key,(c=new _(s,g,d,o)).$groups={_set:h,_key:u||P},c.$context={active:!1,chart:e,dataIndex:o,dataset:v,datasetIndex:h},c.update(c.$context),d.$datalabels.push(c),x.push(c);g.restore(),t.merge(f._listeners,b.listeners,{merger:function(t,e,a){e[t]=e[t]||{},e[t][r.index]=a[t],f._listened=!0}})},afterUpdate:function(t){t.$datalabels._labels=C.prepare(t.$datalabels._datasets)},afterDatasetsDraw:function(t){C.draw(t,t.$datalabels._labels)},beforeEvent:function(t,e){if(t.$datalabels._listened){var r=e.event;switch(r.type){case"mousemove":case"mouseout":I(t,r);break;case"click":!function(t,e){var r=t.$datalabels,a=r._listeners.click,o=a&&C.lookup(r._labels,e);o&&S(t,a,o,e)}(t,r)}}},afterEvent:function(t){var e,r,a,o,n,l,s,u=t.$datalabels,d=u._actives,c=u._actives=t.getActiveElements(),h=i(d,c);for(e=0,r=h.length;e<r;++e)if((n=h[e])[1])for(a=0,o=(s=n[0].element.$datalabels||[]).length;a<o;++a)(l=s[a]).$context.active=1===n[1],l.update(l.$context);(u._dirty||h.length)&&(C.update(u._labels),t.render()),delete u._dirty}}}));
+
+</script>
+<script>
 /** @license
  *
  * jsPDF - PDF Document creation from JavaScript
@@ -3183,6 +3193,10 @@ body.carte-page {
                                 <canvas id="statsChart" height="200"></canvas>
                             </div>
                         </div>
+                        <div class="chart-wrapper">
+                            <h3 class="analysis-heading">Communes basculées par BO (destination)</h3>
+                            <canvas id="statsChartMoves" height="180"></canvas>
+                        </div>
                         <div class="analysis-table-wrap" id="boSummaryWrap"></div>
                     </section>
 
@@ -5534,6 +5548,12 @@ function pickDefaultMetricColumn(cols) {
 }
 window.pickDefaultMetricColumn = pickDefaultMetricColumn;
 
+// Colonnes « moyenne » de chantiers : masquées par défaut (sélecteur d'indicateur et graphiques).
+function isMoyenneColumn(col) {
+    return /moy/i.test(String(col));
+}
+window.isMoyenneColumn = isMoyenneColumn;
+
 function mergeChantiersIntoCommunes() {
     if (!AppState.communesData || !Array.isArray(AppState.chantierData)) return;
 
@@ -5982,7 +6002,12 @@ window.importScenario = handleGeoJSONFileImport;
 
 let sidebarStatsChart = null;
 let sidebarStatsChartBefore = null;
+let sidebarStatsChartMoves = null;
 let chartStackedMode = false;
+
+if (typeof Chart !== "undefined" && window.ChartDataLabels) {
+    Chart.register(window.ChartDataLabels);
+}
 
 function showSidebarToast(message, duration = 3200) {
     const toast = document.getElementById("toastBanner");
@@ -6427,9 +6452,10 @@ function updateStatsPanelAndChart() {
         `;
     }
 
-    const metricCols = typeof window.getChantierMetricColumns === "function"
+    // Les moyennes de chantiers ne sont pas affichées par défaut dans les graphiques.
+    const metricCols = (typeof window.getChantierMetricColumns === "function"
         ? window.getChantierMetricColumns()
-        : [];
+        : []).filter(col => !(typeof window.isMoyenneColumn === "function" && window.isMoyenneColumn(col)));
 
     if (!AppState.chantierData || metricCols.length === 0) {
         if (sidebarStatsChart) {
@@ -6439,6 +6465,10 @@ function updateStatsPanelAndChart() {
         if (sidebarStatsChartBefore) {
             sidebarStatsChartBefore.destroy();
             sidebarStatsChartBefore = null;
+        }
+        if (sidebarStatsChartMoves) {
+            sidebarStatsChartMoves.destroy();
+            sidebarStatsChartMoves = null;
         }
         return;
     }
@@ -6491,6 +6521,13 @@ function updateStatsPanelAndChart() {
                             boxWidth: 12,
                             font: { size: 10 }
                         }
+                    },
+                    datalabels: {
+                        anchor: "end",
+                        align: "top",
+                        color: "#cbd5e1",
+                        font: { size: 9 },
+                        formatter: value => value
                     }
                 },
                 scales: {
@@ -6522,6 +6559,58 @@ function updateStatsPanelAndChart() {
     const canvasBefore = document.getElementById("statsChartBefore");
     sidebarStatsChartBefore = buildBarChart(canvasBefore, statsByKey.before);
     sidebarStatsChart = buildBarChart(canvas, statsByKey.after);
+
+    // Histogramme des communes basculées, par BO de destination.
+    if (sidebarStatsChartMoves) {
+        sidebarStatsChartMoves.destroy();
+        sidebarStatsChartMoves = null;
+    }
+    const canvasMoves = document.getElementById("statsChartMoves");
+    if (canvasMoves && typeof Chart !== "undefined") {
+        const movesByBO = {};
+        visibleFeatures.forEach(feature => {
+            const p = feature.properties || {};
+            if (p.originalBO && p.bo && p.bo !== p.originalBO) {
+                movesByBO[p.bo] = (movesByBO[p.bo] || 0) + 1;
+            }
+        });
+        const moveLabels = Object.keys(movesByBO).sort((a, b) => a.localeCompare(b, "fr"));
+        if (moveLabels.length) {
+            const availableWidth = canvasMoves.parentElement ? canvasMoves.parentElement.clientWidth : 0;
+            canvasMoves.width = Math.max(moveLabels.length * 60, 240, availableWidth - 8);
+            canvasMoves.height = 180;
+            sidebarStatsChartMoves = new Chart(canvasMoves.getContext("2d"), {
+                type: "bar",
+                data: {
+                    labels: moveLabels,
+                    datasets: [{
+                        label: "Communes basculées",
+                        data: moveLabels.map(bo => movesByBO[bo]),
+                        backgroundColor: moveLabels.map(bo => (AppState.boColors && AppState.boColors[bo]) || "#38bdf8"),
+                        borderRadius: 4
+                    }]
+                },
+                options: {
+                    responsive: false,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false },
+                        datalabels: {
+                            anchor: "end",
+                            align: "top",
+                            color: "#cbd5e1",
+                            font: { size: 9 },
+                            formatter: value => value
+                        }
+                    },
+                    scales: {
+                        x: { ticks: { color: "#94a3b8", font: { size: 10 } }, grid: { color: "rgba(148,163,184,0.12)" } },
+                        y: { beginAtZero: true, ticks: { color: "#94a3b8", font: { size: 10 }, precision: 0 }, grid: { color: "rgba(148,163,184,0.12)" } }
+                    }
+                }
+            });
+        }
+    }
 }
 
 function renderSelectedCommunesList() {
@@ -7462,21 +7551,28 @@ window._importDialogs = [];
         return new Promise(resolve => setTimeout(resolve, ms));
     }
 
-    async function captureMapImage() {
-        const el = document.getElementById("map");
-        if (!el || typeof html2canvas === "undefined") throw new Error("html2canvas non disponible.");
-        const canvas = await html2canvas(el, {
-            useCORS: true,
-            backgroundColor: "#0f172a",
-            scale: 1.5,
-            logging: false
-        });
-        return { dataUrl: canvas.toDataURL("image/png"), width: canvas.width, height: canvas.height };
-    }
+    // Rendu vectoriel de la carte sur un canvas (deterministe, sans dépendance aux tuiles :
+    // évite les captures noires et allège le PDF). useOriginal=true affiche les BO d'origine.
+    function renderMapCanvas(useOriginal, bounds) {
+        const W = 1400;
+        const H = 980;
+        const canvas = document.createElement("canvas");
+        canvas.width = W;
+        canvas.height = H;
+        const ctx = canvas.getContext("2d");
+        ctx.fillStyle = "#0f172a";
+        ctx.fillRect(0, 0, W, H);
 
-    // Exécute fn avec les communes affichées dans l'état demandé (true = BO d'origine),
-    // puis restaure l'état courant.
-    async function withState(useOriginal, fn) {
+        const minLng = bounds.getWest();
+        const maxLng = bounds.getEast();
+        const minLat = bounds.getSouth();
+        const maxLat = bounds.getNorth();
+        const pad = 34;
+        const cosLat = Math.cos(((minLat + maxLat) / 2) * Math.PI / 180);
+        const sx = (W - 2 * pad) / Math.max(1e-9, (maxLng - minLng) * cosLat);
+        const sy = (H - 2 * pad) / Math.max(1e-9, maxLat - minLat);
+        const project = (lng, lat) => [pad + (lng - minLng) * cosLat * sx, H - (pad + (lat - minLat) * sy)];
+
         const features = AppState.communesData.features;
         const saved = features.map(f => (f.properties || {}).bo);
         if (useOriginal) {
@@ -7485,15 +7581,40 @@ window._importDialogs = [];
                 p.bo = p.originalBO || p.bo;
             });
         }
-        if (typeof updateMapStyles === "function") updateMapStyles({ refreshIncidents: true });
-        await wait(400);
-        try {
-            return await fn();
-        } finally {
-            features.forEach((f, i) => { if (f.properties) f.properties.bo = saved[i]; });
-            if (typeof updateMapStyles === "function") updateMapStyles({ refreshIncidents: true });
-            await wait(200);
-        }
+
+        features.forEach(feature => {
+            if (!feature.geometry) return;
+            const style = typeof getCommuneStyle === "function" ? getCommuneStyle(feature) : { fillColor: "#334155", color: "#64748b", weight: 1, fillOpacity: 0.8 };
+            const polys = feature.geometry.type === "Polygon"
+                ? [feature.geometry.coordinates]
+                : feature.geometry.coordinates;
+            ctx.beginPath();
+            polys.forEach(poly => {
+                poly.forEach(ring => {
+                    ring.forEach((pt, i) => {
+                        const [x, y] = project(pt[0], pt[1]);
+                        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+                    });
+                });
+            });
+            ctx.closePath();
+            ctx.globalAlpha = style.fillOpacity ?? 0.85;
+            ctx.fillStyle = style.fillColor || "#334155";
+            ctx.fill();
+            ctx.globalAlpha = 1;
+            ctx.strokeStyle = style.color || "#64748b";
+            ctx.lineWidth = Math.max(1, (style.weight || 2) * 0.7);
+            ctx.stroke();
+        });
+
+        features.forEach((f, i) => { if (f.properties) f.properties.bo = saved[i]; });
+        return canvas;
+    }
+
+    function captureMap(useOriginal, bounds) {
+        const canvas = renderMapCanvas(useOriginal, bounds);
+        // JPEG qualité 0.8 : drastiquement plus léger que le PNG pour les fonds de carte.
+        return { dataUrl: canvas.toDataURL("image/jpeg", 0.8), width: canvas.width, height: canvas.height };
     }
 
     function boundsForBO(bo, useOriginal) {
@@ -7510,6 +7631,32 @@ window._importDialogs = [];
             } catch (err) { /* géométrie invalide ignorée */ }
         });
         return bounds.isValid() ? bounds : null;
+    }
+
+    function allCommunesBounds() {
+        const bounds = L.latLngBounds([]);
+        AppState.communesData.features.forEach(feature => {
+            if (!feature.geometry) return;
+            try {
+                const bb = turf.bbox(feature);
+                bounds.extend([bb[1], bb[0]]);
+                bounds.extend([bb[3], bb[2]]);
+            } catch (err) { /* géométrie invalide ignorée */ }
+        });
+        return bounds.isValid() ? bounds : null;
+    }
+
+    function showProgressOverlay() {
+        const div = document.createElement("div");
+        div.id = "pdfProgressOverlay";
+        div.style.cssText = "position:fixed;inset:0;z-index:5000;background:rgba(2,6,23,0.72);display:flex;align-items:center;justify-content:center;";
+        div.innerHTML = `<div style="background:#0f172a;border:1px solid #334155;border-radius:12px;padding:22px 30px;text-align:center;color:#e2e8f0;font-size:14px;">
+            <div class="import-spinner" style="margin:0 auto 10px;"></div>
+            Génération du dossier PDF en cours…<br>
+            <small style="color:#94a3b8;">Cela prend environ 30 s.</small>
+        </div>`;
+        document.body.appendChild(div);
+        return div;
     }
 
     function addImageFit(doc, img, x, y, maxW, maxH) {
@@ -7540,12 +7687,12 @@ window._importDialogs = [];
     async function exportDossier() {
         const JsPDF = window.jspdf && window.jspdf.jsPDF;
         if (!JsPDF) throw new Error("jsPDF n'est pas disponible.");
-        if (typeof html2canvas === "undefined") throw new Error("html2canvas n'est pas disponible.");
         if (!AppState.communesData || !Array.isArray(AppState.communesData.features) || !AppState.communesData.features.length) {
             throw new Error("Aucune donnée de communes à exporter.");
         }
 
         const data = computeDossierData();
+        const overlay = showProgressOverlay();
         const doc = new JsPDF({ unit: "mm", format: "a4" });
         const pageW = doc.internal.pageSize.getWidth();
         const pageH = doc.internal.pageSize.getHeight();
@@ -7573,35 +7720,33 @@ window._importDialogs = [];
             addImageFit(doc, imgA, margin + half + 6, 56, half, 70);
         }
 
-        // Cartes globales avant / après
+        // Cartes globales avant / après (rendu vectoriel, JPEG)
         doc.addPage();
         doc.setFontSize(14);
         doc.text("Carte globale", margin, 18);
-        const imgAfter = await withState(false, captureMapImage);
-        const imgBefore = await withState(true, captureMapImage);
+        const globalBounds = allCommunesBounds();
+        const imgAfter = globalBounds ? captureMap(false, globalBounds) : null;
+        const imgBefore = globalBounds ? captureMap(true, globalBounds) : null;
         doc.setFontSize(11);
-        doc.text("État initial", margin, 28);
-        let y = 32 + addImageFit(doc, imgBefore, margin, 32, contentW, pageH - 40 - 32);
-        doc.text("État modifié", margin, y + 6);
-        addImageFit(doc, imgAfter, margin, y + 10, contentW, pageH - (y + 10) - margin);
+        if (imgBefore && imgAfter) {
+            doc.text("État initial", margin, 28);
+            const y = 32 + addImageFit(doc, imgBefore, margin, 32, contentW, pageH - 40 - 32);
+            doc.text("État modifié", margin, y + 6);
+            addImageFit(doc, imgAfter, margin, y + 10, contentW, pageH - (y + 10) - margin);
+        }
 
-        // Cartes par BO avant/après
+        // Cartes par BO avant/après — uniquement les BO cochées (visibles)
         const bos = Array.from(new Set([...Object.keys(data.communesBefore), ...Object.keys(data.communesAfter)]))
-            .filter(bo => bo !== none)
+            .filter(bo => bo !== none && AppState.visibleBOs && AppState.visibleBOs.has(bo))
             .sort((a, b) => a.localeCompare(b, "fr"));
-        const map = typeof initMap === "function" ? initMap() : null;
         for (const bo of bos) {
             const bBefore = boundsForBO(bo, true);
             const bAfter = boundsForBO(bo, false);
             if (!bBefore && !bAfter) continue;
             const bounds = L.latLngBounds([]);
             [bBefore, bAfter].forEach(b => { if (b) bounds.extend(b); });
-            if (map) {
-                map.fitBounds(bounds, { padding: [30, 30], maxZoom: 13 });
-                await wait(450);
-            }
-            const imgB = await withState(true, captureMapImage);
-            const imgA = await withState(false, captureMapImage);
+            const imgB = captureMap(true, bounds);
+            const imgA = captureMap(false, bounds);
             doc.addPage();
             doc.setFontSize(14);
             doc.text(`BO : ${bo}`, margin, 18);
@@ -7647,6 +7792,7 @@ window._importDialogs = [];
 
         const depSuffix = AppState.deptCode ? `_${AppState.deptCode}` : "";
         doc.save(`dossier_cartobasop${depSuffix}.pdf`);
+        if (overlay && overlay.parentNode) overlay.parentNode.removeChild(overlay);
         return data.moves.length;
     }
 
@@ -7812,7 +7958,9 @@ function refreshMetricSelect() {
     }
 
     selectEl.disabled = false;
-    metricCols.forEach(col => {
+    // Les moyennes de chantiers ne sont pas affichées par défaut.
+    const selectableCols = metricCols.filter(col => !(typeof isMoyenneColumn === "function" && isMoyenneColumn(col)));
+    selectableCols.forEach(col => {
         const opt = document.createElement("option");
         opt.value = col;
         opt.textContent = col;
@@ -8380,6 +8528,8 @@ function bindSidebarAndImportEvents() {
             showSidebarToast(err.message || "Export PDF impossible.");
         } finally {
             exportPdfBtn.disabled = false;
+            const overlay = document.getElementById("pdfProgressOverlay");
+            if (overlay) overlay.remove();
         }
     });
 

@@ -56,21 +56,28 @@
         return new Promise(resolve => setTimeout(resolve, ms));
     }
 
-    async function captureMapImage() {
-        const el = document.getElementById("map");
-        if (!el || typeof html2canvas === "undefined") throw new Error("html2canvas non disponible.");
-        const canvas = await html2canvas(el, {
-            useCORS: true,
-            backgroundColor: "#0f172a",
-            scale: 1.5,
-            logging: false
-        });
-        return { dataUrl: canvas.toDataURL("image/png"), width: canvas.width, height: canvas.height };
-    }
+    // Rendu vectoriel de la carte sur un canvas (deterministe, sans dépendance aux tuiles :
+    // évite les captures noires et allège le PDF). useOriginal=true affiche les BO d'origine.
+    function renderMapCanvas(useOriginal, bounds) {
+        const W = 1400;
+        const H = 980;
+        const canvas = document.createElement("canvas");
+        canvas.width = W;
+        canvas.height = H;
+        const ctx = canvas.getContext("2d");
+        ctx.fillStyle = "#0f172a";
+        ctx.fillRect(0, 0, W, H);
 
-    // Exécute fn avec les communes affichées dans l'état demandé (true = BO d'origine),
-    // puis restaure l'état courant.
-    async function withState(useOriginal, fn) {
+        const minLng = bounds.getWest();
+        const maxLng = bounds.getEast();
+        const minLat = bounds.getSouth();
+        const maxLat = bounds.getNorth();
+        const pad = 34;
+        const cosLat = Math.cos(((minLat + maxLat) / 2) * Math.PI / 180);
+        const sx = (W - 2 * pad) / Math.max(1e-9, (maxLng - minLng) * cosLat);
+        const sy = (H - 2 * pad) / Math.max(1e-9, maxLat - minLat);
+        const project = (lng, lat) => [pad + (lng - minLng) * cosLat * sx, H - (pad + (lat - minLat) * sy)];
+
         const features = AppState.communesData.features;
         const saved = features.map(f => (f.properties || {}).bo);
         if (useOriginal) {
@@ -79,15 +86,40 @@
                 p.bo = p.originalBO || p.bo;
             });
         }
-        if (typeof updateMapStyles === "function") updateMapStyles({ refreshIncidents: true });
-        await wait(400);
-        try {
-            return await fn();
-        } finally {
-            features.forEach((f, i) => { if (f.properties) f.properties.bo = saved[i]; });
-            if (typeof updateMapStyles === "function") updateMapStyles({ refreshIncidents: true });
-            await wait(200);
-        }
+
+        features.forEach(feature => {
+            if (!feature.geometry) return;
+            const style = typeof getCommuneStyle === "function" ? getCommuneStyle(feature) : { fillColor: "#334155", color: "#64748b", weight: 1, fillOpacity: 0.8 };
+            const polys = feature.geometry.type === "Polygon"
+                ? [feature.geometry.coordinates]
+                : feature.geometry.coordinates;
+            ctx.beginPath();
+            polys.forEach(poly => {
+                poly.forEach(ring => {
+                    ring.forEach((pt, i) => {
+                        const [x, y] = project(pt[0], pt[1]);
+                        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+                    });
+                });
+            });
+            ctx.closePath();
+            ctx.globalAlpha = style.fillOpacity ?? 0.85;
+            ctx.fillStyle = style.fillColor || "#334155";
+            ctx.fill();
+            ctx.globalAlpha = 1;
+            ctx.strokeStyle = style.color || "#64748b";
+            ctx.lineWidth = Math.max(1, (style.weight || 2) * 0.7);
+            ctx.stroke();
+        });
+
+        features.forEach((f, i) => { if (f.properties) f.properties.bo = saved[i]; });
+        return canvas;
+    }
+
+    function captureMap(useOriginal, bounds) {
+        const canvas = renderMapCanvas(useOriginal, bounds);
+        // JPEG qualité 0.8 : drastiquement plus léger que le PNG pour les fonds de carte.
+        return { dataUrl: canvas.toDataURL("image/jpeg", 0.8), width: canvas.width, height: canvas.height };
     }
 
     function boundsForBO(bo, useOriginal) {
@@ -104,6 +136,32 @@
             } catch (err) { /* géométrie invalide ignorée */ }
         });
         return bounds.isValid() ? bounds : null;
+    }
+
+    function allCommunesBounds() {
+        const bounds = L.latLngBounds([]);
+        AppState.communesData.features.forEach(feature => {
+            if (!feature.geometry) return;
+            try {
+                const bb = turf.bbox(feature);
+                bounds.extend([bb[1], bb[0]]);
+                bounds.extend([bb[3], bb[2]]);
+            } catch (err) { /* géométrie invalide ignorée */ }
+        });
+        return bounds.isValid() ? bounds : null;
+    }
+
+    function showProgressOverlay() {
+        const div = document.createElement("div");
+        div.id = "pdfProgressOverlay";
+        div.style.cssText = "position:fixed;inset:0;z-index:5000;background:rgba(2,6,23,0.72);display:flex;align-items:center;justify-content:center;";
+        div.innerHTML = `<div style="background:#0f172a;border:1px solid #334155;border-radius:12px;padding:22px 30px;text-align:center;color:#e2e8f0;font-size:14px;">
+            <div class="import-spinner" style="margin:0 auto 10px;"></div>
+            Génération du dossier PDF en cours…<br>
+            <small style="color:#94a3b8;">Cela prend environ 30 s.</small>
+        </div>`;
+        document.body.appendChild(div);
+        return div;
     }
 
     function addImageFit(doc, img, x, y, maxW, maxH) {
@@ -134,12 +192,12 @@
     async function exportDossier() {
         const JsPDF = window.jspdf && window.jspdf.jsPDF;
         if (!JsPDF) throw new Error("jsPDF n'est pas disponible.");
-        if (typeof html2canvas === "undefined") throw new Error("html2canvas n'est pas disponible.");
         if (!AppState.communesData || !Array.isArray(AppState.communesData.features) || !AppState.communesData.features.length) {
             throw new Error("Aucune donnée de communes à exporter.");
         }
 
         const data = computeDossierData();
+        const overlay = showProgressOverlay();
         const doc = new JsPDF({ unit: "mm", format: "a4" });
         const pageW = doc.internal.pageSize.getWidth();
         const pageH = doc.internal.pageSize.getHeight();
@@ -167,35 +225,33 @@
             addImageFit(doc, imgA, margin + half + 6, 56, half, 70);
         }
 
-        // Cartes globales avant / après
+        // Cartes globales avant / après (rendu vectoriel, JPEG)
         doc.addPage();
         doc.setFontSize(14);
         doc.text("Carte globale", margin, 18);
-        const imgAfter = await withState(false, captureMapImage);
-        const imgBefore = await withState(true, captureMapImage);
+        const globalBounds = allCommunesBounds();
+        const imgAfter = globalBounds ? captureMap(false, globalBounds) : null;
+        const imgBefore = globalBounds ? captureMap(true, globalBounds) : null;
         doc.setFontSize(11);
-        doc.text("État initial", margin, 28);
-        let y = 32 + addImageFit(doc, imgBefore, margin, 32, contentW, pageH - 40 - 32);
-        doc.text("État modifié", margin, y + 6);
-        addImageFit(doc, imgAfter, margin, y + 10, contentW, pageH - (y + 10) - margin);
+        if (imgBefore && imgAfter) {
+            doc.text("État initial", margin, 28);
+            const y = 32 + addImageFit(doc, imgBefore, margin, 32, contentW, pageH - 40 - 32);
+            doc.text("État modifié", margin, y + 6);
+            addImageFit(doc, imgAfter, margin, y + 10, contentW, pageH - (y + 10) - margin);
+        }
 
-        // Cartes par BO avant/après
+        // Cartes par BO avant/après — uniquement les BO cochées (visibles)
         const bos = Array.from(new Set([...Object.keys(data.communesBefore), ...Object.keys(data.communesAfter)]))
-            .filter(bo => bo !== none)
+            .filter(bo => bo !== none && AppState.visibleBOs && AppState.visibleBOs.has(bo))
             .sort((a, b) => a.localeCompare(b, "fr"));
-        const map = typeof initMap === "function" ? initMap() : null;
         for (const bo of bos) {
             const bBefore = boundsForBO(bo, true);
             const bAfter = boundsForBO(bo, false);
             if (!bBefore && !bAfter) continue;
             const bounds = L.latLngBounds([]);
             [bBefore, bAfter].forEach(b => { if (b) bounds.extend(b); });
-            if (map) {
-                map.fitBounds(bounds, { padding: [30, 30], maxZoom: 13 });
-                await wait(450);
-            }
-            const imgB = await withState(true, captureMapImage);
-            const imgA = await withState(false, captureMapImage);
+            const imgB = captureMap(true, bounds);
+            const imgA = captureMap(false, bounds);
             doc.addPage();
             doc.setFontSize(14);
             doc.text(`BO : ${bo}`, margin, 18);
@@ -241,6 +297,7 @@
 
         const depSuffix = AppState.deptCode ? `_${AppState.deptCode}` : "";
         doc.save(`dossier_cartobasop${depSuffix}.pdf`);
+        if (overlay && overlay.parentNode) overlay.parentNode.removeChild(overlay);
         return data.moves.length;
     }
 

@@ -17,6 +17,7 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/proj4js/2.9.2/proj4.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/@turf/turf@6/turf.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0/dist/chartjs-plugin-datalabels.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
@@ -285,6 +286,10 @@
                                 <h3 class="analysis-heading">État modifié</h3>
                                 <canvas id="statsChart" height="200"></canvas>
                             </div>
+                        </div>
+                        <div class="chart-wrapper">
+                            <h3 class="analysis-heading">Communes basculées par BO (destination)</h3>
+                            <canvas id="statsChartMoves" height="180"></canvas>
                         </div>
                         <div class="analysis-table-wrap" id="boSummaryWrap"></div>
                     </section>

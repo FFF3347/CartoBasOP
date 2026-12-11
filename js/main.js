@@ -154,7 +154,9 @@ function refreshMetricSelect() {
     }
 
     selectEl.disabled = false;
-    metricCols.forEach(col => {
+    // Les moyennes de chantiers ne sont pas affichées par défaut.
+    const selectableCols = metricCols.filter(col => !(typeof isMoyenneColumn === "function" && isMoyenneColumn(col)));
+    selectableCols.forEach(col => {
         const opt = document.createElement("option");
         opt.value = col;
         opt.textContent = col;
@@ -722,6 +724,8 @@ function bindSidebarAndImportEvents() {
             showSidebarToast(err.message || "Export PDF impossible.");
         } finally {
             exportPdfBtn.disabled = false;
+            const overlay = document.getElementById("pdfProgressOverlay");
+            if (overlay) overlay.remove();
         }
     });
 
