@@ -162,6 +162,14 @@ testName("computeDossierData: bascules + compteurs par BO avant/après", () => {
     assert.strictEqual(d.chantiersAfter["BO Lourdes"], 128);
 });
 
+testName("pickDefaultMetricColumn: année la plus récente, moyenne exclue", () => {
+    assert.strictEqual(pickDefaultMetricColumn(["2024", "2025", "2026 projeté"]), "2026 projeté");
+    assert.strictEqual(pickDefaultMetricColumn(["2024", "Moyenne 2024-2026", "2025"]), "2025");
+    assert.strictEqual(pickDefaultMetricColumn(["Moyenne", "2024"]), "2024");
+    assert.strictEqual(pickDefaultMetricColumn(["Volume", "Total"]), "Volume");
+    assert.strictEqual(pickDefaultMetricColumn([]), null);
+});
+
 testName("splitDeptCodes parses single and multiple departments", () => {
     assert.deepStrictEqual(splitDeptCodes("65"), ["65"]);
     assert.deepStrictEqual(splitDeptCodes("40, 64,31"), ["40", "64", "31"]);

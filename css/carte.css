@@ -772,6 +772,26 @@ body.carte-page {
     color: var(--text-primary);
 }
 
+/* Grip de redimensionnement des colonnes (bord droit des <th>) */
+.analysis-table th {
+    position: relative;
+}
+
+.analysis-table th::after {
+    content: "";
+    position: absolute;
+    right: 0;
+    top: 0;
+    bottom: 0;
+    width: 6px;
+    cursor: col-resize;
+    border-right: 2px solid transparent;
+}
+
+.analysis-table th:hover::after {
+    border-right-color: var(--accent-primary);
+}
+
 .analysis-empty {
     margin: 14px 0 0;
     padding: 14px;

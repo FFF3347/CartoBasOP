@@ -427,6 +427,34 @@
             if (event.key === "Escape" && isOpen()) close();
         });
 
+        // Redimensionnement des colonnes des tableaux d'analyse : drag sur le bord droit d'un <th>.
+        document.addEventListener("mousedown", event => {
+            const th = event.target instanceof Element ? event.target.closest("th") : null;
+            if (!th || !th.closest(".analysis-table")) return;
+            const rect = th.getBoundingClientRect();
+            if (event.clientX < rect.right - 7) return;
+            const table = th.closest("table");
+            const colIndex = Array.from(th.parentElement.children).indexOf(th);
+            const startX = event.clientX;
+            const startWidth = th.offsetWidth;
+            event.preventDefault();
+
+            const onMove = moveEvent => {
+                const width = Math.max(48, startWidth + moveEvent.clientX - startX);
+                th.style.width = `${width}px`;
+                table.querySelectorAll("tr").forEach(row => {
+                    const cell = row.children[colIndex];
+                    if (cell) cell.style.width = `${width}px`;
+                });
+            };
+            const onUp = () => {
+                document.removeEventListener("mousemove", onMove);
+                document.removeEventListener("mouseup", onUp);
+            };
+            document.addEventListener("mousemove", onMove);
+            document.addEventListener("mouseup", onUp);
+        });
+
         // Liste des bascules : voir la commune sur la carte, ou annuler sa bascule.
         const resultEl = byId("proposalResult");
         if (resultEl) {

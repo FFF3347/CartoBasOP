@@ -163,7 +163,10 @@ function refreshMetricSelect() {
     });
 
     if (!AppState.currentMetric) {
-        AppState.currentMetric = metricCols[0];
+        // Défaut : année la plus récente (hors moyenne) quand des colonnes d'années existent.
+        AppState.currentMetric = typeof pickDefaultMetricColumn === "function"
+            ? pickDefaultMetricColumn(metricCols)
+            : metricCols[0];
         selectEl.value = metricCols[0];
     }
 }
@@ -658,6 +661,10 @@ function bindSidebarAndImportEvents() {
 
     const exportPdfBtn = document.getElementById("exportPdfBtn");
     if (exportPdfBtn) exportPdfBtn.addEventListener("click", async () => {
+        if (!window.PDFExport || typeof window.PDFExport.exportDossier !== "function") {
+            showSidebarToast("Module d'export PDF indisponible dans cette version.");
+            return;
+        }
         exportPdfBtn.disabled = true;
         try {
             const count = await window.PDFExport.exportDossier();
