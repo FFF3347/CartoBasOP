@@ -3391,10 +3391,12 @@ body.col-resizing * {
     <table>
         <tr><th style="width:24%;">Outil</th><th>Utilisation pratique</th></tr>
         <tr><td><b>Commune &amp; Affectation BO</b></td><td>Clic sur une commune (ou recherche par nom / code INSEE) pour voir ses chiffres et changer sa BO. <b>Ctrl + clic</b> pour sélectionner plusieurs communes d'un coup.</td></tr>
-        <tr><td><b>Incidents</b></td><td>Points colorés <b>par année</b> sur la carte ; pop-up détaillé (BIE, date, départ HTA, régime, clients coupés). Sélecteur « Incidents affichés » : <b>Rien / 2025 / 2026 / Tout cumulé</b>.</td></tr>
+        <tr><td><b>Incidents</b></td><td>Points colorés <b>par année</b> sur la carte ; pop-up <b>« Incident HTA »</b> (BIE, date, départ HTA, régime, <b>siège</b>, <b>cause</b>, clients coupés, INSEE). Sélecteur « Incidents affichés » : <b>Rien / 2025 / 2026 / Tout cumulé</b>.</td></tr>
         <tr><td><b>Légende &amp; filtres</b></td><td>Filtrez par <b>tranches de volume de chantiers</b> et par BO ; bouton <b>« Écarter les BO »</b> pour séparer visuellement les périmètres.</td></tr>
         <tr><td><b>Indicateur affiché sur la carte</b></td><td><b>En bas de la barre latérale, avec la légende</b> : choisissez la <b>colonne de chantiers</b> à colorer sur la carte ; par défaut, l'<b>année la plus récente</b> est présélectionnée (hors colonne « moyenne ») ; la légende juste en dessous détaille les tranches de volume de chantiers correspondantes.</td></tr>
-        <tr><td><b>Synthèse</b></td><td>Onglet « Analyse » : graphique et tableau par BO (communes, écart, incidents), mis à jour en temps réel.</td></tr>
+        <tr><td><b>Synthèse (panneau « 📊 Analyse »)</b></td><td>Histogrammes <b>État initial / État modifié</b> (même échelle verticale) + <b>Variation par BO (après − avant)</b>, tableau par BO (communes, écart, incidents), mis à jour en temps réel. Panneau repliable (◀), rouvert via « 📊 Analyse » ; <b>largeurs des deux bandeaux réglables</b> (séparateurs à tirer) ; <b>colonnes des tableaux réglables</b> (tirer le bord droit d'un en-tête ; double-clic pour réinitialiser).</td></tr>
+        <tr><td><b>Mise en page</b></td><td>Les <b>3 sections</b> de la barre latérale (Données / Commune / Filtres &amp; Légendes) sont <b>repliables</b> (clic sur le titre).</td></tr>
+        <tr><td><b>Communes basculées</b></td><td>Une <b>étoile ★ + le nom</b> au centre de chaque commune basculée — visible sur la carte et dans le dossier PDF.</td></tr>
     </table>
 
     <h2>3 · Lancer l'étude automatique (onglet « Proposer »)</h2>
@@ -3409,7 +3411,7 @@ body.col-resizing * {
             <p style="margin:4pt 0 0;"><b>🚀 Lancer l'étude automatique</b> applique le cas choisi.</p>
         </div>
         <div>
-            <p style="margin-bottom:2pt;"><b>Base de calcul :</b> nombre de <b>chantiers</b> de l'année affichée sur la carte (indicateur carte). Objectif : ramener chaque BO vers sa propre moyenne des années précédentes (pas un niveau commun à toutes les BO). Les propositions « Proposer » ne portent que sur les chantiers.</p>
+            <p style="margin-bottom:2pt;"><b>Base de calcul :</b> nombre de <b>chantiers</b> de l'année affichée sur la carte (indicateur carte). Objectif : ramener chaque BO vers sa propre <b>cible = moyenne rognée de ses années précédentes</b> (valeurs min et max exclues), pas un niveau commun à toutes les BO. Les propositions « Proposer » ne portent que sur les chantiers.</p>
             <p style="margin-bottom:0;"><b>Contraintes garanties :</b> BO source toujours connexe, une seule bascule par commune. Scénario <b>réversible</b> : ↩ par commune, « Annuler les propositions » ou « ↩︎ Réinitialiser BO ».</p>
         </div>
     </div>
@@ -3417,9 +3419,15 @@ body.col-resizing * {
 
     <h2>4 · Exporter le résultat</h2>
     <ul>
-        <li><b>📄 Bascules (CSV)</b> : communes basculées avec BO origine/cible, AI origine/cible, dérive et indicateur d'enclave.</li>
-        <li><b>💾 Nouvelles BO (Excel)</b> : <b>uniquement les communes basculées</b>, avec <i>Ancienne BO / Nouvelle BO / Ancienne AI / Nouvelle AI</i>. Les colonnes Concession, Couleur, EPCI, Unité Urbaine, Base Opérationnelle et Agence Intervention ne sont pas exportées (évite les doublons).</li>
-        <li><b>📑 Dossier (PDF)</b> : carte globale avant/après, carte par BO avant/après, histogrammes, liste des communes basculées, nb de communes et de chantiers par BO avant/après.</li>
+        <li><b>📄 Bascules (CSV)</b> : communes basculées <b>triées par Ancienne BO</b>, avec BO origine/cible, AI origine/cible, dérive et indicateur d'enclave.</li>
+        <li><b>💾 Nouvelles BO (Excel)</b> : <b>uniquement les communes basculées</b>, triées par Ancienne BO, avec <i>Ancienne BO / Nouvelle BO / Ancienne AI / Nouvelle AI</i>. Les colonnes Concession, Couleur, EPCI, Unité Urbaine, Base Opérationnelle et Agence Intervention ne sont pas exportées (évite les doublons).</li>
+        <li><b>📑 Dossier (PDF)</b> — génération ~30 s (pop-up d'attente) :
+            <ul>
+                <li><b>Page 1</b> : 3 histogrammes pleine largeur, même taille, haute résolution : état initial, état modifié (même échelle), variation par BO (après − avant).</li>
+                <li><b>Page 2+ (synthèse)</b> : liste des communes basculées (tri Ancienne BO), <b>matrice des flux BO→BO</b>, nb de communes et de chantiers par BO avant/après, <b>écart à la cible</b> par BO, incidents HTA par BO, indicateurs par <b>AI</b>, enclaves par BO, top 5 <b>sièges</b>/<b>causes</b>, parts relatives (%) de chaque BO.</li>
+                <li><b>Fin (cartes)</b> : carte globale avant/après, carte des <b>communes basculées seules (★)</b>, puis cartes par BO (2 par page, <b>uniquement la BO concernée</b>) avec sous chaque carte les <b>communes sortantes / entrantes</b> et leurs stats (chantiers, incidents).</li>
+            </ul>
+        </li>
     </ul>
 
     <p class="footer">CartoBasOp — Guide Express · Recto : utilisation de l'outil · Imprimer en A4 recto/verso</p>
@@ -3456,7 +3464,7 @@ body.col-resizing * {
                 <a>https://etareso-pau.enedis.fr/login/login.ask.php</a><br>
                 • <b>Filtres</b> : circonstances BIE = « Incident » et nature d'interruption = « HTA » uniquement.<br>
                 • <b>Mise en forme</b> : export, puis enregistrement au format <b>Excel (XLSX)</b>.<br>
-                Colonnes : <code>Coordonnées X/Y renseignées</code>, <code>Longitude X</code>, <code>Latitude Y</code>, <code>Date-heure</code>.</td>
+                Colonnes : <code>Coordonnées X/Y renseignées</code>, <code>Longitude X</code>, <code>Latitude Y</code>, <code>Date-heure</code> (+ <code>Siege</code> et <code>Cause</code> affichées dans le pop-up « Incident HTA »).</td>
             <td><code>IncidentsHTA XXXX.xlsx</code></td>
         </tr>
     </table>
@@ -3471,9 +3479,9 @@ body.col-resizing * {
 
     <div class="box">
         <b>Récapitulatif de l'import (barre latérale, étape 1) :</b>
-        glissez-déposez n'importe lequel de vos fichiers dans la zone unique :
+        glissez-déposez vos fichiers dans la zone unique — <b>plusieurs fichiers d'un coup sont acceptés</b> :
         📊 Chantiers (.xlsx) · 🏢 Bases Op. (.xlsx, + colonne Agence Interventions/AI facultative) · ⚡ Incidents (.xlsx) · 🗺️ scénario GeoJSON.
-        Le type est détecté automatiquement ; les pastilles « chargées / non chargées » confirment chaque import.
+        Le type de chaque fichier est détecté automatiquement ; les pastilles « chargées / non chargées » confirment chaque import.
     </div>
 
     <p class="footer">CartoBasOp — Guide Express · Verso : préparation des fichiers sources · Imprimer en A4 recto/verso</p>
