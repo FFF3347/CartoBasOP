@@ -115,6 +115,8 @@
         };
         if (Array.isArray(AppState.incidentData)) {
             AppState.incidentData.forEach(row => {
+                // Règle valable pour tout l'export : uniquement les incidents du périmètre affiché.
+                if (!row.__matchedPerimeter) return;
                 const year = rowYear(row);
                 incidentYears.add(year);
                 const siege = String(row["Siege"] ?? "").trim();

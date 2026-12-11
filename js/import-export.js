@@ -565,6 +565,7 @@ function mergeIncidentsIntoCommunes() {
             const p = matched.properties || (matched.properties = {});
             if (!p.accidents) p.accidents = {};
             p.accidents[year] = (p.accidents[year] || 0) + 1;
+            row.__matchedPerimeter = true; // incident rattaché au périmètre affiché (filtre les exports)
             matchedCount += 1;
         }
     });
