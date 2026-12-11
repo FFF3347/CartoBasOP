@@ -389,12 +389,17 @@ function incidentTooltipHtml(incident, boName, insee) {
     const depart = getIncidentField(incident, [/^départ hta$/i, /^depart hta$/i]);
     const regime = getIncidentField(incident, [/^régime d['’]incident$/i, /^regime d['’]incident$/i]);
     const clients = getIncidentField(incident, [/^Nb clients coupés au déclenchement$/i, /^nb clients coupes au declenchement$/i]);
+    // « Siege » dans le fichier source (sans accent) ; « Cause » exact (évite « CauseIndispoProd »).
+    const siege = getIncidentField(incident, [/^si[eè]ge$/i]);
+    const cause = getIncidentField(incident, [/^cause$/i]);
 
     const fields = [
         ["Numéro BIE", bie || "—"],
         ["Date", formatIncidentDate(date)],
         ["Départ HTA", depart || "—"],
         ["Régime", formatIncidentRegime(regime)],
+        ["Siège", siege || "—"],
+        ["Cause", cause || "—"],
         ["Clients coupés", formatIncidentClients(clients)],
         ["INSEE", insee || "—"]
     ];
@@ -407,7 +412,7 @@ function incidentTooltipHtml(incident, boName, insee) {
         `<div style="margin:2px 0;"><span style="color:#94a3b8;">${escapeIncidentHtml(label)} :</span> <span style="color:#cbd5e1;">${escapeIncidentHtml(value)}</span></div>`
     ).join("");
 
-    return `<div style="font-size:12px;line-height:1.45;"><div style="font-weight:800;color:#67e8f9;margin-bottom:4px;">Incident</div>${boLine}${rows}</div>`;
+    return `<div style="font-size:12px;line-height:1.45;"><div style="font-weight:800;color:#67e8f9;margin-bottom:4px;">Incident HTA</div>${boLine}${rows}</div>`;
 }
 
 // Commune contenant chaque incident : calculée une seule fois (changer l'affichage relance souvent le dessin des marqueurs).
