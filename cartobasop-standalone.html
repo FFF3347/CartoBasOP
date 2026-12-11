@@ -6101,6 +6101,10 @@ function buildBOExportRows() {
         rows.push(orderExportRow(row));
     });
 
+    // Tri par Ancienne BO, puis par commune.
+    rows.sort((a, b) => String(a["Ancienne BO"] || "").localeCompare(String(b["Ancienne BO"] || ""), "fr")
+        || String(a.Commune || a.INSEE || "").localeCompare(String(b.Commune || b.INSEE || ""), "fr"));
+
     return { rows, modifiedCount: rows.length };
 }
 
@@ -6157,7 +6161,10 @@ function exportMovedCommunesCSV() {
                 "Dérive": Array.isArray(AppState.incidentData) ? incidents : drift,
                 Enclave: Array.isArray(AppState.proposalEnclaves) && AppState.proposalEnclaves.includes(insee) ? "oui" : "non"
             };
-        });
+        })
+        // Tri par BO origine (Ancienne BO), puis par commune.
+        .sort((a, b) => String(a["BO origine"] || "").localeCompare(String(b["BO origine"] || ""), "fr")
+            || String(a.Commune || "").localeCompare(String(b.Commune || ""), "fr"));
 
     if (rows.length === 0) throw new Error("Aucune commune basculée à exporter.");
 
@@ -7764,6 +7771,10 @@ window._importDialogs = [];
             }
         });
 
+        // Tri des bascules par Ancienne BO, puis par commune.
+        moves.sort((a, b) => String(a.boBefore || "").localeCompare(String(b.boBefore || ""), "fr")
+            || String(a.commune || "").localeCompare(String(b.commune || ""), "fr"));
+
         return { moves, communesBefore, communesAfter, chantiersBefore, chantiersAfter, metric };
     }
 
@@ -7773,7 +7784,7 @@ window._importDialogs = [];
 
     // Rendu vectoriel de la carte sur un canvas (deterministe, sans dépendance aux tuiles :
     // évite les captures noires et allège le PDF). useOriginal=true affiche les BO d'origine.
-    function renderMapCanvas(useOriginal, bounds) {
+    function renderMapCanvas(useOriginal, bounds, onlyBO) {
         const W = 1400;
         const H = 980;
         const canvas = document.createElement("canvas");
@@ -7806,8 +7817,11 @@ window._importDialogs = [];
             });
         }
 
+        const noneBO = typeof DEFAULT_BO === "string" ? DEFAULT_BO : "Hors périmètre BO";
         features.forEach(feature => {
             if (!feature.geometry) return;
+            // Carte par BO : on n'affiche que et seulement la BO concernée.
+            if (onlyBO && ((feature.properties || {}).bo || noneBO) !== onlyBO) return;
             const style = typeof getCommuneStyle === "function" ? getCommuneStyle(feature) : { fillColor: "#334155", color: "#64748b", weight: 1, fillOpacity: 0.8 };
             const polys = feature.geometry.type === "Polygon"
                 ? [feature.geometry.coordinates]
@@ -7835,8 +7849,8 @@ window._importDialogs = [];
         return canvas;
     }
 
-    function captureMap(useOriginal, bounds) {
-        const canvas = renderMapCanvas(useOriginal, bounds);
+    function captureMap(useOriginal, bounds, onlyBO) {
+        const canvas = renderMapCanvas(useOriginal, bounds, onlyBO);
         // JPEG qualité 0.8 : drastiquement plus léger que le PNG pour les fonds de carte.
         return { dataUrl: canvas.toDataURL("image/jpeg", 0.8), width: canvas.width, height: canvas.height };
     }
@@ -7969,8 +7983,8 @@ window._importDialogs = [];
             if (!bBefore && !bAfter) continue;
             const bounds = L.latLngBounds([]);
             [bBefore, bAfter].forEach(b => { if (b) bounds.extend(b); });
-            const imgB = captureMap(true, bounds);
-            const imgA = captureMap(false, bounds);
+            const imgB = captureMap(true, bounds, bo);
+            const imgA = captureMap(false, bounds, bo);
             doc.addPage();
             doc.setFontSize(14);
             doc.text(`BO : ${bo}`, margin, 18);

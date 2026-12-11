@@ -49,6 +49,10 @@
             }
         });
 
+        // Tri des bascules par Ancienne BO, puis par commune.
+        moves.sort((a, b) => String(a.boBefore || "").localeCompare(String(b.boBefore || ""), "fr")
+            || String(a.commune || "").localeCompare(String(b.commune || ""), "fr"));
+
         return { moves, communesBefore, communesAfter, chantiersBefore, chantiersAfter, metric };
     }
 
@@ -58,7 +62,7 @@
 
     // Rendu vectoriel de la carte sur un canvas (deterministe, sans dépendance aux tuiles :
     // évite les captures noires et allège le PDF). useOriginal=true affiche les BO d'origine.
-    function renderMapCanvas(useOriginal, bounds) {
+    function renderMapCanvas(useOriginal, bounds, onlyBO) {
         const W = 1400;
         const H = 980;
         const canvas = document.createElement("canvas");
@@ -91,8 +95,11 @@
             });
         }
 
+        const noneBO = typeof DEFAULT_BO === "string" ? DEFAULT_BO : "Hors périmètre BO";
         features.forEach(feature => {
             if (!feature.geometry) return;
+            // Carte par BO : on n'affiche que et seulement la BO concernée.
+            if (onlyBO && ((feature.properties || {}).bo || noneBO) !== onlyBO) return;
             const style = typeof getCommuneStyle === "function" ? getCommuneStyle(feature) : { fillColor: "#334155", color: "#64748b", weight: 1, fillOpacity: 0.8 };
             const polys = feature.geometry.type === "Polygon"
                 ? [feature.geometry.coordinates]
@@ -120,8 +127,8 @@
         return canvas;
     }
 
-    function captureMap(useOriginal, bounds) {
-        const canvas = renderMapCanvas(useOriginal, bounds);
+    function captureMap(useOriginal, bounds, onlyBO) {
+        const canvas = renderMapCanvas(useOriginal, bounds, onlyBO);
         // JPEG qualité 0.8 : drastiquement plus léger que le PNG pour les fonds de carte.
         return { dataUrl: canvas.toDataURL("image/jpeg", 0.8), width: canvas.width, height: canvas.height };
     }
@@ -254,8 +261,8 @@
             if (!bBefore && !bAfter) continue;
             const bounds = L.latLngBounds([]);
             [bBefore, bAfter].forEach(b => { if (b) bounds.extend(b); });
-            const imgB = captureMap(true, bounds);
-            const imgA = captureMap(false, bounds);
+            const imgB = captureMap(true, bounds, bo);
+            const imgA = captureMap(false, bounds, bo);
             doc.addPage();
             doc.setFontSize(14);
             doc.text(`BO : ${bo}`, margin, 18);

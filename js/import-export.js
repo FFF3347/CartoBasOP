@@ -753,6 +753,10 @@ function buildBOExportRows() {
         rows.push(orderExportRow(row));
     });
 
+    // Tri par Ancienne BO, puis par commune.
+    rows.sort((a, b) => String(a["Ancienne BO"] || "").localeCompare(String(b["Ancienne BO"] || ""), "fr")
+        || String(a.Commune || a.INSEE || "").localeCompare(String(b.Commune || b.INSEE || ""), "fr"));
+
     return { rows, modifiedCount: rows.length };
 }
 
@@ -809,7 +813,10 @@ function exportMovedCommunesCSV() {
                 "Dérive": Array.isArray(AppState.incidentData) ? incidents : drift,
                 Enclave: Array.isArray(AppState.proposalEnclaves) && AppState.proposalEnclaves.includes(insee) ? "oui" : "non"
             };
-        });
+        })
+        // Tri par BO origine (Ancienne BO), puis par commune.
+        .sort((a, b) => String(a["BO origine"] || "").localeCompare(String(b["BO origine"] || ""), "fr")
+            || String(a.Commune || "").localeCompare(String(b.Commune || ""), "fr"));
 
     if (rows.length === 0) throw new Error("Aucune commune basculée à exporter.");
 
