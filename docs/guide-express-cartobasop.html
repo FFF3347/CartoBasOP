@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<title>Guide Express — CartoBasOp (A4 recto/verso)</title>
+<style>
+    @page { size: A4; margin: 11mm 12mm; }
+    * { box-sizing: border-box; }
+    body {
+        margin: 0;
+        font-family: "Segoe UI", Arial, sans-serif;
+        font-size: 9.2pt;
+        line-height: 1.32;
+        color: #1f2937;
+    }
+    .sheet { page-break-after: always; }
+    .sheet:last-child { page-break-after: auto; }
+
+    h1 { font-size: 16pt; margin: 0 0 2pt; color: #0369a1; }
+    h2 {
+        font-size: 11pt; margin: 8pt 0 3pt; color: #0369a1;
+        border-bottom: 1.5pt solid #0369a1; padding-bottom: 1.5pt;
+    }
+    h3 { font-size: 9.6pt; margin: 6pt 0 2pt; color: #111827; }
+    p { margin: 0 0 4pt; }
+    .baseline { color: #4b5563; margin-bottom: 4pt; }
+    .tag {
+        display: inline-block; background: #e0f2fe; color: #075985;
+        border-radius: 8pt; padding: 0 6pt; font-size: 8pt; font-weight: 600;
+        margin-right: 4pt;
+    }
+    table { width: 100%; border-collapse: collapse; margin: 3pt 0 5pt; }
+    th, td { border: 0.6pt solid #9ca3af; padding: 2.5pt 4pt; vertical-align: top; text-align: left; }
+    th { background: #e0f2fe; color: #075985; font-size: 8.6pt; }
+    td { font-size: 8.8pt; }
+    ul, ol { margin: 2pt 0 4pt 14pt; padding: 0; }
+    li { margin-bottom: 1.6pt; }
+    .cols { display: flex; gap: 10pt; }
+    .cols > div { flex: 1; }
+    .box {
+        background: #f0f9ff; border: 0.8pt solid #7dd3fc; border-left: 3pt solid #0284c7;
+        border-radius: 3pt; padding: 4pt 6pt; margin: 4pt 0;
+    }
+    .warn {
+        background: #fffbeb; border: 0.8pt solid #fcd34d; border-left: 3pt solid #d97706;
+        border-radius: 3pt; padding: 4pt 6pt; margin: 4pt 0;
+    }
+    .footer {
+        margin-top: 6pt; padding-top: 3pt; border-top: 0.6pt solid #d1d5db;
+        font-size: 7.6pt; color: #6b7280;
+    }
+    code { font-family: Consolas, monospace; font-size: 8.4pt; background: #f3f4f6; padding: 0 2pt; border-radius: 2pt; }
+    a { color: #0369a1; text-decoration: none; word-break: break-all; }
+    b.k { color: #075985; }
+</style>
+</head>
+<body>
+
+<!-- ============================ RECTO ============================ -->
+<section class="sheet">
+    <h1>Guide Express — CartoBasOp</h1>
+    <p class="baseline">
+        Visualisez à l'échelle communale l'activité de vos Bases Opérationnelles (chantiers par code INSEE,
+        incidents localisés par coordonnées X/Y), comparez les charges et simulez vos nouveaux découpages
+        territoriaux — y compris hors-ligne grâce au fond GeoJSON local de secours.
+        <b>Territoires :</b> Landes (40) · Pyrénées-Atlantiques (64) · Hautes-Pyrénées (65).
+    </p>
+
+    <h2>1 · Démarrer en 4 étapes</h2>
+    <table>
+        <tr><th style="width:24%;">Étape</th><th>Action dans l'interface</th></tr>
+        <tr><td><b>1. Choisir le secteur</b></td><td>Depuis l'accueil, cliquez sur le département (40, 64 ou 65) : la carte communale se charge avec la barre latérale.</td></tr>
+        <tr><td><b>2. Importer les fichiers</b></td><td>Boutons de la barre latérale : <b>Bases Op. (.xlsx)</b>, <b>Chantiers (.xlsx)</b>, <b>Incidents (.xlsx)</b> — voir verso pour les préparer.</td></tr>
+        <tr><td><b>3. Choisir l'indicateur</b></td><td>Sélectionnez la colonne de chantiers à afficher sur la carte (indicateur « Tranches de volume »).</td></tr>
+        <tr><td><b>4. Explorer et simuler</b></td><td>Filtres, fiche commune, statistiques et ajustements de périmètre BO directement depuis la barre latérale.</td></tr>
+    </table>
+
+    <h2>2 · Fonctionnalités clés au quotidien</h2>
+    <table>
+        <tr><th style="width:24%;">Outil</th><th>Utilisation pratique</th></tr>
+        <tr><td><b>Commune &amp; Affectation BO</b></td><td>Clic sur une commune (ou recherche par nom / code INSEE) pour voir ses chiffres et changer sa BO. <b>Ctrl + clic</b> pour sélectionner plusieurs communes d'un coup.</td></tr>
+        <tr><td><b>Incidents</b></td><td>Points colorés <b>par année</b> sur la carte ; pop-up détaillé (BIE, date, départ HTA, régime, clients coupés). Sélecteur « Incidents affichés » : <b>Rien / 2025 / 2026 / Tout cumulé</b>.</td></tr>
+        <tr><td><b>Légende &amp; filtres</b></td><td>Filtrez par tranches de volume de chantier et par BO ; bouton <b>« Écarter les BO »</b> pour séparer visuellement les périmètres.</td></tr>
+        <tr><td><b>Synthèse</b></td><td>Onglet « Analyse » : graphique et tableau par BO (communes, écart, incidents), mis à jour en temps réel.</td></tr>
+    </table>
+
+    <h2>3 · Proposer un rééquilibrage (onglet « Proposer »)</h2>
+    <div class="cols">
+        <div>
+            <p style="margin-bottom:2pt;"><b>Trois boutons selon le périmètre :</b></p>
+            <ul>
+                <li><b>✨ Proposer hors agence</b> : bascules entre toutes les BO (comportement historique).</li>
+                <li><b>Même agence · limitrophes</b> : bascules entre BO d'une <b>même agence</b>, uniquement sur des communes limitrophes.</li>
+                <li><b>Même agence · enclaves</b> : idem, en autorisant des communes enclavées (non limitrophes de leur BO cible).</li>
+            </ul>
+        </div>
+        <div>
+            <p style="margin-bottom:2pt;"><b>Base de calcul :</b> dérive annuelle (colonne projetée − colonne historique) ou incidents HTA selon le fond actif et les années affichées.</p>
+            <p style="margin-bottom:0;"><b>Contraintes garanties :</b> BO source toujours connexe, une seule bascule par commune. Scénario <b>réversible</b> : ↩ par commune, « Annuler les propositions » ou « ↩︎ Réinitialiser BO ».</p>
+        </div>
+    </div>
+    <div class="warn"><b>Modes « même agence » :</b> ajoutez une colonne <code>Agence</code> dans votre fichier Bases Op. (une agence par BO), puis réimportez-le.</div>
+
+    <h2>4 · Exporter le résultat</h2>
+    <ul>
+        <li><b>📄 Bascules (CSV)</b> : liste des communes basculées (origine → nouvelle BO, poids).</li>
+        <li><b>💾 Nouvelles BO (Excel)</b> : nouvelle affectation complète, réimportable dans l'outil.</li>
+    </ul>
+
+    <p class="footer">CartoBasOp — Guide Express · Recto : utilisation de l'outil · Imprimer en A4 recto/verso</p>
+</section>
+
+<!-- ============================ VERSO ============================ -->
+<section class="sheet">
+    <h1>Préparer les 3 fichiers sources</h1>
+    <p class="baseline">Avant d'importer dans CartoBasOp, récupérez et mettez en forme les trois fichiers selon les procédures ci-dessous.</p>
+
+    <table>
+        <tr>
+            <th style="width:17%;">Donnée</th>
+            <th style="width:56%;">Source &amp; procédure d'extraction</th>
+            <th>Fichier attendu</th>
+        </tr>
+        <tr>
+            <td><b>Frontières des BO</b><br>(rattachements BO / AI / INSEE)</td>
+            <td><b>Fichier APOR joint</b> : lecture automatique des rattachements par code INSEE, sans retraitement manuel.<br>Colonnes : <code>Département</code>, <code>INSEE</code>, <code>Base Opérationnelle</code> (+ <code>Agence</code> facultative pour les propositions « même agence »).</td>
+            <td><code>Liste Communes par AO et BO.xlsx</code></td>
+        </tr>
+        <tr>
+            <td><b>Chantiers</b><br>(volumes par commune et par année)</td>
+            <td><b>PowerBI « PilotAPA »</b>, onglet <b>« 3.1 – Pilotage Chantiers »</b> (tout type) :<br>
+                <a>https://powerbi.enedis.fr/reports/powerbi/DR PYL/DOMAINE-INTERVENTIONS/APA/FL_Pilot_APA</a><br>
+                • <b>Filtres</b> : statut « 4 – Travaux réalisés » et « 5 – Clôturé » + date de création au max amont/aval.<br>
+                • <b>Mise en forme</b> : export Excel, puis <b>TCD par INSEE et par année</b>.<br>
+                Colonnes : <code>INSEE</code> + une colonne de valeurs par année (ex. 2024, « 2026 projeté »).</td>
+            <td><code>Liste_Chantiers XXXXX.xlsx</code></td>
+        </tr>
+        <tr>
+            <td><b>Incidents HTA</b><br>(localisation BIE par coordonnées X/Y)</td>
+            <td><b>Portail ETARESO</b>, onglet <b>B.I.E. / Liste des BIE</b> :<br>
+                <a>https://etareso-pau.enedis.fr/login/login.ask.php</a><br>
+                • <b>Filtres</b> : circonstances BIE = « Incident » et nature d'interruption = « HTA » uniquement.<br>
+                • <b>Mise en forme</b> : export, puis enregistrement au format <b>Excel (XLSX)</b>.<br>
+                Colonnes : <code>Coordonnées X/Y renseignées</code>, <code>Longitude X</code>, <code>Latitude Y</code>, <code>Date-heure</code>.</td>
+            <td><code>IncidentsHTA XXXX.xlsx</code></td>
+        </tr>
+    </table>
+
+    <h2>Formats acceptés &amp; repères d'import</h2>
+    <ul>
+        <li>Formats : <b>.xlsx / .xls / .csv</b> pour les trois fichiers ; un <b>GeoJSON</b> (.geojson/.json) peut aussi être importé comme scénario complet.</li>
+        <li>Clé de rapprochement : le <b>code INSEE</b> de chaque commune (colonne <code>INSEE</code>, <code>Code INSEE</code> ou <code>Code Commune</code>).</li>
+        <li>Les imports sont <b>automatiques</b> : chantiers et incidents se rattachent seuls aux communes de la carte ; l'état de la session est conservé (rafraîchissement de page sans perte).</li>
+        <li><b>Hors-ligne</b> : si l'API officielle des communes est indisponible, l'outil bascule automatiquement sur le fond GeoJSON local de secours.</li>
+    </ul>
+
+    <div class="box">
+        <b>Récapitulatif des boutons d'import (barre latérale, étape 1) :</b>
+        📊 Chantiers (.xlsx) → 🏢 Bases Op. (.xlsx) → ⚡ Incidents (.xlsx) → 🗺️ Communes (GeoJSON).
+        Les pastilles « chargées / non chargées » confirment chaque import.
+    </div>
+
+    <p class="footer">CartoBasOp — Guide Express · Verso : préparation des fichiers sources · Imprimer en A4 recto/verso</p>
+</section>
+
+</body>
+</html>
