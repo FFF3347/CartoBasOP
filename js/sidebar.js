@@ -4,7 +4,12 @@
 
 let sidebarStatsChart = null;
 let sidebarStatsChartBefore = null;
+let sidebarStatsChartMoves = null;
 let chartStackedMode = false;
+
+if (typeof Chart !== "undefined" && window.ChartDataLabels) {
+    Chart.register(window.ChartDataLabels);
+}
 
 function showSidebarToast(message, duration = 3200) {
     const toast = document.getElementById("toastBanner");
@@ -449,9 +454,10 @@ function updateStatsPanelAndChart() {
         `;
     }
 
-    const metricCols = typeof window.getChantierMetricColumns === "function"
+    // Les moyennes de chantiers ne sont pas affichées par défaut dans les graphiques.
+    const metricCols = (typeof window.getChantierMetricColumns === "function"
         ? window.getChantierMetricColumns()
-        : [];
+        : []).filter(col => !(typeof window.isMoyenneColumn === "function" && window.isMoyenneColumn(col)));
 
     if (!AppState.chantierData || metricCols.length === 0) {
         if (sidebarStatsChart) {
@@ -461,6 +467,10 @@ function updateStatsPanelAndChart() {
         if (sidebarStatsChartBefore) {
             sidebarStatsChartBefore.destroy();
             sidebarStatsChartBefore = null;
+        }
+        if (sidebarStatsChartMoves) {
+            sidebarStatsChartMoves.destroy();
+            sidebarStatsChartMoves = null;
         }
         return;
     }
@@ -513,6 +523,13 @@ function updateStatsPanelAndChart() {
                             boxWidth: 12,
                             font: { size: 10 }
                         }
+                    },
+                    datalabels: {
+                        anchor: "end",
+                        align: "top",
+                        color: "#cbd5e1",
+                        font: { size: 9 },
+                        formatter: value => value
                     }
                 },
                 scales: {
@@ -544,6 +561,58 @@ function updateStatsPanelAndChart() {
     const canvasBefore = document.getElementById("statsChartBefore");
     sidebarStatsChartBefore = buildBarChart(canvasBefore, statsByKey.before);
     sidebarStatsChart = buildBarChart(canvas, statsByKey.after);
+
+    // Histogramme des communes basculées, par BO de destination.
+    if (sidebarStatsChartMoves) {
+        sidebarStatsChartMoves.destroy();
+        sidebarStatsChartMoves = null;
+    }
+    const canvasMoves = document.getElementById("statsChartMoves");
+    if (canvasMoves && typeof Chart !== "undefined") {
+        const movesByBO = {};
+        visibleFeatures.forEach(feature => {
+            const p = feature.properties || {};
+            if (p.originalBO && p.bo && p.bo !== p.originalBO) {
+                movesByBO[p.bo] = (movesByBO[p.bo] || 0) + 1;
+            }
+        });
+        const moveLabels = Object.keys(movesByBO).sort((a, b) => a.localeCompare(b, "fr"));
+        if (moveLabels.length) {
+            const availableWidth = canvasMoves.parentElement ? canvasMoves.parentElement.clientWidth : 0;
+            canvasMoves.width = Math.max(moveLabels.length * 60, 240, availableWidth - 8);
+            canvasMoves.height = 180;
+            sidebarStatsChartMoves = new Chart(canvasMoves.getContext("2d"), {
+                type: "bar",
+                data: {
+                    labels: moveLabels,
+                    datasets: [{
+                        label: "Communes basculées",
+                        data: moveLabels.map(bo => movesByBO[bo]),
+                        backgroundColor: moveLabels.map(bo => (AppState.boColors && AppState.boColors[bo]) || "#38bdf8"),
+                        borderRadius: 4
+                    }]
+                },
+                options: {
+                    responsive: false,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false },
+                        datalabels: {
+                            anchor: "end",
+                            align: "top",
+                            color: "#cbd5e1",
+                            font: { size: 9 },
+                            formatter: value => value
+                        }
+                    },
+                    scales: {
+                        x: { ticks: { color: "#94a3b8", font: { size: 10 } }, grid: { color: "rgba(148,163,184,0.12)" } },
+                        y: { beginAtZero: true, ticks: { color: "#94a3b8", font: { size: 10 }, precision: 0 }, grid: { color: "rgba(148,163,184,0.12)" } }
+                    }
+                }
+            });
+        }
+    }
 }
 
 function renderSelectedCommunesList() {

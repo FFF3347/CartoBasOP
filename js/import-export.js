@@ -210,6 +210,12 @@ function pickDefaultMetricColumn(cols) {
 }
 window.pickDefaultMetricColumn = pickDefaultMetricColumn;
 
+// Colonnes « moyenne » de chantiers : masquées par défaut (sélecteur d'indicateur et graphiques).
+function isMoyenneColumn(col) {
+    return /moy/i.test(String(col));
+}
+window.isMoyenneColumn = isMoyenneColumn;
+
 function mergeChantiersIntoCommunes() {
     if (!AppState.communesData || !Array.isArray(AppState.chantierData)) return;
 
