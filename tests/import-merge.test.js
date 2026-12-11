@@ -28,6 +28,8 @@ function resetState() {
     };
     AppState.chantierData = null;
     AppState.boData = null;
+    // Comme dans l'app après chargement des BO : toutes les BO sont cochées.
+    AppState.visibleBOs = new Set([DEFAULT_BO, "BO Tarbes", "BO Lourdes", "BO Bagnères"]);
 }
 
 testName("INSEE header variants are all matched", () => {
@@ -238,4 +240,23 @@ testName("splitDeptCodes parses single and multiple departments", () => {
     assert.deepStrictEqual(splitDeptCodes("2a; 974"), ["2A", "974"]);
     assert.deepStrictEqual(splitDeptCodes("abc, ,65"), ["65"]);
     assert.deepStrictEqual(splitDeptCodes(""), []);
+});
+
+testName("computeDossierData: les BO décochées (visibleBOs) sont exclues de l'export", () => {
+    eval(fs.readFileSync(path.join(__dirname, "../js/pdf-export.js"), "utf8"));
+    resetState();
+    AppState.currentMetric = "2026";
+    AppState.communesData.features[0].properties.bo = "BO Tarbes";
+    AppState.communesData.features[0].properties.originalBO = "BO Lourdes";
+    AppState.communesData.features[0].properties["2026"] = 141;
+    AppState.communesData.features[1].properties.bo = "BO Lourdes";
+    AppState.communesData.features[1].properties.originalBO = "BO Lourdes";
+    AppState.communesData.features[1].properties["2026"] = 98;
+    // BO Tarbes décochée : la bascule vers Tarbes et les compteurs Tarbes disparaissent.
+    AppState.visibleBOs = new Set([DEFAULT_BO, "BO Lourdes"]);
+    const d = window.PDFExport.computeDossierData();
+    assert.strictEqual(d.moves.length, 0, "bascule vers une BO masquée exclue");
+    assert.ok(!("BO Tarbes" in d.communesAfter), "BO masquée absente des compteurs après");
+    assert.ok(!("BO Tarbes" in d.chantiersBefore), "BO masquée absente des compteurs avant");
+    assert.strictEqual(d.communesAfter["BO Lourdes"], 1);
 });
