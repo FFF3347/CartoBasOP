@@ -85,8 +85,9 @@ function rebuildBOListFromData() {
     AppState.visibleBOs = new Set(AppState.boList);
 }
 
-// Agence de chaque BO, d'après la colonne facultative « Agence » du fichier Bases Op.
-// Map(BO -> agence) : ne contient que les BO dont l'agence est renseignée.
+// Agence Interventions (AI) de chaque BO, d'après la colonne facultative du fichier
+// Bases Op. : « Agence », « AI » ou « Agence Interventions » (insensible à la casse/accents).
+// Map(BO -> AI) : ne contient que les BO dont l'AI est renseignée.
 function getBOAgencies() {
     const agencies = new Map();
     if (!Array.isArray(AppState.boData)) return agencies;
@@ -99,8 +100,10 @@ function getBOAgencies() {
         .trim()
         .toLowerCase();
 
+    const isAgencyHeader = key => ["agence", "ai", "agence interventions", "agenceinterventions"].includes(key);
+
     AppState.boData.forEach(row => {
-        const header = Object.keys(row).find(key => normalizeHeader(key) === "agence");
+        const header = Object.keys(row).find(key => isAgencyHeader(normalizeHeader(key)));
         if (!header) return;
         const boName = String(row["Base Opérationnelle"] ?? "").trim();
         const agency = String(row[header] ?? "").trim();

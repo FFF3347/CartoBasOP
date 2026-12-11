@@ -348,9 +348,9 @@ function getProposalWeightMode() {
 }
 
 const PROPOSAL_MODE_LABELS = {
-    cross: "toute destination (hors agence), enclaves possibles",
-    sameAgency: "même agence, communes limitrophes",
-    sameAgencyEnclaves: "même agence, enclaves possibles"
+    cross: "toute destination (y compris hors AI), enclaves possibles",
+    sameAgency: "même AI (Agence Interventions), communes limitrophes",
+    sameAgencyEnclaves: "même AI (Agence Interventions), enclaves possibles"
 };
 
 function getProposalSummaryText(mode, metrics, moveCount, proposalMode) {
@@ -411,17 +411,18 @@ function runProposalCalculation(proposalMode = "cross") {
         return;
     }
 
-    // Modes « même agence » : il faut connaître l'agence de chaque BO (colonne « Agence » du fichier BO).
+    // Modes « même AI » : il faut connaître l'Agence Interventions de chaque BO
+    // (colonne « Agence » / « AI » / « Agence Interventions » du fichier BO).
     // Approches :
-    //  - cross              : toute destination (hors agence comprise), enclaves / non limitrophes acceptées ;
-    //  - sameAgency         : même agence uniquement, commune limitrophe de la BO cible obligatoire ;
-    //  - sameAgencyEnclaves : même agence, enclaves (non limitrophes) acceptées.
+    //  - cross              : toute destination (y compris hors AI), enclaves / non limitrophes acceptées ;
+    //  - sameAgency         : même AI uniquement, commune limitrophe de la BO cible obligatoire ;
+    //  - sameAgencyEnclaves : même AI, enclaves (non limitrophes) acceptées.
     let agencies = null;
     let allowEnclaves = proposalMode !== "sameAgency";
     if (proposalMode === "sameAgency" || proposalMode === "sameAgencyEnclaves") {
         agencies = typeof window.getBOAgencies === "function" ? window.getBOAgencies() : new Map();
         if (!agencies.size) {
-            const message = "Mode « même agence » : ajoutez une colonne « Agence » dans votre fichier Bases Op. (une agence par BO), puis réimportez-le.";
+            const message = "Mode « même AI » : ajoutez une colonne « Agence Interventions » (ou « AI ») dans votre fichier Bases Op., puis réimportez-le.";
             if (summaryEl) summaryEl.textContent = message;
             showSidebarToast(message);
             return;
@@ -603,7 +604,7 @@ function bindSidebarAndImportEvents() {
 
     const importConfigs = [
         { btnId: "importChantierBtn", title: "Importer les chantiers", description: "Format attendu : .xlsx, .xls ou .csv. Colonnes attendues : INSEE ou Code INSEE/Code Commune, puis une ou plusieurs colonnes de valeurs.", accept: [".xlsx", ".xls", ".csv"], onImport: importChantiers },
-        { btnId: "importBOBtn", title: "Importer les bases opérationnelles", description: "Format attendu : .xlsx, .xls ou .csv. Colonnes attendues : Département, INSEE ou Code INSEE/Code Commune, Base Opérationnelle, et facultativement Agence (pour les propositions « même agence »).", accept: [".xlsx", ".xls", ".csv"], onImport: importBasesOperationnelles },
+        { btnId: "importBOBtn", title: "Importer les bases opérationnelles", description: "Format attendu : .xlsx, .xls ou .csv. Colonnes attendues : Département, INSEE ou Code INSEE/Code Commune, Base Opérationnelle, et facultativement Agence Interventions / AI (pour les propositions « même AI »).", accept: [".xlsx", ".xls", ".csv"], onImport: importBasesOperationnelles },
         { btnId: "importIncidentBtn", title: "Importer les incidents", description: "Format attendu : .xlsx, .xls ou .csv. Colonnes attendues : Coordonnées X/Y renseignées, Longitude X, Latitude Y, Date-heure.", accept: [".xlsx", ".xls", ".csv"], onImport: importIncidents },
         { btnId: "importGeojsonBtn", title: "Importer un scénario", description: "Format attendu : GeoJSON .geojson ou JSON .json contenant les communes, propriétés et géométries.", accept: [".geojson", ".json"], onImport: importScenario }
     ];
