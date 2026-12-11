@@ -19,12 +19,16 @@ function resolveDepartmentCode() {
 }
 
 function updateDepartmentHeader(source = AppState.geoSource) {
-    const code = AppState.deptCode || "65";
+    const codes = typeof splitDeptCodes === "function" ? splitDeptCodes(AppState.deptCode) : [];
+    const codeLabel = codes.length ? codes.join(" + ") : (AppState.deptCode || "65");
+    const nameLabel = codes.length
+        ? codes.map(c => DEPT_NAMES[c] || `Département ${c}`).join(" + ")
+        : (DEPT_NAMES[AppState.deptCode] || `Département ${AppState.deptCode || "65"}`);
     const titleEl = document.getElementById("deptTitle");
     const subtitleEl = document.getElementById("deptSubtitle");
     const badgeEl = document.getElementById("communeCountBadge");
 
-    if (titleEl) titleEl.textContent = `${code} — ${DEPT_NAMES[code] || `Département ${code}`}`;
+    if (titleEl) titleEl.textContent = `${codeLabel} — ${nameLabel}`;
 
     if (badgeEl) {
         const count = AppState.communesData && Array.isArray(AppState.communesData.features)

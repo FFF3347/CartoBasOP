@@ -69,10 +69,45 @@ function renderDepartmentCards() {
     });
 }
 
+// Charge une sélection libre de départements (séparés par virgules), y compris hors 40/64/65.
+function loadCustomDepartments() {
+    const input = document.getElementById("otherDeptsInput");
+    const errorEl = document.getElementById("otherDeptsError");
+    if (!input) return;
+
+    const raw = input.value;
+    const entered = raw.split(/[,;\s]+/).map(s => s.trim()).filter(Boolean);
+    const codes = (typeof splitDeptCodes === "function" ? splitDeptCodes(raw) : [])
+        .map(c => c.toUpperCase());
+    const ignored = entered.filter(c => !codes.includes(c.toUpperCase()));
+
+    if (!codes.length) {
+        if (errorEl) errorEl.textContent = "Aucun code département valide (2 chiffres, ex. 40, 64, 31 ; 2A/2B acceptés).";
+        return;
+    }
+    if (errorEl) {
+        errorEl.textContent = ignored.length
+            ? `Codes ignorés (format invalide) : ${ignored.join(", ")}.`
+            : "";
+    }
+
+    selectDepartmentAndNavigate(codes.join(","));
+}
+
 function bindHomeEvents() {
     const openBtn = document.getElementById("openMissionsBtn");
     const closeBtn = document.getElementById("closeMissionsBtn");
     const modal = document.getElementById("missionsModal");
+
+    const loadBtn = document.getElementById("loadOtherDeptsBtn");
+    const otherInput = document.getElementById("otherDeptsInput");
+    if (loadBtn) loadBtn.addEventListener("click", loadCustomDepartments);
+    if (otherInput) otherInput.addEventListener("keydown", event => {
+        if (event.key === "Enter") {
+            event.preventDefault();
+            loadCustomDepartments();
+        }
+    });
 
     if (openBtn) {
         openBtn.addEventListener("click", openMissionsModal);

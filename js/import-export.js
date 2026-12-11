@@ -38,12 +38,19 @@ function readSpreadsheetFile(file, sheetOptions = {}) {
     });
 }
 
+function deptFilter() {
+    const codes = typeof splitDeptCodes === "function"
+        ? splitDeptCodes(AppState.deptCode)
+        : [String(AppState.deptCode || "").trim()];
+    return row => codes.includes(String(row["Département"] ?? "").trim());
+}
+
 function rebuildBOListFromData() {
     const boSet = new Set([DEFAULT_BO]);
 
     if (Array.isArray(AppState.boData) && AppState.deptCode) {
         AppState.boData
-            .filter(row => String(row["Département"] ?? "").trim() === String(AppState.deptCode).trim())
+            .filter(deptFilter())
             .forEach(row => {
                 const boName = String(row["Base Opérationnelle"] ?? "").trim();
                 if (boName) {
@@ -203,9 +210,7 @@ function getRowInsee(row) {
 function mergeBOsIntoCommunes() {
     if (!AppState.communesData || !Array.isArray(AppState.boData)) return;
 
-    const filteredBO = AppState.boData.filter(
-        row => String(row["Département"] ?? "").trim() === String(AppState.deptCode || "").trim()
-    );
+    const filteredBO = AppState.boData.filter(deptFilter());
 
     const boMap = {};
     filteredBO.forEach(row => {

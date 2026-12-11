@@ -9,6 +9,15 @@ function getFallbackGeoJSONPath(depCode) {
     return `data/communes-${String(depCode || "65").trim()}.geojson`;
 }
 
+// Découpe une sélection de départements : « 40 », « 40,64 » ou « 40, 64, 31 » -> ["40","64","31"]
+// Codes acceptés : 2 chiffres (métropole), 3 chiffres (DOM-TOM 971-976) ou Corse (2A/2B).
+function splitDeptCodes(value) {
+    return String(value || "")
+        .split(/[,;\s]+/)
+        .map(code => code.trim().toUpperCase())
+        .filter(code => /^\d{2,3}$/.test(code) || code === "2A" || code === "2B");
+}
+
 // Échappement HTML pour toute valeur issue des fichiers importés, avant injection dans innerHTML.
 function escapeHtml(value) {
     return String(value ?? "").replace(/[&<>"']/g, ch => ({
@@ -308,44 +317,57 @@ function resetAppState(deptCode = AppState.deptCode) {
 }
 
 async function fetchDepartmentGeoJSONWithFallback(depCode) {
-    const apiUrl = `https://geo.api.gouv.fr/departements/${encodeURIComponent(depCode)}/communes?format=geojson&geometry=contour`;
+    const codes = splitDeptCodes(depCode);
+    if (!codes.length) codes.push("65");
 
+    // En ligne : l'API officielle couvre tous les départements, y compris hors 40/64/65.
     if (navigator.onLine) {
         try {
-            const response = await fetch(apiUrl);
-            if (response.ok) {
-                const json = await response.json();
-                return {
-                    source: "api",
-                    data: normalizeCommunesGeoJSON(json)
-                };
-            }
+            const parts = await Promise.all(codes.map(async code => {
+                const apiUrl = `https://geo.api.gouv.fr/departements/${encodeURIComponent(code)}/communes?format=geojson&geometry=contour`;
+                const response = await fetch(apiUrl);
+                if (!response.ok) throw new Error(`HTTP ${response.status} pour le département ${code}`);
+                return response.json();
+            }));
+            return {
+                source: "api",
+                data: normalizeCommunesGeoJSON({
+                    type: "FeatureCollection",
+                    features: parts.flatMap(json => (json && json.features) || [])
+                })
+            };
         } catch (err) {
             console.warn("Échec appel API découpage communal, repli vers GeoJSON local :", err);
         }
     }
 
-    // Build mono-fichier : fonds de secours embarqués dans le HTML (window.EMBEDDED_COMMUNES_BY_DEPT).
-    // Prioritaires sur le fetch d'un fichier local, qui échoue en file://.
-    if (typeof window !== "undefined") {
-        const embedded = (window.EMBEDDED_COMMUNES_BY_DEPT && window.EMBEDDED_COMMUNES_BY_DEPT[depCode])
-            || window.EMBEDDED_COMMUNES_GEOJSON;
-        if (embedded) {
-            return {
-                source: "fallback",
-                data: normalizeCommunesGeoJSON(embedded)
-            };
+    // Hors-ligne : fonds embarqués (build mono-fichier) ou fichiers locaux, un par département.
+    // Seuls les départements connus (40/64/65) disposent d'un fond de secours.
+    const features = [];
+    for (const code of codes) {
+        let data = null;
+        if (typeof window !== "undefined" && window.EMBEDDED_COMMUNES_BY_DEPT && window.EMBEDDED_COMMUNES_BY_DEPT[code]) {
+            data = window.EMBEDDED_COMMUNES_BY_DEPT[code];
+        } else if (typeof window !== "undefined" && codes.length === 1 && window.EMBEDDED_COMMUNES_GEOJSON) {
+            data = window.EMBEDDED_COMMUNES_GEOJSON;
+        } else {
+            try {
+                const fallbackResponse = await fetch(getFallbackGeoJSONPath(code));
+                if (fallbackResponse.ok) data = await fallbackResponse.json();
+            } catch (err) {
+                console.warn(`Pas de fond de secours local pour le département ${code} :`, err);
+            }
         }
+        if (data && Array.isArray(data.features)) features.push(...data.features);
     }
 
-    const fallbackResponse = await fetch(getFallbackGeoJSONPath(depCode));
-    if (!fallbackResponse.ok) {
-        throw new Error(`Échec chargement secours local (${fallbackResponse.status})`);
+    if (!features.length) {
+        throw new Error(`Aucun fond de secours hors-ligne pour : ${codes.join(", ")} (fonds locaux : 40, 64, 65 uniquement).`);
     }
-    const fallbackJson = await fallbackResponse.json();
+
     return {
         source: "fallback",
-        data: normalizeCommunesGeoJSON(fallbackJson)
+        data: normalizeCommunesGeoJSON({ type: "FeatureCollection", features })
     };
 }
 
@@ -376,6 +398,7 @@ window.DEFAULT_RANGES_CHANTIER = DEFAULT_RANGES_CHANTIER;
 window.BO_PALETTE = BO_PALETTE;
 window.DEFAULT_BO = DEFAULT_BO;
 window.getFallbackGeoJSONPath = getFallbackGeoJSONPath;
+window.splitDeptCodes = splitDeptCodes;
 window.escapeHtml = escapeHtml;
 window.AppState = AppState;
 window.getCommuneInsee = getCommuneInsee;
