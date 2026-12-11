@@ -69,9 +69,9 @@ function readSpreadsheetFileRaw(file, maxRows = 100) {
                 const data = new Uint8Array(event.target.result);
                 const workbook = XLSX.read(data, { type: "array" });
                 const sheet = workbook.Sheets[workbook.SheetNames[0]];
-                const opts = { header: 1 };
-                if (maxRows > 0) opts.range = maxRows;
-                resolve(XLSX.utils.sheet_to_json(sheet, opts));
+                // NB : ne PAS passer range:<nombre> à sheet_to_json (cela SAUTE des lignes chez SheetJS).
+                const rows = XLSX.utils.sheet_to_json(sheet, { header: 1 });
+                resolve(maxRows > 0 ? rows.slice(0, maxRows) : rows);
             } catch (err) {
                 reject(err);
             }
@@ -101,10 +101,9 @@ function findHeaderRowIndex(rawRows) {
             chantiers: KNOWN_HEADER_SETS.chantiers.filter(k => norm.includes(k)).length
         };
         const best = Object.entries(counts).sort((a, b) => b[1] - a[1])[0];
-        if (best[1] >= 2) return { index: i, type: best[0] };
-        if (counts.incidents >= 1 && norm.some(n => n.includes("numero bie") || n.includes("date-heure"))) {
-            return { index: i, type: "incidents" };
-        }
+        // Un seul en-tête caractéristique suffit (« INSEE », « Base Opérationnelle », « Numéro BIE »…) ;
+        // en cas d'égalité, l'ordre incidents > bo > chantiers départage (ex. un fichier BO a aussi « INSEE »).
+        if (best[1] >= 1) return { index: i, type: best[0] };
     }
     return null;
 }
