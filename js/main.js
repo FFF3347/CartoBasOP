@@ -356,9 +356,11 @@ function getProposalSummaryText(mode, metrics, moveCount, proposalMode) {
     }
     const columns = AppState.driftColumns || {};
     const source = `dérive chantiers ${columns.projected || "?"} − ${columns.historical || "?"}`;
+    const enclaves = Array.isArray(AppState.proposalEnclaves) ? AppState.proposalEnclaves.length : 0;
+    const enclaveNote = enclaves > 0 ? ` · enclaves : ${enclaves}` : "";
     return `Écart global : ${Math.round(metrics.spreadBefore)} → ${Math.round(metrics.spreadAfter)} · ` +
         `charge min : ${Math.round(metrics.minBefore)} → ${Math.round(metrics.minAfter)} · ` +
-        `${moveCount} bascule(s) · périmètre : ${scope} · poids : ${source}`;
+        `${moveCount} bascule(s) · périmètre : ${scope}${enclaveNote} · poids : ${source}`;
 }
 
 function proposeBOAssignments(proposalMode, button) {

@@ -191,6 +191,7 @@ function renderCommuneDetail(feature) {
     }
 
     const p = feature.properties;
+    const esc = typeof escapeHtml === "function" ? escapeHtml : (v => String(v ?? ""));
     const insee = getCommuneInsee(p);
     const nom = getCommuneName(p);
     const currentBO = p.bo || DEFAULT_BO;
@@ -208,7 +209,7 @@ function renderCommuneDetail(feature) {
                     ? Math.round(Number(raw))
                     : "—";
                 const activeStyle = col === AppState.currentMetric ? ' style="color:var(--accent-primary);font-weight:600;"' : "";
-                return `<div${activeStyle}>${col} : <b>${val}</b></div>`;
+                return `<div${activeStyle}>${esc(col)} : <b>${esc(val)}</b></div>`;
             })
             .join("");
     }
@@ -217,11 +218,11 @@ function renderCommuneDetail(feature) {
     const years = Object.keys(accidents).sort();
     const totalInc = years.reduce((sum, y) => sum + Number(accidents[y] || 0), 0);
     const incDetail = years.length > 0
-        ? years.map(y => `${y} (${accidents[y]})`).join(", ")
+        ? years.map(y => `${esc(y)} (${Number(accidents[y]) || 0})`).join(", ")
         : "Aucun";
 
     const boOptions = AppState.boList
-        .map(bo => `<option value="${bo}" ${bo === currentBO ? "selected" : ""}>${bo}</option>`)
+        .map(bo => `<option value="${esc(bo)}" ${bo === currentBO ? "selected" : ""}>${esc(bo)}</option>`)
         .join("");
 
     const selectedCount = Array.isArray(AppState.selectedInsees)
@@ -247,8 +248,8 @@ function renderCommuneDetail(feature) {
                         const selectedInsee = getCommuneInsee(selectedProps);
                         const selectedName = getCommuneName(selectedProps);
                         return `
-                            <button type="button" data-remove-insee="${selectedInsee}" style="text-align:left;padding:5px 7px;border:1px solid var(--border-subtle);border-radius:6px;background:var(--bg-tertiary);color:var(--text-primary);cursor:pointer;">
-                                ${selectedName} <span style="color:var(--text-muted);">(${selectedInsee})</span>
+                            <button type="button" data-remove-insee="${esc(selectedInsee)}" style="text-align:left;padding:5px 7px;border:1px solid var(--border-subtle);border-radius:6px;background:var(--bg-tertiary);color:var(--text-primary);cursor:pointer;">
+                                ${esc(selectedName)} <span style="color:var(--text-muted);">(${esc(selectedInsee)})</span>
                             </button>
                         `;
                     }).join("")}
@@ -260,14 +261,14 @@ function renderCommuneDetail(feature) {
     box.innerHTML = `
         <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:6px;">
             <div>
-                <div style="font-size:14px;font-weight:700;color:var(--text-primary);">${nom}</div>
-                <div style="font-size:11px;color:var(--text-muted);">Code INSEE : ${insee || "—"}</div>
+                <div style="font-size:14px;font-weight:700;color:var(--text-primary);">${esc(nom)}</div>
+                <div style="font-size:11px;color:var(--text-muted);">Code INSEE : ${esc(insee) || "—"}</div>
             </div>
             ${isModified ? `<span class="badge" style="color:#fbbf24;border-color:rgba(245,158,11,0.4);">Modifiée</span>` : ""}
         </div>
 
         <div class="commune-meta">
-            <span class="badge">BO : ${currentBO}</span>
+            <span class="badge">BO : ${esc(currentBO)}</span>
             <span class="badge">Incidents : ${totalInc}</span>
         </div>
 
@@ -279,7 +280,7 @@ function renderCommuneDetail(feature) {
 
         ${p.proposalMoved ? `
         <div style="margin-top:8px;padding:6px 8px;border:1px solid var(--border-subtle);border-radius:6px;font-size:11px;display:flex;align-items:center;justify-content:space-between;gap:8px;">
-            <span>✨ Bascule proposée : <b>${p.originalBO}</b> → <b>${currentBO}</b></span>
+            <span>✨ Bascule proposée : <b>${esc(p.originalBO)}</b> → <b>${esc(currentBO)}</b></span>
             <button type="button" id="undoProposalBtn" title="Annuler cette bascule proposée">↺ Annuler</button>
         </div>` : ""}
 
