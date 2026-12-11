@@ -540,7 +540,14 @@ function bindSidebarAndImportEvents() {
     const openBtn = document.getElementById("openSidebarBtn");
     const sidebar = document.getElementById("sidebar");
 
-    if (homeBtn) homeBtn.addEventListener("click", () => { window.location.href = "index.html"; });
+    if (homeBtn) homeBtn.addEventListener("click", () => {
+        // Build mono-fichier (SPA) : retour à la vue accueil dans la même page.
+        if (window.__cartoSPA && typeof window.showHomeView === "function") {
+            window.showHomeView();
+            return;
+        }
+        window.location.href = "index.html";
+    });
 
     if (collapseBtn && openBtn && sidebar) {
         collapseBtn.addEventListener("click", () => {
@@ -652,4 +659,8 @@ function bindSidebarAndImportEvents() {
     if (cancelProposalsBtn) cancelProposalsBtn.addEventListener("click", cancelBOProposals);
 }
 
-document.addEventListener("DOMContentLoaded", bootstrapCartePage);
+document.addEventListener("DOMContentLoaded", () => {
+    // En build mono-fichier, la vue carte n'est lancée qu'à la navigation (voir showCarteView).
+    if (window.__cartoSPA) return;
+    bootstrapCartePage();
+});

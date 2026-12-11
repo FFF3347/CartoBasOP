@@ -296,6 +296,15 @@ async function fetchDepartmentGeoJSONWithFallback(depCode) {
         }
     }
 
+    // Build mono-fichier : fond de secours embarqué dans le HTML (window.EMBEDDED_COMMUNES_GEOJSON).
+    // Prioritaire sur le fetch d'un fichier local, qui échoue en file://.
+    if (typeof window !== "undefined" && window.EMBEDDED_COMMUNES_GEOJSON) {
+        return {
+            source: "fallback",
+            data: normalizeCommunesGeoJSON(window.EMBEDDED_COMMUNES_GEOJSON)
+        };
+    }
+
     const fallbackResponse = await fetch(FALLBACK_GEOJSON_PATH);
     if (!fallbackResponse.ok) {
         throw new Error(`Échec chargement secours local (${fallbackResponse.status})`);
