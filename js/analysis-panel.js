@@ -165,7 +165,7 @@
 
         if (modeLine) {
             const columns = AppState.driftColumns || {};
-            modeLine.textContent = `Base de calcul : dérive annuelle des chantiers (${columns.projected || "?"} − ${columns.historical || "?"}). Les propositions « Proposer » ne portent que sur les chantiers.`;
+            modeLine.textContent = `Base de calcul : dérive annuelle des chantiers (${columns.projected || "?"} − ${columns.historical || "?"}). L’étude automatique ne porte que sur les chantiers.`;
         }
 
         if (!features.length) {
@@ -182,7 +182,7 @@
                     ? "même AI (Agence Interventions), communes limitrophes uniquement"
                     : "toute destination, y compris hors AI, enclaves possibles";
             resultEl.innerHTML = weighted
-                ? `<p class="analysis-empty">Aucune proposition pour le moment. Les boutons « Proposer » cherchent des communes à basculer d’une BO à l’autre pour réduire l’écart de charge (${scope}).</p>`
+                ? `<p class="analysis-empty">Aucune proposition pour le moment. « Lancer l’étude automatique » cherche des communes à basculer d’une BO à l’autre pour réduire l’écart de charge (${scope}).</p>`
                 : `<p class="analysis-empty">Il n’y a pas encore de données pour calculer une proposition. Importez un fichier Chantiers puis vérifiez les colonnes ci-dessus.</p>`;
             return;
         }
