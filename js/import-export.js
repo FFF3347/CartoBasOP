@@ -100,7 +100,7 @@ function getBOAgencies() {
         .trim()
         .toLowerCase();
 
-    const isAgencyHeader = key => ["agence", "ai", "agence intervention", "agenceintervention"].includes(key);
+    const isAgencyHeader = key => ["agence", "ai", "agence intervention", "agence interventions", "agenceintervention", "agenceinterventions"].includes(key);
 
     AppState.boData.forEach(row => {
         const header = Object.keys(row).find(key => isAgencyHeader(normalizeHeader(key)));
