@@ -175,6 +175,12 @@ testName("detectTypeFromRows: chantiers / BO / incidents selon les en-têtes", (
     assert.strictEqual(detectTypeFromRows([{ "Longitude X": 1, "Latitude Y": 2 }]), "incidents");
     assert.strictEqual(detectTypeFromRows([{ "foo": 1 }]), null);
     assert.strictEqual(detectTypeFromRows([]), null);
+    // variantes usuelles + ligne de titre avant les en-têtes (union des lignes scannée)
+    assert.strictEqual(detectTypeFromRows([{ "Rapport": "x" }, { "N° BIE": 1, "Départ HTA": "HTA" }]), "incidents");
+    assert.strictEqual(detectTypeFromRows([{ "Département": "65", "INSEE": "65440", "Libellé BO": "BO Tarbes" }]), "bo");
+    assert.strictEqual(detectTypeFromRows([{ "Département": "65", "INSEE": "65440", "BO": "BO Tarbes" }]), "bo");
+    assert.strictEqual(detectTypeFromRows([{ "Titre": "Export" }, { "code_insee": "65440", "2025": 3 }]), "chantiers");
+    assert.deepStrictEqual(detectHeadersFromRows([{ "A": 1 }, { "B": 2 }]), ["A", "B"]);
 });
 
 testName("detectTypeFromGeoJSON", () => {
