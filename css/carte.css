@@ -803,23 +803,33 @@ body.carte-page {
 }
 
 /* Grip de redimensionnement des colonnes (bord droit des <th>) */
-.analysis-table th {
+.analysis-table th,
+#guideView table th {
     position: relative;
 }
 
-.analysis-table th::after {
+.analysis-table th::after,
+#guideView table th::after {
     content: "";
     position: absolute;
     right: 0;
     top: 0;
     bottom: 0;
-    width: 6px;
+    width: 9px;
     cursor: col-resize;
-    border-right: 2px solid transparent;
+    border-right: 2px solid var(--border-strong);
+    transition: border-color 0.15s ease;
 }
 
-.analysis-table th:hover::after {
+.analysis-table th:hover::after,
+#guideView table th:hover::after {
     border-right-color: var(--accent-primary);
+}
+
+body.col-resizing,
+body.col-resizing * {
+    cursor: col-resize !important;
+    user-select: none !important;
 }
 
 .analysis-empty {

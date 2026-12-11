@@ -427,20 +427,24 @@
             if (event.key === "Escape" && isOpen()) close();
         });
 
-        // Redimensionnement des colonnes des tableaux d'analyse : drag sur le bord droit d'un <th>.
+        // Redimensionnement des colonnes : drag sur le bord droit d'un <th> des tableaux redimensionnables.
+        const isResizableTable = table => !!table && table.matches(".analysis-table, #guideView table");
         document.addEventListener("mousedown", event => {
             const th = event.target instanceof Element ? event.target.closest("th") : null;
-            if (!th || !th.closest(".analysis-table")) return;
-            const rect = th.getBoundingClientRect();
-            if (event.clientX < rect.right - 7) return;
+            if (!th) return;
             const table = th.closest("table");
+            if (!isResizableTable(table)) return;
+            const rect = th.getBoundingClientRect();
+            if (event.clientX < rect.right - 12) return;
             const colIndex = Array.from(th.parentElement.children).indexOf(th);
             const startX = event.clientX;
             const startWidth = th.offsetWidth;
             event.preventDefault();
+            document.body.classList.add("col-resizing");
 
             const onMove = moveEvent => {
                 const width = Math.max(48, startWidth + moveEvent.clientX - startX);
+                table.style.tableLayout = "fixed";
                 th.style.width = `${width}px`;
                 table.querySelectorAll("tr").forEach(row => {
                     const cell = row.children[colIndex];
@@ -450,9 +454,24 @@
             const onUp = () => {
                 document.removeEventListener("mousemove", onMove);
                 document.removeEventListener("mouseup", onUp);
+                document.body.classList.remove("col-resizing");
             };
             document.addEventListener("mousemove", onMove);
             document.addEventListener("mouseup", onUp);
+        });
+
+        // Double-clic sur le bord droit d'un <th> : r\u00e9initialise les largeurs de colonnes du tableau.
+        document.addEventListener("dblclick", event => {
+            const th = event.target instanceof Element ? event.target.closest("th") : null;
+            if (!th) return;
+            const table = th.closest("table");
+            if (!isResizableTable(table)) return;
+            const rect = th.getBoundingClientRect();
+            if (event.clientX < rect.right - 12) return;
+            table.style.tableLayout = "";
+            table.querySelectorAll("th, td").forEach(cell => {
+                cell.style.width = "";
+            });
         });
 
         // Liste des bascules : voir la commune sur la carte, ou annuler sa bascule.
