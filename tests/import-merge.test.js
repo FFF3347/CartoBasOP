@@ -94,6 +94,47 @@ testName("getBOAgencies accepts 'Agence', 'AI' and 'Agence Interventions' header
     assert.strictEqual(agencies.get("BO Bagnères"), "AI Est");
 });
 
+testName("BO export: retired columns removed, origin/destination BO+AI columns added", () => {
+    resetState();
+    AppState.boData = [
+        {
+            "Département": "65", INSEE: "65440", Commune: "Tarbes",
+            "Libellé Concession": "X", "Couleur": "#fff", "Libellé EPCI": "CA TLP", "Libellé Unité Urbaine": "Tarbes",
+            "Base Opérationnelle": "BO Tarbes", "Agence Intervention": "AI Nord"
+        },
+        {
+            "Département": "65", INSEE: "65286", Commune: "Lourdes",
+            "Libellé Concession": "Y", "Couleur": "#000", "Libellé EPCI": "CA TLP", "Libellé Unité Urbaine": "Lourdes",
+            "Base Opérationnelle": "BO Lourdes", "AI": "AI Sud"
+        }
+    ];
+    // Tarbes basculée vers BO Lourdes ; Lourdes inchangée.
+    AppState.communesData.features[0].properties.bo = "BO Lourdes";
+    AppState.communesData.features[0].properties.originalBO = "BO Tarbes";
+    AppState.communesData.features[1].properties.bo = "BO Lourdes";
+    AppState.communesData.features[1].properties.originalBO = "BO Lourdes";
+
+    const { rows, modifiedCount } = buildBOExportRows();
+    assert.strictEqual(modifiedCount, 1);
+    assert.strictEqual(rows.length, 2);
+
+    const tarbes = rows.find(r => String(r.INSEE) === "65440");
+    ["Libellé Concession", "Couleur", "Libellé EPCI", "Libellé Unité Urbaine"].forEach(col => {
+        assert.ok(!(col in tarbes), `colonne retirée absente : ${col}`);
+    });
+    assert.strictEqual(tarbes["Ancienne BO"], "BO Tarbes");
+    assert.strictEqual(tarbes["Nouvelle BO"], "BO Lourdes");
+    assert.strictEqual(tarbes["Ancienne AI"], "AI Nord");
+    assert.strictEqual(tarbes["Nouvelle AI"], "AI Sud");
+    // Base Opérationnelle / Agence Intervention = destination
+    assert.strictEqual(tarbes["Base Opérationnelle"], "BO Lourdes");
+    assert.strictEqual(tarbes["Agence Intervention"], "AI Sud");
+    // Les 4 nouvelles colonnes sont juste après « Base Opérationnelle »
+    const keys = Object.keys(tarbes);
+    const at = keys.indexOf("Base Opérationnelle");
+    assert.deepStrictEqual(keys.slice(at + 1, at + 5), ["Ancienne BO", "Nouvelle BO", "Ancienne AI", "Nouvelle AI"]);
+});
+
 testName("splitDeptCodes parses single and multiple departments", () => {
     assert.deepStrictEqual(splitDeptCodes("65"), ["65"]);
     assert.deepStrictEqual(splitDeptCodes("40, 64,31"), ["40", "64", "31"]);
