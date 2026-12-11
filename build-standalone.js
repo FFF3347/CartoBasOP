@@ -35,7 +35,7 @@ const JS_ORDER = [
 const SPA_GLUE = `
 (function () {
     window.__cartoSPA = true;
-    let carteStarted = false;
+    let carteStartedFor = null;
     const view = id => document.getElementById(id);
     function showOnly(id) {
         ["homeView", "carteView", "guideView"].forEach(v => {
@@ -46,8 +46,10 @@ const SPA_GLUE = `
     window.showCarteView = function () {
         if (!view("carteView")) return;
         showOnly("carteView");
-        if (!carteStarted) {
-            carteStarted = true;
+        // Reset implicite : chaque nouvelle zone (?dep=...) recharge proprement l'état.
+        const dep = typeof resolveDepartmentCode === "function" ? resolveDepartmentCode() : null;
+        if (carteStartedFor !== dep) {
+            carteStartedFor = dep;
             if (typeof bootstrapCartePage === "function") bootstrapCartePage();
         }
         setTimeout(() => {

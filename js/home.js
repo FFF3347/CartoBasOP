@@ -32,6 +32,10 @@ function selectDepartmentAndNavigate(depCode) {
 
     // Build mono-fichier (SPA) : on affiche la vue carte dans la même page.
     if (window.__cartoSPA && typeof window.showCarteView === "function") {
+        // Synchronise l'URL : sinon l'ancien ?dep=... masquerait la nouvelle sélection.
+        try {
+            history.replaceState(null, "", `?dep=${encodeURIComponent(normalizedCode)}`);
+        } catch (err) { /* navigation sans history : on garde sessionStorage */ }
         window.showCarteView();
         return;
     }

@@ -294,25 +294,8 @@ function clearSessionState(deptCode = AppState.deptCode) {
 
 function resetAppState(deptCode = AppState.deptCode) {
     AppState.deptCode = deptCode;
-    AppState.geoSource = null;
-    AppState.communesData = null;
-    AppState.chantierData = null;
-    AppState.boData = null;
-    AppState.incidentData = null;
-    AppState.currentMetric = null;
-    AppState.driftColumns = { historical: null, projected: null };
-    AppState.selectedInsee = null;
-    AppState.selectedInsees = [];
-    AppState.boList = [DEFAULT_BO];
-    AppState.boColors = { [DEFAULT_BO]: "#64748b" };
-    AppState.visibleBOs = new Set([DEFAULT_BO]);
-    AppState.visibleRangesChantier = new Set(DEFAULT_RANGES_CHANTIER.map(r => r.key));
-    AppState.incidentDisplay = "all";
-    AppState.moves = {};
-    AppState.proposalMoves = {};
-    AppState.proposalAdjacency = null;
-    AppState.proposalEnclaves = [];
-    AppState.proposalMode = "cross";
+    resetDataState();
+    AppState.deptCode = deptCode;
     clearSessionState(deptCode);
 }
 
@@ -371,6 +354,31 @@ async function fetchDepartmentGeoJSONWithFallback(depCode) {
     };
 }
 
+// Réinitialise les données métier (imports, filtres, propositions) sans toucher
+// à la session : utilisé au chargement frais d'un département (changement de zone en SPA).
+function resetDataState() {
+    AppState.geoSource = null;
+    AppState.communesData = null;
+    AppState.chantierData = null;
+    AppState.boData = null;
+    AppState.incidentData = null;
+    AppState.currentMetric = null;
+    AppState.driftColumns = { historical: null, projected: null };
+    AppState.selectedInsee = null;
+    AppState.selectedInsees = [];
+    AppState.boList = [DEFAULT_BO];
+    AppState.boColors = { [DEFAULT_BO]: "#64748b" };
+    AppState.visibleBOs = new Set([DEFAULT_BO]);
+    AppState.visibleRangesChantier = new Set(DEFAULT_RANGES_CHANTIER.map(r => r.key));
+    AppState.incidentDisplay = "all";
+    AppState.moves = {};
+    AppState.proposalMoves = {};
+    AppState.proposalAdjacency = null;
+    AppState.proposalEnclaves = [];
+    AppState.proposalMode = "cross";
+    AppState.matchedIncidentsCount = 0;
+}
+
 async function initDepartmentState(depCode, { forceReload = false } = {}) {
     AppState.deptCode = String(depCode);
 
@@ -381,6 +389,10 @@ async function initDepartmentState(depCode, { forceReload = false } = {}) {
             data: AppState.communesData
         };
     }
+
+    // Chargement frais (nouveau département, ex. changement de zone en version mono-fichier).
+    resetDataState();
+    AppState.deptCode = String(depCode);
 
     const { source, data } = await fetchDepartmentGeoJSONWithFallback(AppState.deptCode);
     AppState.geoSource = source;
@@ -400,6 +412,7 @@ window.DEFAULT_BO = DEFAULT_BO;
 window.getFallbackGeoJSONPath = getFallbackGeoJSONPath;
 window.splitDeptCodes = splitDeptCodes;
 window.escapeHtml = escapeHtml;
+window.resetDataState = resetDataState;
 window.AppState = AppState;
 window.getCommuneInsee = getCommuneInsee;
 window.getCommuneName = getCommuneName;
