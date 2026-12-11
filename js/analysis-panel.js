@@ -49,13 +49,14 @@
         return (AppState.boColors && AppState.boColors[bo]) || "#64748b";
     }
 
+    // Propositions = chantiers uniquement : la base de calcul est toujours la dérive annuelle.
     function currentMode() {
-        return typeof getProposalWeightMode === "function" ? getProposalWeightMode() : "drift";
+        return "drift";
     }
 
     function currentWeights(features, mode) {
         if (!window.BOPropose) return new Map();
-        return window.BOPropose.calculateWeights(features, mode, AppState.driftColumns, window.IncidentYears && window.IncidentYears.isVisible);
+        return window.BOPropose.calculateWeights(features, mode, AppState.driftColumns);
     }
 
     function insee(properties) {
@@ -79,12 +80,11 @@
         return Array.from(weights.values()).some(value => value !== 0);
     }
 
-    function modeLabel(mode) {
-        if (mode === "incidents") return "Incidents HTA";
+    function modeLabel() {
         const columns = AppState.driftColumns || {};
         return columns.projected && columns.historical
-            ? `Dérive (${columns.projected} − ${columns.historical})`
-            : "Dérive";
+            ? `Dérive chantiers (${columns.projected} − ${columns.historical})`
+            : "Dérive chantiers";
     }
 
     /* ---------------------------------------------------------------------
@@ -164,9 +164,8 @@
         const none = defaultBO();
 
         if (modeLine) {
-            modeLine.textContent = mode === "incidents"
-                ? `Base de calcul : incidents HTA rattachés aux communes. Années retenues : ${window.IncidentYears ? window.IncidentYears.visibleYearsLabel() : "toutes"} (selon « Incidents affichés »).`
-                : "Base de calcul : dérive annuelle projetée.";
+            const columns = AppState.driftColumns || {};
+            modeLine.textContent = `Base de calcul : dérive annuelle des chantiers (${columns.projected || "?"} − ${columns.historical || "?"}). Les propositions « Proposer » ne portent que sur les chantiers.`;
         }
 
         if (!features.length) {
@@ -184,7 +183,7 @@
                     : "hors agence";
             resultEl.innerHTML = weighted
                 ? `<p class="analysis-empty">Aucune proposition pour le moment. Les boutons « Proposer » cherchent des communes à basculer d’une BO à l’autre pour réduire l’écart de charge (${scope}).</p>`
-                : `<p class="analysis-empty">Il n’y a pas encore de données pour calculer une proposition. Importez un fichier Chantiers puis vérifiez les colonnes ci-dessus, ou importez un fichier d’incidents.</p>`;
+                : `<p class="analysis-empty">Il n’y a pas encore de données pour calculer une proposition. Importez un fichier Chantiers puis vérifiez les colonnes ci-dessus.</p>`;
             return;
         }
 
@@ -267,7 +266,7 @@
                 </div>
             </div>
 
-            <h3 class="analysis-heading">Charge par BO (${esc(modeLabel(mode))})</h3>
+            <h3 class="analysis-heading">Charge par BO (${esc(modeLabel())})</h3>
             ${balanceRows}
             <div class="balance-legend"><span class="is-before">Avant</span><span class="is-after">Après</span></div>
 
@@ -460,7 +459,8 @@
 
         const saved = loadState();
         setTab(saved && saved.tab ? saved.tab : "synthese");
-        if (saved && saved.open) open();
+        // Panneau « Synthèse / Proposer » visible par défaut, sauf préférence de session contraire.
+        if (saved ? saved.open : true) open();
         else refresh();
     }
 
