@@ -96,10 +96,10 @@ function extractInlineStyles(html) {
     return styles;
 }
 
-// Échappement indispensable : un contenu inliné ne doit jamais contenir "</"
-// (sinon le parseur HTML ferme prématurément le bloc <script>/<style>).
+// Échappement ciblé : dans un bloc <script>, seul "</script" ferme le bloc (spec HTML) ;
+// dans un bloc <style>, seul "</style". Échapper tout "</" casserait les regex du type /<\//.
 function escapeForInlineJs(js) {
-    return js.replace(/<\//g, "<\\/");
+    return js.replace(/<\/script/gi, "<\\/script");
 }
 
 function escapeForInlineCss(css) {
