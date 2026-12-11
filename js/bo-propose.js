@@ -112,13 +112,17 @@
         return seen.size === members.length;
     }
 
-    function isSafeMove(id, targetBO, sourceBO, assignment, adjacency) {
-        const neighbours = adjacency.get(id) || new Set();
-        let hasTargetNeighbour = false;
-        neighbours.forEach(neighbour => {
-            if (assignment.get(neighbour) === targetBO) hasTargetNeighbour = true;
-        });
-        if (!hasTargetNeighbour) return false;
+    // requireTargetNeighbour = false autorise les enclaves : la commune basculée
+    // n'a pas besoin de toucher la BO cible (la BO source doit rester connexe).
+    function isSafeMove(id, targetBO, sourceBO, assignment, adjacency, requireTargetNeighbour = true) {
+        if (requireTargetNeighbour) {
+            const neighbours = adjacency.get(id) || new Set();
+            let hasTargetNeighbour = false;
+            neighbours.forEach(neighbour => {
+                if (assignment.get(neighbour) === targetBO) hasTargetNeighbour = true;
+            });
+            if (!hasTargetNeighbour) return false;
+        }
 
         const sourceMembers = [];
         assignment.forEach((bo, commune) => {
@@ -167,6 +171,8 @@
         let boNames = Array.isArray(options.boNames) ? [...options.boNames] : Array.from(new Set(Array.from(assignment.values())));
         const adjacency = options.adjacency instanceof Map ? options.adjacency : new Map();
         const agencies = options.agencies instanceof Map ? options.agencies : null;
+        // allowEnclaves : la commune basculée peut ne pas être limitrophe de la BO cible.
+        const allowEnclaves = options.allowEnclaves === true;
         const maxIterations = Math.min(Number(options.maxIterations) || 400, 400);
 
         const working = new Map(assignment);
@@ -198,7 +204,12 @@
                 if ((members.get(h) || []).length === 0) continue;
                 for (const l of boNames) {
                     if (h === l || (members.get(l) || []).length === 0) continue;
-                    if (agencies && agencies.get(h) !== agencies.get(l)) continue;
+                    // Agence connue des deux côtés et identique : sinon la paire est exclue.
+                    if (agencies) {
+                        const agencyH = agencies.get(h);
+                        const agencyL = agencies.get(l);
+                        if (agencyH === undefined || agencyL === undefined || agencyH !== agencyL) continue;
+                    }
 
                     const pairKey = [h, l].sort().join("\u0001");
                     if (blockedPairs.has(pairKey)) continue;
@@ -211,11 +222,13 @@
                         if (moved.has(id)) continue;
                         const w = weights.get(id) || 0;
                         if (!(w > 0 && w < gap)) continue;
-                        if (!isSafeMove(id, l, h, working, adjacency)) continue;
-                        const neighbours = adjacency.get(id) || new Set();
-                        let touchesL = false;
-                        neighbours.forEach(neighbour => { if (working.get(neighbour) === l) touchesL = true; });
-                        if (!touchesL) continue;
+                        if (!isSafeMove(id, l, h, working, adjacency, !allowEnclaves)) continue;
+                        if (!allowEnclaves) {
+                            const neighbours = adjacency.get(id) || new Set();
+                            let touchesL = false;
+                            neighbours.forEach(neighbour => { if (working.get(neighbour) === l) touchesL = true; });
+                            if (!touchesL) continue;
+                        }
                         const fit = Math.abs(gap - 2 * w);
                         if (!best || fit < best.fit || (fit === best.fit && Math.abs(w) > Math.abs(weights.get(best.id) || 0))) {
                             best = { id, w, fit, from: h, to: l, gap };
@@ -226,10 +239,12 @@
                         if (moved.has(id)) continue;
                         const w = weights.get(id) || 0;
                         if (!(w < 0 && -w < gap)) continue;
-                        if (!isSafeMove(id, h, l, working, adjacency)) continue;
-                        let touchesH = false;
-                        (adjacency.get(id) || new Set()).forEach(neighbour => { if (working.get(neighbour) === h) touchesH = true; });
-                        if (!touchesH) continue;
+                        if (!isSafeMove(id, h, l, working, adjacency, !allowEnclaves)) continue;
+                        if (!allowEnclaves) {
+                            let touchesH = false;
+                            (adjacency.get(id) || new Set()).forEach(neighbour => { if (working.get(neighbour) === h) touchesH = true; });
+                            if (!touchesH) continue;
+                        }
                         const fit = Math.abs(gap - 2 * Math.abs(w));
                         if (!best || fit < best.fit || (fit === best.fit && Math.abs(w) > Math.abs(weights.get(best.id) || 0))) {
                             best = { id, w, fit, from: l, to: h, gap };

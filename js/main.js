@@ -345,9 +345,16 @@ function getProposalWeightMode() {
     return "drift";
 }
 
-function getProposalSummaryText(mode, metrics, moveCount) {
+const PROPOSAL_MODE_LABELS = {
+    cross: "hors agence",
+    sameAgency: "même agence, communes limitrophes",
+    sameAgencyEnclaves: "même agence, enclaves possibles"
+};
+
+function getProposalSummaryText(mode, metrics, moveCount, proposalMode) {
+    const scope = PROPOSAL_MODE_LABELS[proposalMode] || PROPOSAL_MODE_LABELS.cross;
     if (!moveCount) {
-        return "Aucune bascule proposée : aucune commune limitrophe ne réduit l’écart.";
+        return `Aucune bascule proposée (${scope}) : aucune commune ne réduit l’écart.`;
     }
     const columns = AppState.driftColumns || {};
     const source = mode === "incidents"
@@ -355,16 +362,18 @@ function getProposalSummaryText(mode, metrics, moveCount) {
         : `dérive ${columns.projected || "?"} − ${columns.historical || "?"}`;
     return `Écart global : ${Math.round(metrics.spreadBefore)} → ${Math.round(metrics.spreadAfter)} · ` +
         `charge min : ${Math.round(metrics.minBefore)} → ${Math.round(metrics.minAfter)} · ` +
-        `${moveCount} bascule(s) · poids : ${source}`;
+        `${moveCount} bascule(s) · périmètre : ${scope} · poids : ${source}`;
 }
 
-function proposeBOAssignments() {
+function proposeBOAssignments(proposalMode, button) {
     if (!window.BOPropose || !AppState.communesData || !Array.isArray(AppState.communesData.features)) {
         showSidebarToast("Le module de proposition BO n'est pas disponible.");
         return;
     }
 
-    const button = document.getElementById("proposeBOBtn");
+    AppState.proposalMode = proposalMode || "cross";
+
+    const originalLabel = button ? button.textContent : "";
     if (button) {
         button.disabled = true;
         button.textContent = "Calcul en cours…";
@@ -373,20 +382,20 @@ function proposeBOAssignments() {
     // Laisse le navigateur afficher l'état « Calcul en cours » avant le calcul (buildAdjacency est coûteux).
     setTimeout(() => {
         try {
-            runProposalCalculation();
+            runProposalCalculation(AppState.proposalMode);
         } catch (error) {
             console.error("Échec du rééquilibrage BO :", error);
             showSidebarToast("Erreur pendant la proposition : " + (error.message || error));
         } finally {
             if (button) {
                 button.disabled = false;
-                button.textContent = "✨ Proposer";
+                button.textContent = originalLabel;
             }
         }
     }, 20);
 }
 
-function runProposalCalculation() {
+function runProposalCalculation(proposalMode = "cross") {
     const features = AppState.communesData.features;
     const summaryEl = document.getElementById("proposalSummary");
     const mode = getProposalWeightMode();
@@ -399,6 +408,20 @@ function runProposalCalculation() {
         if (summaryEl) summaryEl.textContent = message;
         showSidebarToast(message);
         return;
+    }
+
+    // Modes « même agence » : il faut connaître l'agence de chaque BO (colonne « Agence » du fichier BO).
+    let agencies = null;
+    let allowEnclaves = false;
+    if (proposalMode === "sameAgency" || proposalMode === "sameAgencyEnclaves") {
+        agencies = typeof window.getBOAgencies === "function" ? window.getBOAgencies() : new Map();
+        if (!agencies.size) {
+            const message = "Mode « même agence » : ajoutez une colonne « Agence » dans votre fichier Bases Op. (une agence par BO), puis réimportez-le.";
+            if (summaryEl) summaryEl.textContent = message;
+            showSidebarToast(message);
+            return;
+        }
+        allowEnclaves = proposalMode === "sameAgencyEnclaves";
     }
 
     // Une nouvelle proposition repart de l'affectation d'origine : on annule l'ancienne AVANT de calculer.
@@ -425,6 +448,8 @@ function runProposalCalculation() {
         // « Hors périmètre BO » n'est pas une vraie BO : on ne l'équilibre pas.
         boNames: AppState.boList.filter(bo => bo !== DEFAULT_BO),
         adjacency,
+        agencies,
+        allowEnclaves,
         maxIterations: 400
     });
 
@@ -449,7 +474,7 @@ function runProposalCalculation() {
     updateStatsPanelAndChart();
     renderCommuneDetail(getSelectedCommuneFeature());
 
-    const summaryText = getProposalSummaryText(mode, result.metrics, result.moves.length);
+    const summaryText = getProposalSummaryText(mode, result.metrics, result.moves.length, proposalMode);
     // Quand il y a des bascules, le panneau d'analyse affiche déjà les chiffres : on ne les répète pas.
     if (summaryEl) summaryEl.textContent = result.moves.length ? "" : summaryText;
     if (typeof window.BOSpread === "object") window.BOSpread.refresh();
@@ -567,7 +592,7 @@ function bindSidebarAndImportEvents() {
 
     const importConfigs = [
         { btnId: "importChantierBtn", title: "Importer les chantiers", description: "Format attendu : .xlsx, .xls ou .csv. Colonnes attendues : INSEE ou Code INSEE/Code Commune, puis une ou plusieurs colonnes de valeurs.", accept: [".xlsx", ".xls", ".csv"], onImport: importChantiers },
-        { btnId: "importBOBtn", title: "Importer les bases opérationnelles", description: "Format attendu : .xlsx, .xls ou .csv. Colonnes attendues : Département, INSEE ou Code INSEE/Code Commune, Base Opérationnelle.", accept: [".xlsx", ".xls", ".csv"], onImport: importBasesOperationnelles },
+        { btnId: "importBOBtn", title: "Importer les bases opérationnelles", description: "Format attendu : .xlsx, .xls ou .csv. Colonnes attendues : Département, INSEE ou Code INSEE/Code Commune, Base Opérationnelle, et facultativement Agence (pour les propositions « même agence »).", accept: [".xlsx", ".xls", ".csv"], onImport: importBasesOperationnelles },
         { btnId: "importIncidentBtn", title: "Importer les incidents", description: "Format attendu : .xlsx, .xls ou .csv. Colonnes attendues : Coordonnées X/Y renseignées, Longitude X, Latitude Y, Date-heure.", accept: [".xlsx", ".xls", ".csv"], onImport: importIncidents },
         { btnId: "importGeojsonBtn", title: "Importer un scénario", description: "Format attendu : GeoJSON .geojson ou JSON .json contenant les communes, propriétés et géométries.", accept: [".geojson", ".json"], onImport: importScenario }
     ];
@@ -624,8 +649,9 @@ function bindSidebarAndImportEvents() {
         if (typeof window.BOSpread === "object") window.BOSpread.toggle();
     });
 
-    const proposeBOBtn = document.getElementById("proposeBOBtn");
-    if (proposeBOBtn) proposeBOBtn.addEventListener("click", proposeBOAssignments);
+    document.querySelectorAll("[data-proposal-mode]").forEach(button => {
+        button.addEventListener("click", () => proposeBOAssignments(button.dataset.proposalMode, button));
+    });
 
     const cancelProposalsBtn = document.getElementById("cancelProposalsBtn");
     if (cancelProposalsBtn) cancelProposalsBtn.addEventListener("click", cancelBOProposals);
