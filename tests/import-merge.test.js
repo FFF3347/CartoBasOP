@@ -214,9 +214,9 @@ testName("detectFromRawRows + adaptRowsForImport: vrais formats (préambule, pos
     const chRows = adaptRowsForImport(chRaw, chDet);
     assert.strictEqual(chRows[0].INSEE, "40015");
     assert.strictEqual(chRows[0]["Année 1"], 1);
-    assert.strictEqual(chRows[0]["Année 7"], 1);
+    assert.strictEqual(chRows[0]["Année 6"], 1);
     assert.strictEqual(chRows[0]["Moyenne"], 2.3333333333333335, "dernière colonne détectée comme moyenne");
-    assert.strictEqual(pickDefaultMetricColumn(Object.keys(chRows[0]).filter(k => k !== "INSEE")), "Année 7");
+    assert.strictEqual(pickDefaultMetricColumn(Object.keys(chRows[0]).filter(k => k !== "INSEE")), "Année 6");
 
     // Fichier incidents avec préambule (en-têtes ligne 14)
     const incRaw = [];
