@@ -338,10 +338,8 @@ function applyBOFromPopup(insee) {
     updateCommuneBO(insee, selectEl.value);
 }
 
+// Les propositions « Proposer » ne portent que sur les chantiers (dérive annuelle).
 function getProposalWeightMode() {
-    if (Array.isArray(AppState.incidentData) && (AppState.matchedIncidentsCount || 0) > 0) {
-        return "incidents";
-    }
     return "drift";
 }
 
@@ -357,9 +355,7 @@ function getProposalSummaryText(mode, metrics, moveCount, proposalMode) {
         return `Aucune bascule proposée (${scope}) : aucune commune ne réduit l’écart.`;
     }
     const columns = AppState.driftColumns || {};
-    const source = mode === "incidents"
-        ? `incidents ${window.IncidentYears.visibleYearsLabel()}`
-        : `dérive ${columns.projected || "?"} − ${columns.historical || "?"}`;
+    const source = `dérive chantiers ${columns.projected || "?"} − ${columns.historical || "?"}`;
     return `Écart global : ${Math.round(metrics.spreadBefore)} → ${Math.round(metrics.spreadAfter)} · ` +
         `charge min : ${Math.round(metrics.minBefore)} → ${Math.round(metrics.minAfter)} · ` +
         `${moveCount} bascule(s) · périmètre : ${scope} · poids : ${source}`;
@@ -398,13 +394,12 @@ function proposeBOAssignments(proposalMode, button) {
 function runProposalCalculation(proposalMode = "cross") {
     const features = AppState.communesData.features;
     const summaryEl = document.getElementById("proposalSummary");
+    // Propositions = chantiers uniquement : la base de calcul est toujours la dérive annuelle.
     const mode = getProposalWeightMode();
-    const weights = window.BOPropose.calculateWeights(features, mode, AppState.driftColumns, window.IncidentYears.isVisible);
+    const weights = window.BOPropose.calculateWeights(features, mode, AppState.driftColumns);
 
     if (!Array.from(weights.values()).some(value => value !== 0)) {
-        const message = mode === "incidents"
-            ? "Aucun incident affiché : choisissez une année ou « Tout cumulé » dans « Incidents affichés »."
-            : "Aucune donnée de dérive : vérifiez les colonnes « historique » et « projetée » choisies (valeurs positives requises).";
+        const message = "Aucune donnée de dérive : vérifiez les colonnes « historique » et « projetée » choisies (valeurs positives requises).";
         if (summaryEl) summaryEl.textContent = message;
         showSidebarToast(message);
         return;
