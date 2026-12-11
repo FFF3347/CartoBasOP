@@ -267,6 +267,8 @@ function initPanelSplitters() {
                 document.body.classList.remove("is-resizing-panel");
                 invalidateMap();
                 persistPanelWidths();
+                // Les graphiques suivent la nouvelle largeur du panneau.
+                if (typeof updateStatsPanelAndChart === "function") updateStatsPanelAndChart();
             };
             document.addEventListener("mousemove", onMove);
             document.addEventListener("mouseup", onUp);

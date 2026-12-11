@@ -8022,10 +8022,6 @@ window._importDialogs = [];
         return total;
     }
 
-    function topEntries(obj, n) {
-        return Object.entries(obj).sort((a, b) => b[1] - a[1]).slice(0, n).map(([k, v]) => [k, String(v)]);
-    }
-
     // Partie pure (testable sans DOM) : agrégats avant/après, bascules + indicateurs complémentaires.
     function computeDossierData() {
         const features = (AppState.communesData && AppState.communesData.features) || [];
@@ -8052,8 +8048,6 @@ window._importDialogs = [];
         const aiChantiersAfter = {};
         const moveMatrix = {};
         const enclavesByBO = {};
-        const siegeCounts = {};
-        const causeCounts = {};
         const enclaveSet = Array.isArray(AppState.proposalEnclaves) ? new Set(AppState.proposalEnclaves) : new Set();
 
         features.forEach(feature => {
@@ -8114,15 +8108,44 @@ window._importDialogs = [];
             }
         });
 
-        // Top sièges / causes des incidents importés (colonnes conservées à l'import).
+        // Top sièges / causes des incidents importés, avec détail par année.
+        const siegeByYear = {};
+        const causeByYear = {};
+        const rowYear = row => {
+            if (window.IncidentYears && typeof window.IncidentYears.getYear === "function") {
+                const y = window.IncidentYears.getYear(row);
+                if (y) return String(y);
+            }
+            const m = String(row["Date-heure"] ?? "").match(/(\d{4})/);
+            return m ? m[1] : "—";
+        };
         if (Array.isArray(AppState.incidentData)) {
             AppState.incidentData.forEach(row => {
+                const year = rowYear(row);
+                incidentYears.add(year);
                 const siege = String(row["Siege"] ?? "").trim();
                 const cause = String(row["Cause"] ?? "").trim();
-                if (siege) siegeCounts[siege] = (siegeCounts[siege] || 0) + 1;
-                if (cause) causeCounts[cause] = (causeCounts[cause] || 0) + 1;
+                if (siege) {
+                    if (!siegeByYear[siege]) siegeByYear[siege] = {};
+                    siegeByYear[siege][year] = (siegeByYear[siege][year] || 0) + 1;
+                }
+                if (cause) {
+                    if (!causeByYear[cause]) causeByYear[cause] = {};
+                    causeByYear[cause][year] = (causeByYear[cause][year] || 0) + 1;
+                }
             });
         }
+        const topWithYears = (byYearMap, years) => Object.entries(byYearMap)
+            .map(([label, byYear]) => {
+                const total = Object.values(byYear).reduce((s, v) => s + v, 0);
+                const present = years.filter(y => byYear[y]);
+                const first = present.length ? byYear[present[0]] : 0;
+                const last = present.length ? byYear[present[present.length - 1]] : 0;
+                const variation = first > 0 ? `${(((last - first) / first) * 100).toFixed(0)} %` : "—";
+                return { label, byYear, total, variation };
+            })
+            .sort((a, b) => b.total - a.total)
+            .slice(0, 5);
 
         // Tri des bascules par Ancienne BO, puis par commune.
         moves.sort((a, b) => String(a.boBefore || "").localeCompare(String(b.boBefore || ""), "fr")
@@ -8135,7 +8158,8 @@ window._importDialogs = [];
             incidentYears: Array.from(incidentYears).sort((a, b) => a.localeCompare(b, "fr")),
             aiCommunesBefore, aiCommunesAfter, aiChantiersBefore, aiChantiersAfter,
             moveMatrix, enclavesByBO,
-            siegeTop: topEntries(siegeCounts, 5), causeTop: topEntries(causeCounts, 5),
+            siegeTop: topWithYears(siegeByYear, Array.from(incidentYears).sort((a, b) => a.localeCompare(b, "fr"))),
+            causeTop: topWithYears(causeByYear, Array.from(incidentYears).sort((a, b) => a.localeCompare(b, "fr"))),
             targets, metric
         };
     }
@@ -8383,13 +8407,18 @@ window._importDialogs = [];
                 ["État modifié", cAfter]
             ];
             if (cDelta) charts.push(["Variation (après − avant)", cDelta]);
-            const chartMaxH = 64;
             let yChart = 56;
             doc.setFontSize(10);
             charts.forEach(([label, c]) => {
-                doc.text(label, margin, yChart);
                 const img = chartDataUrl(c);
-                yChart += 4 + addImageFit(doc, img, margin, yChart + 4, contentW, chartMaxH) + 6;
+                // Toute la largeur de page ; nouvelle page si l'histogramme ne tient plus en hauteur.
+                const fullH = contentW * (img.height / Math.max(1, img.width));
+                if (yChart + 4 + fullH > pageH - margin) {
+                    doc.addPage();
+                    yChart = margin + 4;
+                }
+                doc.text(label, margin, yChart);
+                yChart += 4 + addImageFit(doc, img, margin, yChart + 4, contentW, pageH - margin - yChart - 4) + 6;
             });
         }
 
@@ -8425,31 +8454,13 @@ window._importDialogs = [];
             );
         }
 
-        // Écart à la cible par BO (cible = moyenne rognée des années précédentes de la BO)
-        if (data.targets && data.targets.size && data.metric) {
-            const tBOs = Array.from(new Set([...Object.keys(data.chantiersBefore), ...Object.keys(data.chantiersAfter), ...data.targets.keys()]))
-                .sort((a, b) => a.localeCompare(b, "fr"));
-            cursor = addTable(
-                doc,
-                `Écart à la cible par BO — chantiers ${data.metric} (cible = moyenne rognée des années précédentes)`,
-                ["BO", "Avant", "Après", "Cible", "Résidu après"],
-                tBOs.map(bo => [
-                    bo,
-                    String(Math.round(data.chantiersBefore[bo] || 0)),
-                    String(Math.round(data.chantiersAfter[bo] || 0)),
-                    String(Math.round(data.targets.get(bo) || 0)),
-                    String(Math.round((data.chantiersAfter[bo] || 0) - (data.targets.get(bo) || 0)))
-                ]),
-                cursor + 10
-            );
-        }
-
         // Incidents HTA par BO, avant/après, avec une colonne par année importée
         const incBOs = Array.from(new Set([...Object.keys(data.incidentsBefore), ...Object.keys(data.incidentsAfter)]))
             .sort((a, b) => a.localeCompare(b, "fr"));
         if (incBOs.length) {
             const years = data.incidentYears || [];
-            const head = ["BO", ...years.flatMap(y => [`${y} avant`, `${y} après`]), "Total avant", "Total après"];
+            const varPct = (before, after) => (before > 0 ? `${(((after - before) / before) * 100).toFixed(0)} %` : "—");
+            const head = ["BO", ...years.flatMap(y => [`${y} avant`, `${y} après`]), "Total avant", "Total après", "Var. %"];
             const body = incBOs.map(bo => [
                 bo,
                 ...years.flatMap(y => [
@@ -8457,7 +8468,8 @@ window._importDialogs = [];
                     String((data.incidentsAfterByYear[bo] || {})[y] || 0)
                 ]),
                 String(data.incidentsBefore[bo] || 0),
-                String(data.incidentsAfter[bo] || 0)
+                String(data.incidentsAfter[bo] || 0),
+                varPct(data.incidentsBefore[bo] || 0, data.incidentsAfter[bo] || 0)
             ]);
             cursor = addTable(
                 doc,
@@ -8499,12 +8511,25 @@ window._importDialogs = [];
             );
         }
 
-        // Top sièges et causes d'incidents
+        // Top sièges et causes d'incidents, avec nb par année et variation
+        const topYears = data.incidentYears || [];
         if (data.siegeTop.length) {
-            cursor = addTable(doc, "Top 5 des sièges d'incidents", ["Siège", "Nb"], data.siegeTop, cursor + 10);
+            cursor = addTable(
+                doc,
+                `Top 5 des sièges d'incidents (${topYears.join(", ") || "toutes années"})`,
+                ["Siège", ...topYears, "Total", "Var. %"],
+                data.siegeTop.map(t => [t.label, ...topYears.map(y => String(t.byYear[y] || 0)), String(t.total), t.variation]),
+                cursor + 10
+            );
         }
         if (data.causeTop.length) {
-            cursor = addTable(doc, "Top 5 des causes d'incidents", ["Cause", "Nb"], data.causeTop, cursor + 10);
+            cursor = addTable(
+                doc,
+                `Top 5 des causes d'incidents (${topYears.join(", ") || "toutes années"})`,
+                ["Cause", ...topYears, "Total", "Var. %"],
+                data.causeTop.map(t => [t.label, ...topYears.map(y => String(t.byYear[y] || 0)), String(t.total), t.variation]),
+                cursor + 10
+            );
         }
 
         // Part relative de chaque BO dans le total des chantiers (%)
@@ -8566,16 +8591,12 @@ window._importDialogs = [];
                 incidents: countVisibleIncidents(p)
             });
         });
-        const MAX_LIST_LINES = 12;
-        // Chaque ligne indique la BO de l'autre côté de la bascule (→ destination pour une sortante, ← origine pour une entrante).
+        // Chaque ligne indique la BO de l'autre côté de la bascule (-> destination pour une sortante, <- origine pour une entrante).
+        // NB : "->" et non "→" (la police standard du PDF ne contient pas la flèche).
         const moveLine = (m, dir) => {
             const s = statsByInsee.get(m.insee) || { chantiers: 0, incidents: 0 };
             const stats = `(${s.chantiers} ch., ${s.incidents} inc.)`;
-            return dir === "out" ? `${m.commune} ${stats} → ${m.boAfter}` : `${m.boBefore} → ${m.commune} ${stats}`;
-        };
-        const truncate = lines => {
-            if (lines.length <= MAX_LIST_LINES) return lines;
-            return [...lines.slice(0, MAX_LIST_LINES), `… (+${lines.length - MAX_LIST_LINES} autres)`];
+            return dir === "out" ? `${m.commune} ${stats} -> ${m.boAfter}` : `${m.boBefore} -> ${m.commune} ${stats}`;
         };
         let yMap = 0;
         for (const bo of bos) {
@@ -8587,8 +8608,9 @@ window._importDialogs = [];
             const imgB = captureMap(true, bounds, bo);
             const imgA = captureMap(false, bounds, bo);
 
-            const outLines = truncate(data.moves.filter(m => m.boBefore === bo).map(m => moveLine(m, "out")));
-            const inLines = truncate(data.moves.filter(m => m.boAfter === bo).map(m => moveLine(m, "in")));
+            // Liste complète (pas de troncature).
+            const outLines = data.moves.filter(m => m.boBefore === bo).map(m => moveLine(m, "out"));
+            const inLines = data.moves.filter(m => m.boAfter === bo).map(m => moveLine(m, "in"));
             const listH = 4 + Math.max(outLines.length, inLines.length, 1) * 3 + 2;
             const blockH = 7 + boImgH + 2 + listH + 4;
 
@@ -8613,10 +8635,11 @@ window._importDialogs = [];
             doc.text(outLines.length ? outLines.join("\n") : "—", margin, listY + 4);
             doc.text(inLines.length ? inLines.join("\n") : "—", margin + half + 6, listY + 4);
             yMap = y + blockH;
-            // Trait de séparation entre les BO.
+            // Trait de séparation entre les BO (laissé à l'écart du titre du bloc suivant).
             doc.setDrawColor(203, 213, 225);
             doc.setLineWidth(0.4);
             doc.line(margin, yMap - 2, pageW - margin, yMap - 2);
+            yMap += 4;
         }
 
         const depSuffix = AppState.deptCode ? `_${AppState.deptCode}` : "";
@@ -8900,6 +8923,8 @@ function initPanelSplitters() {
                 document.body.classList.remove("is-resizing-panel");
                 invalidateMap();
                 persistPanelWidths();
+                // Les graphiques suivent la nouvelle largeur du panneau.
+                if (typeof updateStatsPanelAndChart === "function") updateStatsPanelAndChart();
             };
             document.addEventListener("mousemove", onMove);
             document.addEventListener("mouseup", onUp);
