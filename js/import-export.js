@@ -468,88 +468,58 @@ function orderExportRow(row) {
     return ordered;
 }
 
-// Construit les lignes de l'export Excel (testable sans XLSX) : structure origine -> destination.
+// Construit les lignes de l'export Excel (testable sans XLSX) :
+// UNIQUEMENT les communes basculées, avec structure explicite origine -> destination
+// (Ancienne/Nouvelle BO, Ancienne/Nouvelle AI). Les colonnes « Base Opérationnelle » et
+// « Agence Intervention » du fichier source ne sont pas reprises (doublon avec Nouvelle BO/AI).
 function buildBOExportRows() {
     if (!AppState.communesData || !Array.isArray(AppState.communesData.features)) {
         throw new Error("Aucune donnée de communes à exporter.");
     }
 
-    const hasImportedBORows = Array.isArray(AppState.boData) && AppState.boData.length > 0;
-    const deptCodes = typeof splitDeptCodes === "function" ? splitDeptCodes(AppState.deptCode) : [];
+    const agencies = getBOAgencies();
+    const sourceRowByInsee = new Map();
+    if (Array.isArray(AppState.boData)) {
+        AppState.boData.forEach(row => {
+            const insee = String(getRowInsee(row) ?? "").trim();
+            if (insee) sourceRowByInsee.set(insee, row);
+        });
+    }
 
-    // On part du fichier BO complet importé afin de conserver toutes les lignes existantes,
-    // en retirant les colonnes non souhaitées (Concession, Couleur, EPCI, Unité Urbaine).
-    const exportRows = hasImportedBORows
-        ? AppState.boData
-            .filter(row => {
-                if (!deptCodes.length) return true;
-                const rowDept = String(row["Département"] ?? "").trim();
-                return !rowDept || deptCodes.includes(rowDept);
-            })
-            .map(row => {
-                const clean = {};
-                Object.entries(row).forEach(([key, value]) => {
-                    if (!EXCLUDED_EXPORT_HEADERS.has(normalizeExportHeader(key))) clean[key] = value;
-                });
-                return clean;
-            })
-        : [];
-
-    let modifiedCount = 0;
+    const rows = [];
 
     AppState.communesData.features.forEach(feature => {
         const p = feature.properties || {};
         const insee = getCommuneInsee(p);
         const newBO = p.bo || DEFAULT_BO;
-        const originalBO = p.originalBO || newBO;
+        const oldBO = p.originalBO || newBO;
 
-        if (!insee || newBO === originalBO) return;
+        // Seules les communes basculées sont exportées.
+        if (!insee || newBO === oldBO) return;
 
-        let matchingRow = exportRows.find(row => String(getRowInsee(row) ?? "").trim() === insee);
-
-        if (!matchingRow) {
-            matchingRow = {
-                "INSEE": insee,
-                "Commune": getCommuneName(p),
-                "Département": AppState.deptCode || "",
-                "Base Opérationnelle": newBO
-            };
-            exportRows.push(matchingRow);
-        } else {
-            matchingRow["Base Opérationnelle"] = newBO;
+        const src = sourceRowByInsee.get(insee) || {};
+        const row = {};
+        Object.entries(src).forEach(([key, value]) => {
+            const norm = normalizeExportHeader(key);
+            if (EXCLUDED_EXPORT_HEADERS.has(norm)) return;
+            if (norm === "base operationnelle" || norm === "agence intervention" || norm === "ai") return;
+            row[key] = value;
+        });
+        if (getRowInsee(row) === undefined || getRowInsee(row) === null || String(getRowInsee(row)).trim() === "") {
+            row.INSEE = insee;
         }
-
-        modifiedCount += 1;
-    });
-
-    // Structure explicite origine -> destination :
-    // « Base Opérationnelle » et « Agence Intervention » = DESTINATION (nouvelles valeurs),
-    // les 4 nouvelles colonnes détaillent ancienne/nouvelle BO et ancienne/nouvelle AI.
-    const agencies = getBOAgencies();
-    const propsByInsee = new Map();
-    AppState.communesData.features.forEach(feature => {
-        const insee = getCommuneInsee(feature.properties || {});
-        if (insee) propsByInsee.set(insee, feature.properties || {});
-    });
-
-    exportRows.forEach(row => {
-        const insee = String(getRowInsee(row) ?? "").trim();
-        const p = propsByInsee.get(insee);
-        const newBO = p ? (p.bo || DEFAULT_BO) : (String(row["Base Opérationnelle"] ?? "").trim() || DEFAULT_BO);
-        const oldBO = p ? (p.originalBO || newBO) : newBO;
-        const newAI = agencies.get(newBO) || String(row["Agence Intervention"] ?? row["AI"] ?? "").trim() || "";
-        const oldAI = agencies.get(oldBO) || "";
+        if (!row.Commune) row.Commune = getCommuneName(p);
+        if (!row["Département"]) row["Département"] = AppState.deptCode || "";
 
         row["Ancienne BO"] = oldBO;
         row["Nouvelle BO"] = newBO;
-        row["Ancienne AI"] = oldAI;
-        row["Nouvelle AI"] = newAI;
-        row["Base Opérationnelle"] = newBO;
-        row["Agence Intervention"] = newAI;
+        row["Ancienne AI"] = agencies.get(oldBO) || "";
+        row["Nouvelle AI"] = agencies.get(newBO) || "";
+
+        rows.push(orderExportRow(row));
     });
 
-    const orderedRows = exportRows.map(orderExportRow);
-    return { rows: orderedRows, modifiedCount };
+    return { rows, modifiedCount: rows.length };
 }
 
 function exportNewBOsExcel() {
