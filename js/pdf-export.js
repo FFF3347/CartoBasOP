@@ -27,6 +27,23 @@
             : null;
 
         const moves = [];
+        // Siège de chaque BO = commune dont le nom correspond à la BO (même règle que computeLockedCommunes).
+        const normBO = s => stripAccents(s ?? "").replace(/[-_]+/g, " ").replace(/\s+/g, " ").trim().toLowerCase().replace(/^bo\s+/, "");
+        const featureCenter = feature => {
+            const bb = geometryBBox(feature && feature.geometry);
+            if (!Number.isFinite(bb[0])) return null;
+            return [(bb[0] + bb[2]) / 2, (bb[1] + bb[3]) / 2];
+        };
+        const featureByInsee = new Map(features.map(f => [getCommuneInsee(f.properties || {}), f]));
+        const seatCoordsByBO = {};
+        features.forEach(feature => {
+            const p = feature.properties || {};
+            const nb = normBO(p.bo || "");
+            const nc = normBO(p.nom || "");
+            if (p.bo && nb && nc && (nc === nb || nc.startsWith(nb + " "))) {
+                if (!seatCoordsByBO[p.bo]) seatCoordsByBO[p.bo] = featureCenter(feature);
+            }
+        });
         const communesBefore = {};
         const communesAfter = {};
         const chantiersBefore = {};
@@ -102,6 +119,9 @@
             }
 
             if (boBefore !== boAfter && beforeVisible && afterVisible) {
+                const fc = featureCenter(featureByInsee.get(insee));
+                const driveBefore = (fc && seatCoordsByBO[boBefore]) ? estimateDriveMinutes(fc, seatCoordsByBO[boBefore]) : null;
+                const driveAfter = (fc && seatCoordsByBO[boAfter]) ? estimateDriveMinutes(fc, seatCoordsByBO[boAfter]) : null;
                 moves.push({
                     insee,
                     commune: getCommuneName(p),
@@ -109,7 +129,9 @@
                     boAfter,
                     aiBefore: agencies.get(boBefore) || "",
                     aiAfter: agencies.get(boAfter) || "",
-                    enclave: enclaveSet.has(insee) ? "oui" : "non"
+                    enclave: enclaveSet.has(insee) ? "oui" : "non",
+                    driveBefore,
+                    driveAfter
                 });
                 if (!moveMatrix[boBefore]) moveMatrix[boBefore] = {};
                 moveMatrix[boBefore][boAfter] = (moveMatrix[boBefore][boAfter] || 0) + 1;
@@ -445,8 +467,8 @@
         let cursor = addTable(
             doc,
             `Communes basculées (${data.moves.length})`,
-            ["INSEE", "Commune", "Ancienne BO", "Nouvelle BO", "Ancienne AI", "Nouvelle AI", "Enclave"],
-            data.moves.map(m => [m.insee, m.commune, m.boBefore, m.boAfter, m.aiBefore, m.aiAfter, m.enclave]),
+            ["INSEE", "Commune", "Ancienne BO", "Nouvelle BO", "Ancienne AI", "Nouvelle AI", "Enclave", "Délai route estimé (min)"],
+            data.moves.map(m => [m.insee, m.commune, m.boBefore, m.boAfter, m.aiBefore, m.aiAfter, m.enclave, m.driveAfter == null ? "—" : "~" + m.driveAfter]),
             20
         );
 
@@ -611,10 +633,14 @@
         });
         // Chaque ligne indique la BO de l'autre côté de la bascule (-> destination pour une sortante, <- origine pour une entrante).
         // NB : "->" et non "→" (la police standard du PDF ne contient pas la flèche).
+        // "~xx min" = délai de route estimé vers le siège de la BO du bloc courant
+        // (sortante : ancienne BO, entrante : nouvelle BO).
         const moveLine = (m, dir) => {
             const s = statsByInsee.get(m.insee) || { chantiers: 0, incidents: 0 };
             const stats = `(${s.chantiers} ch., ${s.incidents} inc.)`;
-            return dir === "out" ? `${m.commune} ${stats} -> ${m.boAfter}` : `${m.boBefore} -> ${m.commune} ${stats}`;
+            const delay = dir === "out" ? m.driveBefore : m.driveAfter;
+            const delayTxt = delay == null ? "" : ` · ~${delay} min`;
+            return dir === "out" ? `${m.commune} ${stats} -> ${m.boAfter}${delayTxt}` : `${m.boBefore} -> ${m.commune} ${stats}${delayTxt}`;
         };
         let yMap = 0;
         for (const bo of bos) {
@@ -629,7 +655,7 @@
             // Liste complète (pas de troncature).
             const outLines = data.moves.filter(m => m.boBefore === bo).map(m => moveLine(m, "out"));
             const inLines = data.moves.filter(m => m.boAfter === bo).map(m => moveLine(m, "in"));
-            const listH = 4 + Math.max(outLines.length, inLines.length, 1) * 3 + 2;
+            const listH = 4 + Math.max(outLines.length, inLines.length, 1) * 3 + 2 + 3;
             const blockH = 7 + boImgH + 2 + listH + 4;
 
             if (yMap === 0 || yMap + blockH > pageH - margin) {
@@ -652,6 +678,8 @@
             doc.setFontSize(7);
             doc.text(outLines.length ? outLines.join("\n") : "—", margin, listY + 4);
             doc.text(inLines.length ? inLines.join("\n") : "—", margin + half + 6, listY + 4);
+            doc.setFontSize(6);
+            doc.text("~min = délai de route estimé vers le siège de cette BO (vol d'oiseau x1,35 / 55 km/h)", margin, listY + 4 + Math.max(outLines.length, inLines.length, 1) * 3 + 1);
             yMap = y + blockH;
             // Trait de séparation entre les BO (laissé à l'écart du titre du bloc suivant).
             doc.setDrawColor(203, 213, 225);

@@ -214,6 +214,26 @@ function nearestCommuneCentroidWithin(geo, wgsLon, wgsLat, maxKm) {
     return best;
 }
 
+// Distance à vol d'oiseau (haversine, R = 6371008,8 m) entre deux [lon, lat] en km.
+function haversineKm(a, b) {
+    if (!Array.isArray(a) || !Array.isArray(b)) return NaN;
+    const rad = Math.PI / 180;
+    const dLat = (b[1] - a[1]) * rad;
+    const dLon = (b[0] - a[0]) * rad;
+    const h = Math.sin(dLat / 2) ** 2
+        + Math.cos(a[1] * rad) * Math.cos(b[1] * rad) * Math.sin(dLon / 2) ** 2;
+    return 2 * Math.atan2(Math.sqrt(h), Math.sqrt(1 - h)) * 6371.0088;
+}
+
+// Délai de route ESTIMÉ entre deux [lon, lat], en minutes : distance à vol d'oiseau x 1,35
+// (détour routier moyen) à 55 km/h, arrondi à la minute (0 si même point).
+// Déterministe et hors-ligne : aucun appel à un service de routage externe.
+function estimateDriveMinutes(from, to) {
+    const km = haversineKm(from, to);
+    if (!Number.isFinite(km) || km <= 0) return 0;
+    return Math.max(1, Math.round((km * 1.35 / 55) * 60));
+}
+
 function serializeAdjacency(adjacency) {
     if (!(adjacency instanceof Map)) return null;
     const out = {};
@@ -657,6 +677,8 @@ window.getCommuneInsee = getCommuneInsee;
 window.getCommuneName = getCommuneName;
 window.isValidGeometry = isValidGeometry;
 window.geometryBBox = geometryBBox;
+window.haversineKm = haversineKm;
+window.estimateDriveMinutes = estimateDriveMinutes;
 window.validateCommunesGeoJSON = validateCommunesGeoJSON;
 window.normalizeCommunesGeoJSON = normalizeCommunesGeoJSON;
 window.saveStateToSession = saveStateToSession;

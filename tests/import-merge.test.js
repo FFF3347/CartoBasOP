@@ -162,6 +162,30 @@ testName("computeDossierData: bascules + compteurs par BO avant/après", () => {
     assert.strictEqual(d.chantiersAfter["BO Lourdes"], 128);
 });
 
+testName("computeDossierData: les bascules incluent le délai de route estimé (sièges de BO)", () => {
+    eval(fs.readFileSync(path.join(__dirname, "../js/pdf-export.js"), "utf8"));
+    resetState();
+    AppState.currentMetric = "2024";
+    AppState.boData = [
+        { "Département": "65", INSEE: "65440", "Base Opérationnelle": "BO Tarbes", AI: "AI Nord" },
+        { "Département": "65", INSEE: "65286", "Base Opérationnelle": "BO Lourdes", AI: "AI Sud" }
+    ];
+    // Tarbes = siège de "BO Tarbes" (nom ~= BO), Lourdes = siège de "BO Lourdes" ; Ossun bascule Tarbes -> Lourdes.
+    const geom = (lon, lat) => ({ type: "Polygon", coordinates: [[[lon, lat], [lon + 0.05, lat], [lon + 0.05, lat + 0.05], [lon, lat]]] });
+    AppState.communesData.features = [
+        { properties: { insee: "65440", nom: "Tarbes", bo: "BO Tarbes", originalBO: "BO Tarbes", "2024": 700 }, geometry: geom(0.0668, 43.2335) },
+        { properties: { insee: "65286", nom: "Lourdes", bo: "BO Lourdes", originalBO: "BO Lourdes", "2024": 400 }, geometry: geom(-0.0793, 43.5899) },
+        { properties: { insee: "65337", nom: "Ossun", bo: "BO Lourdes", originalBO: "BO Tarbes", "2024": 30 }, geometry: geom(0.0, 43.3) }
+    ];
+    const d = window.PDFExport.computeDossierData();
+    assert.strictEqual(d.moves.length, 1);
+    const m = d.moves[0];
+    assert.strictEqual(m.commune, "Ossun");
+    assert(typeof m.driveAfter === "number" && m.driveAfter > 0, "délai vers siège nouvelle BO (Lourdes) calculé");
+    assert(typeof m.driveBefore === "number" && m.driveBefore > 0, "délai vers siège ancienne BO (Tarbes) calculé");
+    assert(m.driveAfter > m.driveBefore, "Ossun est plus proche de Tarbes que de Lourdes");
+});
+
 testName("pickDefaultMetricColumn: année la plus récente, moyenne exclue", () => {
     assert.strictEqual(pickDefaultMetricColumn(["2024", "2025", "2026 projeté"]), "2026 projeté");
     assert.strictEqual(pickDefaultMetricColumn(["2024", "Moyenne 2024-2026", "2025"]), "2025");
