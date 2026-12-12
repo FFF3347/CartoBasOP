@@ -173,6 +173,58 @@ await testName("fetchOSM : cache par zone, erreur HTTP, annulation (AbortError p
     await assert.rejects(OSMPower.fetchOSM(bounds4, abortFetch), err => err.name === "AbortError", "annulation propagée");
 });
 
+await testName("reloadOSMLayers : succès -> swap ; même zone+cases -> pas de re-fetch ; erreur -> couche conservée", async () => {
+    // Stub DOM + Leaflet suffisants pour la partie UI.
+    const checked = { htb: true };
+    global.document = { getElementById: id => (id === "osmLayer_htb" ? { checked: checked.htb, addEventListener() {} } : { checked: false, addEventListener() {} }) };
+    const mkLayer = () => { const layers = []; return { addTo(g) { (g || stubMap).layers.push(this); return this; }, layers, clearLayers() { this.layers.length = 0; }, getLayers() { return this.layers; }, eachLayer(fn) { this.layers.forEach(fn); }, addLayer(l) { this.layers.push(l); } }; };
+    const stubMap = {
+        layers: [],
+        on() {},
+        attributionControl: { addAttribution() {}, removeAttribution() {} },
+        getBounds: () => ({ getSouth: () => 43.0, getWest: () => 0.0, getNorth: () => 43.6, getEast: () => 0.8 })
+    };
+    global.L = {
+        layerGroup: mkLayer,
+        circleMarker: (latlng, opts) => ({ bindTooltip() { return this; }, addTo(g) { g.layers.push(this); return this; } }),
+        polyline: (latlngs, opts) => ({ bindTooltip() { return this; }, addTo(g) { g.layers.push(this); return this; } })
+    };
+    // initOSMPower attache mapRef via initMap global ; on renseigne directement via un faux initMap.
+    global.initMap = () => stubMap;
+    OSMPower.initOSMPower();
+    OSMPower._bboxCache.clear();
+    OSMPower._resetUILayers();
+
+    let calls = 0;
+    const okFetch = async () => {
+        calls += 1;
+        return { ok: true, json: async () => ({ elements: [
+            { type: "way", id: 1, tags: { power: "line", voltage: "225000" }, geometry: [{ lat: 43.1, lon: 0.1 }, { lat: 43.2, lon: 0.2 }] }
+        ] }) };
+    };
+    // 1er chargement : succès -> 1 couche affichée.
+    global.fetch = okFetch;
+    await OSMPower._reloadOSMLayers();
+    const group = stubMap.layers[stubMap.layers.length - 1]; // dernier groupe = layerGroup actif
+    assert.strictEqual(group.getLayers().length, 1, "ligne HTB affichée après succès");
+    assert.strictEqual(calls, 1);
+    // 2e appel même zone + mêmes cases -> pas de nouvel appel réseau, couche conservée.
+    await OSMPower._reloadOSMLayers();
+    assert.strictEqual(calls, 1, "pas de re-fetch inutile");
+    assert.strictEqual(group.getLayers().length, 1);
+    // 3e appel avec réseau en panne -> la couche existante est conservée (pas vidée).
+    global.fetch = async () => { throw new Error("down"); };
+    OSMPower._bboxCache.clear();
+    await OSMPower._reloadOSMLayers();
+    assert.strictEqual(group.getLayers().length, 1, "erreur réseau : la couche reste affichée");
+    // 4e appel de nouveau OK (cache vidé) -> swap, toujours 1 couche.
+    global.fetch = okFetch;
+    OSMPower._bboxCache.clear();
+    await OSMPower._reloadOSMLayers();
+    assert.strictEqual(group.getLayers().length, 1, "après rechargement réussi, 1 couche (swap atomique)");
+    delete global.document; delete global.L; delete global.initMap;
+});
+
 if (failures > 0) {
     console.error(failures + " test(s) en échec");
     process.exit(1);

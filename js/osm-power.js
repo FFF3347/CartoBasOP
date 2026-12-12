@@ -202,24 +202,30 @@ out geom;`;
     let abortController = null;
     const requestGuard = createRequestGuard();
     let lastBboxKey = null;
+    let lastCatsKey = null;
     const OSM_ATTRIBUTION = "Réseau élec.: © OpenStreetMap contributors";
 
     async function reloadOSMLayers() {
         if (!mapRef || typeof L === "undefined") return;
         const cats = enabledCategories();
         if (!layerGroup) layerGroup = L.layerGroup().addTo(mapRef);
-        layerGroup.clearLayers();
         const hasCats = cats.length > 0;
         // Attribution OSM visible dès que la couche est active, quel que soit le fond.
         if (mapRef.attributionControl && mapRef.attributionControl.addAttribution) {
             if (hasCats) mapRef.attributionControl.addAttribution(OSM_ATTRIBUTION);
             else mapRef.attributionControl.removeAttribution(OSM_ATTRIBUTION);
         }
-        if (!hasCats) { lastBboxKey = null; return; }
+        if (!hasCats) {
+            lastBboxKey = null;
+            lastCatsKey = null;
+            layerGroup.clearLayers();
+            return;
+        }
 
         const key = bboxKey(mapRef.getBounds());
-        if (key === lastBboxKey && layerGroup.getLayers().length) return; // rien de changé
-        lastBboxKey = key;
+        const catsKey = cats.slice().sort().join(",");
+        // Rien de changé (même zone ET même cases cochées) : on garde l'affichage tel quel.
+        if (key === lastBboxKey && catsKey === lastCatsKey && layerGroup.getLayers().length) return;
 
         // Annule la requête précédente si une nouvelle démarre.
         if (abortController) abortController.abort();
@@ -228,7 +234,10 @@ out geom;`;
         try {
             const features = await fetchOSM(mapRef.getBounds(), null, abortController ? abortController.signal : undefined);
             if (!guard.isCurrent()) return; // une réponse plus récente est arrivée entre-temps
-            layerGroup.clearLayers();
+            // Rendu dans un groupe neuf, puis swap atomique : l'affichage actuel n'est jamais
+            // vidé tant que les nouvelles données ne sont pas prêtes (pas de couche qui disparaît
+            // pendant un chargement long ou en cas d'annulation).
+            const fresh = L.layerGroup();
             features.forEach(f => {
                 const catsHere = f.categories.filter(c => cats.includes(c));
                 if (!catsHere.length) return;
@@ -241,18 +250,23 @@ out geom;`;
                         weight: 2,
                         fillColor: cat.color,
                         fillOpacity: 0.85
-                    }).bindTooltip(tip).addTo(layerGroup);
+                    }).bindTooltip(tip).addTo(fresh);
                 } else {
                     L.polyline(f.latlngs, {
                         color: cat.color,
                         weight: cat === CATEGORIES.htb ? 3 : 2,
                         dashArray: f.kind === "cable" ? "4 4" : null,
                         opacity: 0.9
-                    }).bindTooltip(tip).addTo(layerGroup);
+                    }).bindTooltip(tip).addTo(fresh);
                 }
             });
+            layerGroup.clearLayers();
+            fresh.eachLayer(l => layerGroup.addLayer(l));
+            lastBboxKey = key;
+            lastCatsKey = catsKey;
         } catch (err) {
             if (err && err.name === "AbortError") return; // requête remplacée, pas une erreur
+            // Erreur réseau / délai : on conserve l'affichage existant (ne pas vider la couche).
             console.warn("OSM power indisponible :", err);
             if (typeof showSidebarToast === "function") {
                 showSidebarToast("Réseau électrique OSM indisponible (connexion requise pour le chargement live).");
@@ -273,6 +287,8 @@ out geom;`;
                 reloadTimer = setTimeout(reloadOSMLayers, 900); // anti-requêtes excessives
             });
         }
+        // Chargement initial si des cases sont déjà cochées (sinon au premier moveend).
+        reloadOSMLayers();
     }
 
     return {
@@ -288,6 +304,8 @@ out geom;`;
         fetchOSM,
         createRequestGuard,
         initOSMPower,
+        _reloadOSMLayers: reloadOSMLayers,
+        _resetUILayers: () => { layerGroup = null; lastBboxKey = null; lastCatsKey = null; },
         _bboxCache: bboxCache
     };
 });
