@@ -1,10 +1,23 @@
 /* ==========================================================================
    CartoBasOp - Build mono-fichier (build-standalone.js)
-   Génère dist/cartobasop.html : une seule page autonome contenant l'accueil,
-   la carte et le guide express, avec CSS/JS locaux inlinés, les librairies CDN
-   téléchargées et inlinées (si le réseau le permet), et le fond GeoJSON de
-   secours embarqué.
-   Usage : node build-standalone.js
+   Génère la version autonome CANONIQUE : cartobasop-standalone.html (racine),
+   produite à partir de dist/cartobasop.html (copie intermédiaire).
+   La page autonome embarque : accueil + carte + guide express, CSS/JS locaux
+   inlinés, librairies CDN téléchargées puis inlinées (cache disque .build-cache),
+   et les fonds GeoJSON de secours 40/64/65 (parsés à la demande).
+
+   Garanties :
+   - un téléchargement CDN qui échoue (et absent du cache) FAIT ÉCHOUER le build :
+     aucun fichier « pseudo-autonome » n'est produit (sauf --allow-external) ;
+   - les sources locales (JS/CSS) sont vérifiées cohérentes avec carte.html/index.html ;
+   - l'HTML généré est auto-vérifié (aucune référence externe restante, tous les
+     scripts/fonds présents) avant écriture.
+
+   Usage :
+     node build-standalone.js              -> régénère dist/ + cartobasop-standalone.html
+     node build-standalone.js --check      -> vérifie que le fichier canonique est à jour (exit 1 si obsolète)
+     node build-standalone.js --no-cache   -> force le re-téléchargement des CDN
+     node build-standalone.js --allow-external -> autorise les balises CDN externes en repli (déconseillé)
    ========================================================================== */
 "use strict";
 
@@ -15,14 +28,17 @@ const crypto = require("crypto");
 const ROOT = __dirname;
 const DIST_DIR = path.join(ROOT, "dist");
 const OUTPUT = path.join(DIST_DIR, "cartobasop.html");
+const CANONICAL_OUTPUT = path.join(ROOT, "cartobasop-standalone.html");
 const CDN_CACHE_DIR = path.join(ROOT, ".build-cache");
 const DEPARTMENTS = ["40", "64", "65"];
 
 const JS_ORDER = [
     "js/state.js",
+    "js/storage.js",
     "js/incident-years.js",
     "js/bo-propose.js",
     "js/map.js",
+    "js/osm-power.js",
     "js/bo-spread.js",
     "js/import-export.js",
     "js/sidebar.js",
@@ -32,6 +48,8 @@ const JS_ORDER = [
     "js/main.js",
     "js/home.js"
 ];
+
+const CSS_FILES = ["css/theme.css", "css/carte.css"];
 
 const SPA_GLUE = `
 (function () {
@@ -112,38 +130,58 @@ function escapeForInlineCss(css) {
     return css.replace(/<\/style/gi, "<\\/style");
 }
 
+// Neutralise les url(...) relatives d'un CSS inliné (ex. images Leaflet) :
+// hors connexion, elles pointeraient vers un chemin inexistant -> pixel transparent.
+const TRANSPARENT_PIXEL = "data:image/gif;base64,R0lGODlhAQABAAAAACwAAAAAAQABAAA=";
+function neutralizeRelativeCssUrls(css) {
+    return css.replace(/url\(\s*(['"]?)(?!data:|https?:|#|\/)([^)]*)\)/gi, (whole, quote, rel) => {
+        if (/^(images?|fonts?|\.\.)\//i.test(rel) || rel.indexOf("/") !== -1) {
+            return `url(${TRANSPARENT_PIXEL})`;
+        }
+        return whole;
+    });
+}
+
 // Cache disque des téléchargements CDN : les rebuilds suivants sont instantanés hors réseau.
-async function fetchText(url) {
+async function fetchText(url, options = {}) {
     const cacheFile = path.join(CDN_CACHE_DIR, crypto.createHash("sha1").update(url).digest("hex") + ".txt");
-    if (fs.existsSync(cacheFile)) return fs.readFileSync(cacheFile, "utf8");
-    const response = await fetch(url, { signal: AbortSignal.timeout(30000) });
+    if (!options.noCache && fs.existsSync(cacheFile)) return fs.readFileSync(cacheFile, "utf8");
+    const fetchImpl = options.fetchImpl || globalThis.fetch;
+    const response = await fetchImpl(url, { signal: AbortSignal.timeout(30000) });
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     const text = await response.text();
-    try {
-        fs.mkdirSync(CDN_CACHE_DIR, { recursive: true });
-        fs.writeFileSync(cacheFile, text);
-    } catch (err) {
-        console.warn("WARN cache CDN non écrite :", err.message);
+    // Le cache disque n'est alimenté que par de vrais téléchargements réseau (pas les fetch simulés des tests).
+    if (!options.fetchImpl) {
+        try {
+            fs.mkdirSync(CDN_CACHE_DIR, { recursive: true });
+            fs.writeFileSync(cacheFile, text);
+        } catch (err) {
+            console.warn("WARN cache CDN non écrite :", err.message);
+        }
     }
     return text;
 }
 
-// Extrait les balises CDN du <head> ORIGINAL de carte.html (avant tout inlining),
-// puis tente de les télécharger et de les inliner (échappé). En cas d'échec,
-// la balise CDN d'origine est conservée telle quelle.
-async function buildCdnBlocks(carteHead) {
+// Télécharge et inline les balises CDN du <head> de carte.html.
+// allowExternal=false (défaut) : tout échec de téléchargement fait échouer le build.
+async function buildCdnBlocks(carteHead, options = {}) {
+    const allowExternal = options.allowExternal === true;
     const blocks = [];
-    const warnings = [];
+    const failures = [];
 
     const links = [...carteHead.matchAll(/<link\b[^>]*href="(https?:\/\/[^"]+)"[^>]*>/gi)]
         .map(m => ({ tag: m[0], url: m[1] }));
     for (const link of links) {
         try {
-            const css = await fetchText(link.url);
-            blocks.push(`<style>\n${escapeForInlineCss(css)}\n</style>`);
+            const css = await fetchText(link.url, options);
+            blocks.push(`<style>\n${escapeForInlineCss(neutralizeRelativeCssUrls(css))}\n</style>`);
         } catch (err) {
-            warnings.push(`CDN conservé tel quel (téléchargement impossible) : ${link.url} (${err.message})`);
-            blocks.push(link.tag);
+            if (!allowExternal) {
+                failures.push(`${link.url} (${err.message})`);
+            } else {
+                console.warn(`WARN CDN conservé tel quel : ${link.url} (${err.message})`);
+                blocks.push(link.tag);
+            }
         }
     }
 
@@ -151,28 +189,99 @@ async function buildCdnBlocks(carteHead) {
         .map(m => ({ tag: m[0], url: m[1] }));
     for (const script of scripts) {
         try {
-            const js = await fetchText(script.url);
+            const js = await fetchText(script.url, options);
             blocks.push(`<script>\n${escapeForInlineJs(js)}\n</script>`);
         } catch (err) {
-            warnings.push(`CDN conservé tel quel (téléchargement impossible) : ${script.url} (${err.message})`);
-            blocks.push(script.tag);
+            if (!allowExternal) {
+                failures.push(`${script.url} (${err.message})`);
+            } else {
+                console.warn(`WARN CDN conservé tel quel : ${script.url} (${err.message})`);
+                blocks.push(script.tag);
+            }
         }
     }
 
-    return { blocks, warnings };
+    if (failures.length) {
+        throw new Error(
+            "Build autonome impossible : " + failures.length + " ressource(s) CDN non récupérable(s) " +
+            "(hors connexion ou CDN indisponible) :\n  - " + failures.join("\n  - ") +
+            "\nLe fichier généré ne serait PAS autonome. Relancez avec un réseau actif " +
+            "(le cache .build-cache suffit), ou --allow-external pour un build de test."
+        );
+    }
+
+    return { blocks, count: links.length + scripts.length };
 }
 
-async function build() {
+// Vérifie que JS_ORDER/CSS_FILES correspondent exactement aux fichiers locaux
+// référencés par carte.html + index.html (évite toute divergence web/autonome).
+function verifySourceConsistency() {
+    const errors = [];
+    const carteHtml = readFile("carte.html");
+    const indexHtml = readFile("index.html");
+    const localScripts = new Set();
+    for (const html of [carteHtml, indexHtml]) {
+        for (const m of html.matchAll(/<script\b[^>]*src="(js\/[^"]+)"[^>]*>/gi)) localScripts.add(m[1]);
+    }
+    for (const rel of JS_ORDER) {
+        if (!localScripts.has(rel)) errors.push(`JS_ORDER contient ${rel} mais aucune page ne le charge`);
+        if (!fs.existsSync(path.join(ROOT, rel))) errors.push(`${rel} listé dans JS_ORDER mais absent du disque`);
+    }
+    for (const rel of localScripts) {
+        if (!JS_ORDER.includes(rel)) errors.push(`${rel} chargé par une page HTML mais absent de JS_ORDER (non inliné !)`);
+    }
+    const localCss = new Set();
+    for (const html of [carteHtml, indexHtml]) {
+        for (const m of html.matchAll(/<link\b[^>]*href="(css\/[^"]+)"[^>]*>/gi)) localCss.add(m[1]);
+    }
+    for (const rel of CSS_FILES) {
+        if (!localCss.has(rel)) errors.push(`CSS_FILES contient ${rel} mais aucune page ne le charge`);
+    }
+    for (const rel of localCss) {
+        if (!CSS_FILES.includes(rel)) errors.push(`${rel} chargé par une page HTML mais non inliné`);
+    }
+    return errors;
+}
+
+// Auto-vérification de l'HTML généré avant écriture.
+function selfVerify(html, options = {}) {
+    const errors = [];
+    if (!options.allowExternal) {
+        // Ne scanner que le HTML hors blocs <script>/<style> (les libs inlinées contiennent
+        // des URL dans leurs commentaires/chaînes, ce ne sont pas des requêtes réseau).
+        const markupOnly = html
+            .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, "")
+            .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, "");
+        const external = [...markupOnly.matchAll(/\b(?:src|href)\s*=\s*"https?:\/\/[^"]+"/gi)];
+        if (external.length) errors.push(`${external.length} référence(s) externe(s) restante(s) : ${external.slice(0, 3).map(m => m[0]).join(", ")}...`);
+    }
+    for (const rel of JS_ORDER) {
+        if (!html.includes(`/* ${rel} */`)) errors.push(`script ${rel} non inliné`);
+    }
+    if (!html.includes("EMBEDDED_COMMUNES_BY_DEPT")) errors.push("fonds GeoJSON embarqués absents");
+    for (const dep of DEPARTMENTS) {
+        if (!html.includes(`"${dep}": "`)) errors.push(`fond embarqué du département ${dep} absent`);
+    }
+    if (!html.includes("guideView")) errors.push("guide express absent");
+    return errors;
+}
+
+async function buildHtml(options = {}) {
+    const consistencyErrors = verifySourceConsistency();
+    if (consistencyErrors.length) {
+        throw new Error("Divergence sources web/autonome détectée :\n  - " + consistencyErrors.join("\n  - "));
+    }
+
     const indexHtml = readFile("index.html");
     const carteHtml = readFile("carte.html");
     const guideHtml = readFile("docs/guide-express-cartobasop.html");
     const embeddedByDept = DEPARTMENTS.map(dep => {
         const raw = readFile(`data/communes-${dep}.geojson`).trim();
-        return `"${dep}": ${raw.replace(/</g, "\\u003c")}`;
+        return `"${dep}": ${JSON.stringify(raw).replace(/</g, "\\\\u003c")}`;
     }).join(",\n");
 
     const carteHead = extractHead(carteHtml);
-    const cdn = await buildCdnBlocks(carteHead);
+    const cdn = await buildCdnBlocks(carteHead, options);
 
     const indexBody = extractBody(indexHtml).replace(/<script\b[^>]*src="js\/[^"]+"[^>]*>\s*<\/script>/gi, "");
     const carteBody = extractBody(carteHtml).replace(/<script\b[^>]*src="[^"]+"[^>]*>\s*<\/script>/gi, "");
@@ -236,16 +345,60 @@ ${localScripts}
 </html>
 `;
 
+    const verifyErrors = selfVerify(html, options);
+    if (verifyErrors.length) {
+        throw new Error("Auto-vérification du HTML généré échouée :\n  - " + verifyErrors.join("\n  - "));
+    }
+    return { html, cdnCount: cdn.count };
+}
+
+async function build(options = {}) {
+    const { html, cdnCount } = await buildHtml(options);
+    if (options.write === false) return html;
+
     fs.mkdirSync(DIST_DIR, { recursive: true });
     fs.writeFileSync(OUTPUT, html);
+    // Fichier canonique livré à la racine (copie exacte de dist/).
+    fs.writeFileSync(CANONICAL_OUTPUT, html);
 
     const sizeMb = (Buffer.byteLength(html) / 1048576).toFixed(1);
     console.log(`OK ${path.relative(ROOT, OUTPUT)} généré (${sizeMb} Mo)`);
-    for (const w of cdn.warnings) console.log("WARN " + w);
-    if (!cdn.warnings.length) console.log("Toutes les librairies CDN ont été inlinées.");
+    console.log(`OK ${path.relative(ROOT, CANONICAL_OUTPUT)} synchronisé (${sizeMb} Mo)`);
+    console.log(`${cdnCount} librairies CDN inlinées, ${JS_ORDER.length} scripts locaux inlinés, fonds ${DEPARTMENTS.join("/")} embarqués.`);
+    return html;
 }
 
-build().catch(err => {
-    console.error("Échec du build :", err);
-    process.exit(1);
-});
+// --check : régénère en mémoire et compare au fichier canonique (exit 1 si obsolète).
+async function checkUpToDate(options = {}) {
+    const html = await build({ ...options, write: false });
+    if (!fs.existsSync(CANONICAL_OUTPUT)) {
+        console.error("FICHIER CANONIQUE ABSENT : cartobasop-standalone.html — exécutez `node build-standalone.js`");
+        return false;
+    }
+    const current = fs.readFileSync(CANONICAL_OUTPUT, "utf8");
+    if (current === html) {
+        console.log("OK cartobasop-standalone.html est à jour.");
+        return true;
+    }
+    console.error("OBSOLÈTE : cartobasop-standalone.html diffère des sources — exécutez `node build-standalone.js`");
+    return false;
+}
+
+module.exports = { build, buildHtml, checkUpToDate, verifySourceConsistency, selfVerify, fetchText, JS_ORDER, CANONICAL_OUTPUT, OUTPUT };
+
+if (require.main === module) {
+    const args = process.argv.slice(2);
+    const options = {
+        noCache: args.includes("--no-cache"),
+        allowExternal: args.includes("--allow-external")
+    };
+    const run = args.includes("--check") ? () => checkUpToDate(options) : () => build(options);
+    run()
+        .then(ok => {
+            if (ok === false) process.exit(1);
+        })
+        .catch(err => {
+            console.error("Échec du build :", err.message || err);
+            process.exit(1);
+        });
+}

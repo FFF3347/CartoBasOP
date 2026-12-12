@@ -13,15 +13,6 @@ if (typeof proj4 !== "undefined") {
     );
 }
 
-function normalizeHeaderName(value) {
-    return String(value ?? "")
-        .normalize("NFD")
-        .replace(/[\u0300-\u036f]/g, "")
-        .replace(/[\u2019']/g, "")
-        .replace(/[\s_]+/g, " ")
-        .trim()
-        .toLowerCase();
-}
 
 // Détection pure du type de fichier à partir des en-têtes d'un tableau (xlsx/csv).
 // L'union des clés des premières lignes est scannée (tolère une ligne de titre avant les en-têtes).
@@ -29,7 +20,7 @@ function detectTypeFromRows(rows) {
     if (!Array.isArray(rows) || rows.length === 0) return null;
     const headerSet = new Set();
     rows.slice(0, 10).forEach(row => {
-        if (row && typeof row === "object") Object.keys(row).forEach(k => headerSet.add(normalizeHeaderName(k)));
+        if (row && typeof row === "object") Object.keys(row).forEach(k => headerSet.add(normalizeHeaderKey(k)));
     });
     if (!headerSet.size) return null;
     const headers = Array.from(headerSet);
@@ -94,7 +85,7 @@ function findHeaderRowIndex(rawRows) {
     for (let i = 0; i < limit; i++) {
         const row = rawRows[i];
         if (!Array.isArray(row)) continue;
-        const norm = row.map(c => normalizeHeaderName(c));
+        const norm = row.map(c => normalizeHeaderKey(c));
         const counts = {
             incidents: KNOWN_HEADER_SETS.incidents.filter(k => norm.includes(k)).length,
             bo: KNOWN_HEADER_SETS.bo.filter(k => norm.includes(k)).length,
@@ -307,14 +298,7 @@ function getBOAgencies() {
     const agencies = new Map();
     if (!Array.isArray(AppState.boData)) return agencies;
 
-    const normalizeHeader = value => String(value ?? "")
-        .normalize("NFD")
-        .replace(/[\u0300-\u036f]/g, "")
-        .replace(/[\u2019']/g, "")
-        .replace(/\s+/g, " ")
-        .trim()
-        .toLowerCase();
-
+    const normalizeHeader = normalizeHeaderLoose;
     const isAgencyHeader = key => ["agence", "ai", "agence intervention", "agence interventions", "agenceintervention", "agenceinterventions"].includes(key);
 
     AppState.boData.forEach(row => {
@@ -336,12 +320,7 @@ function getChantierMetricColumns() {
         return [];
     }
 
-    const normalize = value => String(value)
-        .normalize("NFD")
-        .replace(/[\u0300-\u036f]/g, "")
-        .replace(/\s+/g, "")
-        .toLowerCase();
-
+    const normalize = normalizeCompactKey;
     const exactExcluded = new Set([
         "insee", "commune", "codecommune", "codeinsee",
         "departement", "region", "regionadministrative"
@@ -445,9 +424,7 @@ function mergeChantiersIntoCommunes() {
 // Lecture robuste de la colonne INSEE d'une ligne (insensible à la casse, aux accents,
 // aux espaces/underscores : « INSEE », « code_insee », « Code Commune »…).
 function getRowInsee(row) {
-    const normalizeHeader = value => String(value ?? "")
-        .normalize("NFD")
-        .replace(/[\u0300-\u036f]/g, "")
+    const normalizeHeader = value => stripAccents(value ?? "")
         .replace(/[\s_]+/g, " ")
         .trim()
         .toLowerCase();
@@ -489,22 +466,22 @@ function mergeIncidentsIntoCommunes() {
         p.accidents = {};
     });
 
-    let matchedCount = 0;
+    // Reset systématique des statuts de rattachement AVANT tout recalcul
+    // (évite qu'un ancien __matchedPerimeter survive à un nouveau calcul).
+    AppState.incidentData.forEach(row => {
+        delete row.__matchedPerimeter;
+        delete row.__match;
+    });
 
-    if (typeof proj4 === "undefined" || typeof turf === "undefined") {
-        console.warn("proj4 ou turf non disponible pour le croisement spatial des incidents.");
+    let matchedCount = 0;
+    let proximityCount = 0;
+
+    if (typeof proj4 === "undefined") {
+        console.warn("proj4 non disponible pour le croisement spatial des incidents.");
         AppState.matchedIncidentsCount = 0;
+        AppState.matchedProximityCount = 0;
         return;
     }
-
-    // Centroïdes des communes (calculés une fois) pour le repli « plus proche commune ».
-    const centroidCache = AppState.communesData.features.map(feature => {
-        try {
-            return { feature, centroid: turf.centroid(feature) };
-        } catch (err) {
-            return null;
-        }
-    }).filter(Boolean);
 
     AppState.incidentData.forEach(row => {
         const rawLon = String(row["Longitude X"] ?? "").replace(/\s/g, "").replace(",", ".");
@@ -517,12 +494,8 @@ function mergeIncidentsIntoCommunes() {
             return;
         }
 
-        let wgsCoords;
-        try {
-            wgsCoords = proj4("EPSG:27572", "EPSG:4326", [lonVal, latVal]);
-        } catch (err) {
-            return;
-        }
+        const wgsCoords = lambertToWgs84(lonVal, latVal);
+        if (!wgsCoords) return;
 
         const [wgsLon, wgsLat] = wgsCoords;
         if (!Number.isFinite(wgsLon) || !Number.isFinite(wgsLat)) return;
@@ -530,57 +503,27 @@ function mergeIncidentsIntoCommunes() {
         const year = window.IncidentYears.getYear(row);
         if (!year) return;
 
-        const pt = turf.point([wgsLon, wgsLat]);
-
-        let matched = null;
-        for (const feature of AppState.communesData.features) {
-            try {
-                if (turf.booleanPointInPolygon(pt, feature)) {
-                    matched = feature;
-                    break;
-                }
-            } catch (err) {
-                // Ignore géométrie invalide isolée
-            }
-        }
-
-        // Repli : rapproche le point XY de la commune la plus proche (centroïde < 2 km),
-        // pour les points tombés dans un interstice des contours.
-        if (!matched) {
-            let bestDist = 2;
-            for (const entry of centroidCache) {
-                try {
-                    const d = turf.distance(pt, entry.centroid, { units: "kilometers" });
-                    if (d < bestDist) {
-                        bestDist = d;
-                        matched = entry.feature;
-                    }
-                } catch (err) {
-                    // ignore
-                }
-            }
-        }
-
-        if (matched) {
-            const p = matched.properties || (matched.properties = {});
+        // Source unique de vérité géographique (polygone, sinon proximité frontière < 2 km, sinon non rattaché).
+        const match = matchIncidentToCommune(wgsLon, wgsLat);
+        row.__match = match;
+        if (match.feature) {
+            const p = match.feature.properties || (match.feature.properties = {});
             if (!p.accidents) p.accidents = {};
             p.accidents[year] = (p.accidents[year] || 0) + 1;
             row.__matchedPerimeter = true; // incident rattaché au périmètre affiché (filtre les exports)
             matchedCount += 1;
+            if (match.method === "proximity") proximityCount += 1;
+        } else {
+            row.__matchedPerimeter = false;
         }
     });
 
     AppState.matchedIncidentsCount = matchedCount;
+    AppState.matchedProximityCount = proximityCount; // rattachements de secours identifiables
 }
 
 function compactIncidentRow(row) {
-    const normalizeHeader = value => String(value ?? "")
-        .normalize("NFD")
-        .replace(/[\u0300-\u036f]/g, "")
-        .replace(/[’']/g, "")
-        .replace(/\s+/g, " ")
-        .trim()
-        .toLowerCase();
+    const normalizeHeader = normalizeHeaderLoose;
 
     const wantedHeaders = [
         "Longitude X",
@@ -647,10 +590,24 @@ function handleGeoJSONFileImport(file) {
         reader.onload = event => {
             try {
                 const json = JSON.parse(event.target.result);
+                const report = typeof validateCommunesGeoJSON === "function" ? validateCommunesGeoJSON(json) : { ok: true, dropped: 0, errors: [] };
+                if (!report.ok) {
+                    reject(new Error("GeoJSON invalide : " + report.errors.join(" ; ")));
+                    return;
+                }
+                if (report.dropped) {
+                    console.warn(report.dropped + " feature(s) du GeoJSON ignorée(s) (géométrie invalide).");
+                }
                 const normalized = normalizeCommunesGeoJSON(json);
                 AppState.communesData = normalized;
                 AppState.geoSource = "imported";
                 rebuildBOListFromData();
+
+                // Invalidation centralisée : caches géo + propositions obsolètes + recalcul des rattachements.
+                const invalidation = (typeof invalidateAfterGeoJSONChange === "function") ? invalidateAfterGeoJSONChange() : null;
+                if (invalidation && invalidation.proposalsReset && typeof showSidebarToast === "function") {
+                    showSidebarToast("Nouveau fond GeoJSON importé : les propositions de bascules existantes ont été réinitialisées (géométrie modifiée).");
+                }
 
                 const detectedCols = new Set();
                 normalized.features.forEach(f => {
@@ -710,15 +667,8 @@ const EXCLUDED_EXPORT_HEADERS = new Set([
 ]);
 
 function normalizeExportHeader(header) {
-    return String(header ?? "")
-        .normalize("NFD")
-        .replace(/[\u0300-\u036f]/g, "")
-        .replace(/[\u2019']/g, "")
-        .replace(/\s+/g, " ")
-        .trim()
-        .toLowerCase();
+    return normalizeHeaderLoose(header);
 }
-
 const NEW_EXPORT_COLS = ["Ancienne BO", "Nouvelle BO", "Ancienne AI", "Nouvelle AI"];
 
 // Réordonne les clés pour insérer les 4 nouvelles colonnes juste après « Base Opérationnelle ».

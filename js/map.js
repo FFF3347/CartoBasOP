@@ -9,6 +9,89 @@ let movedStarLayer = null;
 let incidentPointCache = new Map();
 let incidentHighlightedMarker = null;
 
+// Fonds de carte sélectionnables (contrôle en haut à droite de la carte).
+// Les tuiles nécessitent une connexion : hors ligne, seul « Sans fond » fonctionne.
+// NB : pas de fond « Plan (OSM) » pour le moment - tile.openstreetmap.org bloque (403) les tuiles
+// demandées depuis un fichier ouvert en local (file://, sans en-tête Referer).
+// Les fonds Esri / CARTO n'ont pas cette restriction et fonctionnent en file://.
+const BASEMAPS = {
+    none: null,
+    planEsri: {
+        label: "Plan (Esri)",
+        // MapServer Esri : l'ordre des tuiles est {z}/{y}/{x}
+        url: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}",
+        attribution: "Esri, HERE, Garmin, FAO, NOAA, USGS"
+    },
+    planDarkEsri: {
+        label: "Plan sombre (Esri)",
+        // MapServer Esri (même infra que le satellite, sans clé API, OK en file://) :
+        // l'ordre des tuiles est {z}/{y}/{x}
+        url: "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}",
+        attribution: "Esri, HERE, Garmin, FAO, NOAA, USGS"
+    },
+    satellite: {
+        label: "🛰️ Satellite (Esri)",
+        // MapServer Esri : l'ordre des tuiles est {z}/{y}/{x}
+        url: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+        attribution: "Esri, Maxar, Earthstar Geographics"
+    }
+};
+
+// Rend un contrôle Leaflet déplaçable (souris + tactile). Au premier drag (> 4 px), le panneau est
+// reparenté dans le conteneur de contrôles de la carte et ancré en left/top absolu : un simple clic
+// ne change rien (le sélecteur de fonds reste cliquable et visible).
+function makeLeafletControlDraggable(control, map) {
+    const el = control.getContainer && control.getContainer();
+    if (!el || typeof L === "undefined" || !L.DomEvent || typeof document === "undefined") return;
+    L.DomEvent.disableClickPropagation(el);
+    L.DomEvent.disableScrollPropagation(el);
+    el.style.cursor = "grab";
+    el.title = "Déplacer ce panneau";
+    let dragging = false;
+    let pending = false;
+    let startX = 0, startY = 0, startLeft = 0, startTop = 0;
+    const begin = (clientX, clientY) => {
+        pending = true;
+        dragging = false;
+        startX = clientX;
+        startY = clientY;
+    };
+    const anchor = () => {
+        // Reparente dans le conteneur de contrôles de la carte pour ancrer en absolu par rapport à la carte.
+        const mapCont = map.getContainer();
+        const cc = mapCont.querySelector(".leaflet-control-container") || mapCont;
+        const rect = el.getBoundingClientRect();
+        const mapRect = mapCont.getBoundingClientRect();
+        if (el.parentElement !== cc) cc.appendChild(el);
+        el.style.position = "absolute";
+        el.style.margin = "0";
+        el.style.left = (rect.left - mapRect.left) + "px";
+        el.style.top = (rect.top - mapRect.top) + "px";
+        el.style.right = "auto";
+        el.style.bottom = "auto";
+        startLeft = rect.left - mapRect.left;
+        startTop = rect.top - mapRect.top;
+        dragging = true;
+        el.style.cursor = "grabbing";
+    };
+    const move = (clientX, clientY) => {
+        if (pending && !dragging) {
+            if (Math.abs(clientX - startX) < 4 && Math.abs(clientY - startY) < 4) return;
+            anchor();
+        }
+        if (!dragging) return;
+        el.style.left = (startLeft + clientX - startX) + "px";
+        el.style.top = (startTop + clientY - startY) + "px";
+    };
+    const end = () => { pending = false; dragging = false; el.style.cursor = "grab"; };
+    L.DomEvent.on(el, "mousedown", e => { begin(e.clientX, e.clientY); });
+    L.DomEvent.on(document, "mousemove", e => move(e.clientX, e.clientY));
+    L.DomEvent.on(document, "mouseup", end);
+    L.DomEvent.on(el, "touchstart", e => { if (e.touches.length) begin(e.touches[0].clientX, e.touches[0].clientY); }, { passive: true });
+    L.DomEvent.on(document, "touchmove", e => { if (e.touches.length) move(e.touches[0].clientX, e.touches[0].clientY); }, { passive: true });
+    L.DomEvent.on(document, "touchend", end);
+}
+
 function initMap() {
     if (leafletMap) {
         return leafletMap;
@@ -16,11 +99,29 @@ function initMap() {
 
     leafletMap = L.map("map", {
         zoomControl: true,
-        attributionControl: false,
+        attributionControl: true,
         preferCanvas: false
     });
 
     leafletMap.setView([43.5, -0.3], 8);
+
+    const baseLayers = { "Sans fond (sombre)": L.layerGroup() };
+    Object.keys(BASEMAPS).forEach(key => {
+        if (!BASEMAPS[key]) return;
+        const opts = {
+            maxZoom: 19,
+            attribution: BASEMAPS[key].attribution
+        };
+        if (BASEMAPS[key].subdomains) opts.subdomains = BASEMAPS[key].subdomains;
+        baseLayers[BASEMAPS[key].label] = L.tileLayer(BASEMAPS[key].url, opts);
+    });
+    // collapsed: false - le contrôle replié n'utilise qu'une image (layers.png) que la version
+    // autonome hors ligne ne peut pas charger : on garde la liste toujours visible (texte seul).
+    // Position bas droite par défaut : le coin haut droit est réservé au bouton flottant
+    // « Analyse » (sinon il passe derrière le sélecteur et devient inaccessible).
+    // Le contrôle est déplaçable à la souris (drag) pour l'adapter à l'écran.
+    const layersControl = L.control.layers(baseLayers, null, { position: "bottomright", collapsed: false }).addTo(leafletMap);
+    makeLeafletControlDraggable(layersControl, leafletMap);
 
     leafletMap.on("resize", () => {
         leafletMap.invalidateSize();
@@ -111,22 +212,21 @@ function buildCommunePopupHtml(feature) {
     const nom = getCommuneName(p);
     const currentBO = p.bo || DEFAULT_BO;
 
-    const esc = typeof escapeHtml === "function" ? escapeHtml : (v => String(v ?? ""));
-    let metricHtml = "";
+        let metricHtml = "";
     if (AppState.currentMetric) {
         const raw = p[AppState.currentMetric];
         const formatted = (raw !== undefined && raw !== null && raw !== "" && !Number.isNaN(Number(raw)))
             ? Math.round(Number(raw))
             : "—";
-        metricHtml = `<div style="color:#38bdf8;"><b>${esc(AppState.currentMetric)} :</b> ${esc(formatted)}</div>`;
+        metricHtml = `<div style="color:#38bdf8;"><b>${escapeHtml(AppState.currentMetric)} :</b> ${escapeHtml(formatted)}</div>`;
     }
 
     return `
         <div style="min-width:210px;">
-            <h3>${esc(nom)}</h3>
-            <div><b>INSEE :</b> ${esc(insee) || "—"}</div>
-            <div><b>Base Opérationnelle :</b> ${esc(currentBO)}</div>
-            ${p.originalBO && p.originalBO !== currentBO ? `<div><b>BO d’origine :</b> ${esc(p.originalBO)}</div>` : ""}
+            <h3>${escapeHtml(nom)}</h3>
+            <div><b>INSEE :</b> ${escapeHtml(insee) || "—"}</div>
+            <div><b>Base Opérationnelle :</b> ${escapeHtml(currentBO)}</div>
+            ${p.originalBO && p.originalBO !== currentBO ? `<div><b>BO d’origine :</b> ${escapeHtml(p.originalBO)}</div>` : ""}
             ${metricHtml ? `<hr style="border-color:rgba(148,163,184,0.2);margin:8px 0;">${metricHtml}` : ""}
         </div>
     `;
@@ -278,14 +378,13 @@ function updateMovedCommuneStars() {
         if (!Array.isArray(center) || !Number.isFinite(center[0]) || !Number.isFinite(center[1])) return;
 
         const name = typeof getCommuneName === "function" ? getCommuneName(p) : "";
-        const esc = typeof escapeHtml === "function" ? escapeHtml : (v => String(v ?? ""));
-
+        
         const marker = L.marker([center[1], center[0]], {
             interactive: false,
             keyboard: false,
             icon: L.divIcon({
                 className: "moved-commune-star",
-                html: `<span class="moved-star-symbol" aria-hidden="true">\u2605</span><span class="moved-star-name">${esc(name)}</span>`,
+                html: `<span class="moved-star-symbol" aria-hidden="true">\u2605</span><span class="moved-star-name">${escapeHtml(name)}</span>`,
                 iconSize: null,
                 iconAnchor: [10, 10]
             })
@@ -332,10 +431,6 @@ function focusCommuneByInsee(insee, { openPopup = true } = {}) {
     return targetFeature;
 }
 
-function getCommuneIncidentCount(feature) {
-    const accidents = (feature && feature.properties && feature.properties.accidents) || {};
-    return window.IncidentYears.countVisible(accidents);
-}
 
 function escapeIncidentHtml(value) {
     return String(value ?? "")
@@ -424,17 +519,13 @@ function findIncidentCandidates(row, point) {
     }
     if (incidentFeatureCache.byRow.has(row)) return incidentFeatureCache.byRow.get(row);
 
+    // Même rattachement que les statistiques/exports (source unique matchIncidentToCommune).
     let found = [];
-    for (const feature of AppState.communesData.features) {
-        try {
-            if (turf.booleanPointInPolygon(point, feature)) {
-                found = [feature];
-                break;
-            }
-        } catch (err) {
-            // Ignore une géométrie invalide.
-        }
-    }
+    const coords = point.geometry.coordinates;
+    const match = (typeof matchIncidentToCommune === "function")
+        ? matchIncidentToCommune(coords[0], coords[1])
+        : null;
+    if (match && match.feature) found = [match.feature];
     incidentFeatureCache.byRow.set(row, found);
     return found;
 }
@@ -471,12 +562,9 @@ function updateIncidentMarkers() {
         const cacheKey = `${lonVal}|${latVal}`;
         let wgsCoords = incidentPointCache.get(cacheKey);
         if (!wgsCoords) {
-            try {
-                wgsCoords = proj4("EPSG:27572", "EPSG:4326", [lonVal, latVal]);
-                incidentPointCache.set(cacheKey, wgsCoords);
-            } catch (err) {
-                return;
-            }
+            wgsCoords = lambertToWgs84(lonVal, latVal);
+            if (!wgsCoords) return;
+            incidentPointCache.set(cacheKey, wgsCoords);
         }
 
         const [wgsLon, wgsLat] = wgsCoords;
@@ -555,11 +643,6 @@ function updateIncidentMarkers() {
                     }
                 };
 
-                const clearMarkerHighlight = () => {
-                    marker.closeTooltip();
-                    marker.getElement()?.classList.remove("is-highlighted");
-                    if (incidentHighlightedMarker === marker) incidentHighlightedMarker = null;
-                };
 
                 marker.on("mouseover", highlightMarker);
                 marker.on("mouseout", () => {
@@ -603,6 +686,7 @@ function closeAllIncidentTooltips() {
 }
 
 window.initMap = initMap;
+window.BASEMAPS = BASEMAPS;
 window.getChantierRangeObject = getChantierRangeObject;
 window.getChantierRangeKey = getChantierRangeKey;
 window.getChantierFillColor = getChantierFillColor;

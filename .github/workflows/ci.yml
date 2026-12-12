@@ -1,0 +1,41 @@
+name: CI CartoBasOp
+
+on:
+  push:
+    branches: [main, "refactor/**"]
+  pull_request:
+    branches: [main]
+
+jobs:
+  tests-et-build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Tests unitaires (node tests/*.test.js)
+        run: |
+          fail=0
+          for t in tests/*.test.js; do
+            echo "== $t"
+            node "$t" || fail=1
+          done
+          if [ "$fail" -ne 0 ]; then
+            echo "::error::Au moins un test a échoué"
+            exit 1
+          fi
+          echo "Tous les tests passent."
+
+      - name: Vérification que la version autonome est à jour
+        run: node build-standalone.js --check
+
+      - name: Artefact autonome (vérification de présence et taille)
+        run: |
+          test -s cartobasop-standalone.html || { echo "::error::cartobasop-standalone.html absent ou vide"; exit 1; }
+          ls -la cartobasop-standalone.html
+          echo "Taille du fichier autonome OK."

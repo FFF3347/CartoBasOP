@@ -5,9 +5,12 @@
 })(typeof globalThis !== "undefined" ? globalThis : this, function () {
     "use strict";
 
-    // Tolérance d'adjacence (~50 m) : absorbe les écarts introduits par la simplification
-    // des contours (deux communes voisines peuvent ne plus partager de segment exact).
+    // Tolérance géographique unique pour l'adjacence : 5e-4 degré ≈ 50 m.
+    // Utilisée pour (a) le préfiltre par boîtes englobantes, (b) la distance latérale
+    // entre segments, (c) la longueur minimale de frontière partagée requise.
+    // Un simple contact ponctuel (coin) ne compte PAS comme une frontière commune.
     const ADJACENCY_EPSILON = 5e-4;
+    const COLLINEAR_SIN_TOL = 0.01; // ~0,57° de tolérance angulaire entre segments
 
     function bboxesTouch(a, b) {
         return a[2] >= b[0] - ADJACENCY_EPSILON
@@ -16,33 +19,94 @@
             && b[3] >= a[1] - ADJACENCY_EPSILON;
     }
 
+    // Longueur de chevauchement de deux segments quasi colinéaires (0 si sécants en un point
+    // ou si l'écart latéral dépasse tol). tol en degrés.
+    function collinearOverlapLength(a, b, tol) {
+        const d1x = a[1][0] - a[0][0], d1y = a[1][1] - a[0][1];
+        const d2x = b[1][0] - b[0][0], d2y = b[1][1] - b[0][1];
+        const l1 = Math.hypot(d1x, d1y), l2 = Math.hypot(d2x, d2y);
+        if (l1 === 0 || l2 === 0) return 0;
+        const cross = Math.abs(d1x * d2y - d1y * d2x) / (l1 * l2);
+        if (cross > COLLINEAR_SIN_TOL) return 0; // sécants en un point -> pas de frontière
+        const lateral = Math.abs(d1x * (b[0][1] - a[0][1]) - d1y * (b[0][0] - a[0][0])) / l1;
+        if (lateral > tol) return 0;
+        const ux = d1x / l1, uy = d1y / l1;
+        const tb0 = (b[0][0] - a[0][0]) * ux + (b[0][1] - a[0][1]) * uy;
+        const tb1 = (b[1][0] - a[0][0]) * ux + (b[1][1] - a[0][1]) * uy;
+        const lo = Math.max(0, Math.min(tb0, tb1));
+        const hi = Math.min(l1, Math.max(tb0, tb1));
+        return Math.max(0, hi - lo);
+    }
+
+    // Longueur totale de frontière partagée entre deux ensembles de segments,
+    // avec hash spatial des segments (évite le O(n*m) complet).
+    function sharedBorderLength(segmentsA, segmentsB, tol) {
+        if (!segmentsA.length || !segmentsB.length) return 0;
+        const cell = Math.max(tol * 4, 0.005);
+        const grid = new Map();
+        const cellRange = seg => {
+            const x0 = Math.floor((Math.min(seg[0][0], seg[1][0]) - tol) / cell);
+            const x1 = Math.floor((Math.max(seg[0][0], seg[1][0]) + tol) / cell);
+            const y0 = Math.floor((Math.min(seg[0][1], seg[1][1]) - tol) / cell);
+            const y1 = Math.floor((Math.max(seg[0][1], seg[1][1]) + tol) / cell);
+            return [x0, x1, y0, y1];
+        };
+        segmentsA.forEach((seg, idx) => {
+            const [x0, x1, y0, y1] = cellRange(seg);
+            for (let cx = x0; cx <= x1; cx += 1) {
+                for (let cy = y0; cy <= y1; cy += 1) {
+                    const k = cx + ":" + cy;
+                    let arr = grid.get(k);
+                    if (!arr) { arr = []; grid.set(k, arr); }
+                    arr.push(idx);
+                }
+            }
+        });
+        let total = 0;
+        const seen = new Set();
+        segmentsB.forEach((segB, idxB) => {
+            const [x0, x1, y0, y1] = cellRange(segB);
+            for (let cx = x0; cx <= x1; cx += 1) {
+                for (let cy = y0; cy <= y1; cy += 1) {
+                    const arr = grid.get(cx + ":" + cy);
+                    if (!arr) continue;
+                    for (const idx of arr) {
+                        const key = idx + ":" + idxB;
+                        if (seen.has(key)) continue;
+                        seen.add(key);
+                        total += collinearOverlapLength(segmentsA[idx], segB, tol);
+                    }
+                }
+            }
+        });
+        return total;
+    }
+
     function buildAdjacency(features) {
         const result = new Map();
         const geometries = features.map(feature => {
-            const rings = boundarySegments(feature.geometry);
-            let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-            rings.forEach(segment => {
-                segment.forEach(point => {
-                    minX = Math.min(minX, point[0]);
-                    minY = Math.min(minY, point[1]);
-                    maxX = Math.max(maxX, point[0]);
-                    maxY = Math.max(maxY, point[1]);
-                });
-            });
+            const bbox = (typeof geometryBBox === "function")
+                ? geometryBBox(feature.geometry)
+                : [Infinity, Infinity, -Infinity, -Infinity];
             return {
                 id: String(feature.properties && (feature.properties.insee || feature.properties.code || feature.properties.CODE_INSEE) || ""),
-                bbox: [minX, minY, maxX, maxY]
+                bbox,
+                segments: boundarySegments(feature.geometry)
             };
-        }).filter(item => item.id);
+        }).filter(item => item.id && item.segments.length);
 
         geometries.forEach(item => result.set(item.id, new Set()));
 
         for (let i = 0; i < geometries.length; i += 1) {
             for (let j = i + 1; j < geometries.length; j += 1) {
-                // Limitrophe = boîtes englobantes qui se touchent (robuste aux contours simplifiés).
+                // Préfiltre perf : boîtes englobantes qui se touchent (tolérance ADJACENCY_EPSILON).
                 if (!bboxesTouch(geometries[i].bbox, geometries[j].bbox)) continue;
-                result.get(geometries[i].id).add(geometries[j].id);
-                result.get(geometries[j].id).add(geometries[i].id);
+                // Vérification géométrique réelle : frontière partagée de longueur > tolérance.
+                // (évite les faux positifs des polygones concaves ; un contact ponctuel ne suffit pas.)
+                if (sharedBorderLength(geometries[i].segments, geometries[j].segments, ADJACENCY_EPSILON) > ADJACENCY_EPSILON) {
+                    result.get(geometries[i].id).add(geometries[j].id);
+                    result.get(geometries[j].id).add(geometries[i].id);
+                }
             }
         }
         return result;
@@ -92,6 +156,17 @@
 
     function isConnected(members, adjacency) {
         return countComponents(members, adjacency) <= 1;
+    }
+
+    // En mode limitrophe (requireTargetNeighbour), la commune doit AUSSI être en périphérie
+    // de sa BO source : elle touche au moins une commune hors de cette BO (sinon la bascule
+    // laisserait un « trou » au cœur du territoire de la BO d'origine).
+    function isOnSourcePeriphery(id, sourceBO, assignment, adjacency) {
+        const neighbours = adjacency.get(id) || new Set();
+        for (const neighbour of neighbours) {
+            if (assignment.get(neighbour) !== sourceBO) return true;
+        }
+        return false;
     }
 
     // requireTargetNeighbour = false autorise les enclaves : la commune basculée
@@ -209,7 +284,8 @@
                             const neighbours = adjacency.get(id) || new Set();
                             let touchesL = false;
                             neighbours.forEach(neighbour => { if (working.get(neighbour) === l) touchesL = true; });
-                            if (!touchesL) continue;
+                            if (!touchesL) continue; // limitrophe de la BO cible
+                            if (!isOnSourcePeriphery(id, h, working, adjacency)) continue; // pas de trou au cœur de la BO source
                         }
                         const fit = Math.abs(gap - 2 * w);
                         if (!best || fit < best.fit || (fit === best.fit && Math.abs(w) > Math.abs(weights.get(best.id) || 0))) {
@@ -313,7 +389,7 @@
         const weights = new Map();
         features.forEach(feature => {
             const p = feature.properties || {};
-            const id = getId(p);
+            const id = getCommuneInsee(p);
             if (!id) return;
             let weight = 0;
             if (mode === "incidents") {
@@ -336,9 +412,6 @@
         return weights;
     }
 
-    function getId(properties) {
-        return String(properties.insee || properties.code || properties.CODE_INSEE || "").trim();
-    }
 
     function enclaveList(assignment, adjacency) {
         const result = [];
@@ -348,12 +421,38 @@
             boGroups.get(bo).push(id);
         });
         boGroups.forEach(members => {
-            if (members.length > 1 && !isConnected(members, adjacency)) {
-                members.forEach(id => result.push(id));
+            if (members.length <= 1) return;
+            // Composantes connexes de la BO ; la principale = la plus grande.
+            // Seules les communes HORS de la composante principale sont des enclaves
+            // (et non toutes les communes de la BO dès qu'elle est non connexe).
+            const allowed = new Set(members);
+            const seen = new Set();
+            const components = [];
+            for (const start of members) {
+                if (seen.has(start)) continue;
+                const comp = [];
+                const queue = [start];
+                seen.add(start);
+                while (queue.length) {
+                    const id = queue.shift();
+                    comp.push(id);
+                    (adjacency.get(id) || new Set()).forEach(neighbour => {
+                        if (allowed.has(neighbour) && !seen.has(neighbour)) {
+                            seen.add(neighbour);
+                            queue.push(neighbour);
+                        }
+                    });
+                }
+                components.push(comp);
             }
+            if (components.length <= 1) return;
+            let main = components[0];
+            components.forEach(c => { if (c.length > main.length) main = c; });
+            const mainSet = new Set(main);
+            members.forEach(id => { if (!mainSet.has(id)) result.push(id); });
         });
         return Array.from(new Set(result));
     }
 
-    return { buildAdjacency, runBalance, calculateWeights, calculateDrift, isConnected, countComponents, isSafeMove, enclaveList, boundarySegments };
+    return { buildAdjacency, runBalance, calculateWeights, calculateDrift, isConnected, countComponents, isSafeMove, isOnSourcePeriphery, enclaveList, boundarySegments, sharedBorderLength, collinearOverlapLength, ADJACENCY_EPSILON };
 });

@@ -27,6 +27,23 @@
             : null;
 
         const moves = [];
+        // Siège de chaque BO = commune dont le nom correspond à la BO (même règle que computeLockedCommunes).
+        const normBO = s => stripAccents(s ?? "").replace(/[-_]+/g, " ").replace(/\s+/g, " ").trim().toLowerCase().replace(/^bo\s+/, "");
+        const featureCenter = feature => {
+            const bb = geometryBBox(feature && feature.geometry);
+            if (!Number.isFinite(bb[0])) return null;
+            return [(bb[0] + bb[2]) / 2, (bb[1] + bb[3]) / 2];
+        };
+        const featureByInsee = new Map(features.map(f => [getCommuneInsee(f.properties || {}), f]));
+        const seatCoordsByBO = {};
+        features.forEach(feature => {
+            const p = feature.properties || {};
+            const nb = normBO(p.bo || "");
+            const nc = normBO(p.nom || "");
+            if (p.bo && nb && nc && (nc === nb || nc.startsWith(nb + " "))) {
+                if (!seatCoordsByBO[p.bo]) seatCoordsByBO[p.bo] = featureCenter(feature);
+            }
+        });
         const communesBefore = {};
         const communesAfter = {};
         const chantiersBefore = {};
@@ -102,6 +119,9 @@
             }
 
             if (boBefore !== boAfter && beforeVisible && afterVisible) {
+                const fc = featureCenter(featureByInsee.get(insee));
+                const driveBefore = (fc && seatCoordsByBO[boBefore]) ? estimateDriveMinutes(fc, seatCoordsByBO[boBefore]) : null;
+                const driveAfter = (fc && seatCoordsByBO[boAfter]) ? estimateDriveMinutes(fc, seatCoordsByBO[boAfter]) : null;
                 moves.push({
                     insee,
                     commune: getCommuneName(p),
@@ -109,7 +129,12 @@
                     boAfter,
                     aiBefore: agencies.get(boBefore) || "",
                     aiAfter: agencies.get(boAfter) || "",
-                    enclave: enclaveSet.has(insee) ? "oui" : "non"
+                    enclave: enclaveSet.has(insee) ? "oui" : "non",
+                    driveBefore,
+                    driveAfter,
+                    driveSourceBefore: "est",
+                    driveSourceAfter: "est",
+                    center: fc
                 });
                 if (!moveMatrix[boBefore]) moveMatrix[boBefore] = {};
                 moveMatrix[boBefore][boAfter] = (moveMatrix[boBefore][boAfter] || 0) + 1;
@@ -167,6 +192,9 @@
 
         return {
             moves,
+            seatCoordsByBO,
+            matchedIncidents: AppState.matchedIncidentsCount ?? 0,
+            matchedProximity: AppState.matchedProximityCount ?? 0,
             communesBefore, communesAfter, chantiersBefore, chantiersAfter,
             incidentsBefore, incidentsAfter, incidentsBeforeByYear, incidentsAfterByYear,
             incidentYears: Array.from(incidentYears).sort((a, b) => a.localeCompare(b, "fr")),
@@ -178,9 +206,6 @@
         };
     }
 
-    function wait(ms) {
-        return new Promise(resolve => setTimeout(resolve, ms));
-    }
 
     // Rendu vectoriel de la carte sur un canvas (deterministe, sans dépendance aux tuiles :
     // évite les captures noires et allège le PDF). useOriginal=true affiche les BO d'origine.
@@ -393,15 +418,80 @@
         return doc.lastAutoTable.finalY;
     }
 
+    // Enrichit data.moves en remplaçant les délais estimés par le vrai temps de conduite OSRM
+    // (par lots de 4, timeout 8 s par appel). Hors ligne, les estimations restent en place.
+    async function enrichDriveTimes(data, options = {}) {
+        const moves = Array.isArray(data.moves) ? data.moves : [];
+        const seats = data.seatCoordsByBO || {};
+        const chunk = 4;
+        for (let i = 0; i < moves.length; i += chunk) {
+            await Promise.all(moves.slice(i, i + chunk).map(async m => {
+                if (!m.center) return;
+                const before = seats[m.boBefore];
+                const after = seats[m.boAfter];
+                if (before) {
+                    try {
+                        const real = await osrmDriveMinutes(m.center, before, options.fetchImpl);
+                        if (real !== null) {
+                            m.driveBefore = real;
+                            m.driveSourceBefore = "osrm";
+                        }
+                    } catch (err) { /* estimation conservée si OSRM indisponible */ }
+                }
+                if (after) {
+                    try {
+                        const real = await osrmDriveMinutes(m.center, after, options.fetchImpl);
+                        if (real !== null) {
+                            m.driveAfter = real;
+                            m.driveSourceAfter = "osrm";
+                        }
+                    } catch (err) { /* estimation conservée si OSRM indisponible */ }
+                }
+            }));
+        }
+        return data;
+    }
+
+    // Totaux avant/après du dossier (cohérence globale : somme des tableaux par BO).
+    function summarizeTotals(data) {
+        const sum = obj => Object.values(obj || {}).reduce((s, v) => s + (Number(v) || 0), 0);
+        return {
+            communesBefore: sum(data.communesBefore),
+            communesAfter: sum(data.communesAfter),
+            chantiersBefore: sum(data.chantiersBefore),
+            chantiersAfter: sum(data.chantiersAfter),
+            incidentsBefore: sum(data.incidentsBefore),
+            incidentsAfter: sum(data.incidentsAfter)
+        };
+    }
+
+    let exportInProgress = false;
+
     async function exportDossier() {
+        if (exportInProgress) throw new Error("Un export PDF est déjà en cours.");
+        exportInProgress = true;
+        try {
+            return await exportDossierInner();
+        } finally {
+            exportInProgress = false;
+        }
+    }
+
+    async function exportDossierInner() {
         const JsPDF = window.jspdf && window.jspdf.jsPDF;
         if (!JsPDF) throw new Error("jsPDF n'est pas disponible.");
         if (!AppState.communesData || !Array.isArray(AppState.communesData.features) || !AppState.communesData.features.length) {
             throw new Error("Aucune donnée de communes à exporter.");
         }
 
+        console.log("[PDF] exportDossier : début");
         const data = computeDossierData();
+        console.log(`[PDF] données calculées : ${data.moves.length} bascule(s)`);
+        // Panneau de progression AVANT toute requête réseau (OSRM) ; finally : jamais bloqué en cas d'erreur.
         const overlay = showProgressOverlay();
+        try {
+        await enrichDriveTimes(data);
+        console.log("[PDF] délais de route enrichis (OSRM/estimations)");
         const doc = new JsPDF({ unit: "mm", format: "a4" });
         const pageW = doc.internal.pageSize.getWidth();
         const pageH = doc.internal.pageSize.getHeight();
@@ -448,10 +538,21 @@
         let cursor = addTable(
             doc,
             `Communes basculées (${data.moves.length})`,
-            ["INSEE", "Commune", "Ancienne BO", "Nouvelle BO", "Ancienne AI", "Nouvelle AI", "Enclave"],
-            data.moves.map(m => [m.insee, m.commune, m.boBefore, m.boAfter, m.aiBefore, m.aiAfter, m.enclave]),
+            ["INSEE", "Commune", "Ancienne BO", "Nouvelle BO", "Ancienne AI", "Nouvelle AI", "Enclave", "Délai route (min)"],
+            data.moves.map(m => [m.insee, m.commune, m.boBefore, m.boAfter, m.aiBefore, m.aiAfter, m.enclave,
+                m.driveAfter == null ? "—" : "~" + m.driveAfter + (m.driveSourceAfter === "osrm" ? " (OSRM)" : " (est.)")]),
             20
         );
+        // Note méthodologique : délais calculés entre points géographiques représentatifs
+        // (centre de la commune, commune-siège de la BO), pas entre les adresses exactes des BO.
+        doc.setFontSize(8);
+        doc.text(
+            "Délais de route : temps de conduite calculés entre points géographiques représentatifs (centre de la commune et commune-siège de la BO), et non entre les adresses exactes des BO. (OSRM) = temps de conduite réel via le service en ligne OSRM ; (est.) = estimation hors ligne (vol d'oiseau x1,35 / 55 km/h). Si OSRM est indisponible, l'estimation est conservée et le dossier est toujours produit.",
+            margin,
+            cursor + 4,
+            { maxWidth: contentW }
+        );
+        cursor += 12;
 
         // Nb de communes par BO avant/après
         const allBOs = Array.from(new Set([...Object.keys(data.communesBefore), ...Object.keys(data.communesAfter)])).sort((a, b) => a.localeCompare(b, "fr"));
@@ -499,6 +600,14 @@
                 body,
                 cursor + 10
             );
+            doc.setFontSize(8);
+            doc.text(
+                `Rattachement géographique : ${data.matchedIncidents} incident(s) rattachés au périmètre, dont ${data.matchedProximity} par proximité (frontière < 2 km, méthode « proximité »). Les incidents non rattachés ne sont jamais comptés.`,
+                margin,
+                cursor + 4,
+                { maxWidth: contentW }
+            );
+            cursor += 8;
         }
 
         // Indicateurs par AI (Agence Interventions) avant/après
@@ -614,10 +723,15 @@
         });
         // Chaque ligne indique la BO de l'autre côté de la bascule (-> destination pour une sortante, <- origine pour une entrante).
         // NB : "->" et non "→" (la police standard du PDF ne contient pas la flèche).
+        // "~xx min" = délai de route estimé vers le siège de la BO du bloc courant
+        // (sortante : ancienne BO, entrante : nouvelle BO).
         const moveLine = (m, dir) => {
             const s = statsByInsee.get(m.insee) || { chantiers: 0, incidents: 0 };
             const stats = `(${s.chantiers} ch., ${s.incidents} inc.)`;
-            return dir === "out" ? `${m.commune} ${stats} -> ${m.boAfter}` : `${m.boBefore} -> ${m.commune} ${stats}`;
+            const delay = dir === "out" ? m.driveBefore : m.driveAfter;
+            const src = dir === "out" ? m.driveSourceBefore : m.driveSourceAfter;
+            const delayTxt = delay == null ? "" : ` · ~${delay} min (${src === "osrm" ? "OSRM" : "est."})`;
+            return dir === "out" ? `${m.commune} ${stats} -> ${m.boAfter}${delayTxt}` : `${m.boBefore} -> ${m.commune} ${stats}${delayTxt}`;
         };
         let yMap = 0;
         for (const bo of bos) {
@@ -632,7 +746,7 @@
             // Liste complète (pas de troncature).
             const outLines = data.moves.filter(m => m.boBefore === bo).map(m => moveLine(m, "out"));
             const inLines = data.moves.filter(m => m.boAfter === bo).map(m => moveLine(m, "in"));
-            const listH = 4 + Math.max(outLines.length, inLines.length, 1) * 3 + 2;
+            const listH = 4 + Math.max(outLines.length, inLines.length, 1) * 3 + 2 + 3;
             const blockH = 7 + boImgH + 2 + listH + 4;
 
             if (yMap === 0 || yMap + blockH > pageH - margin) {
@@ -655,6 +769,8 @@
             doc.setFontSize(7);
             doc.text(outLines.length ? outLines.join("\n") : "—", margin, listY + 4);
             doc.text(inLines.length ? inLines.join("\n") : "—", margin + half + 6, listY + 4);
+            doc.setFontSize(6);
+            doc.text("~min = délai de route vers le siège de cette BO : (OSRM) = temps de conduite réel en ligne, (est.) = estimation hors ligne (vol d'oiseau x1,35 / 55 km/h)", margin, listY + 4 + Math.max(outLines.length, inLines.length, 1) * 3 + 1, { maxWidth: contentW });
             yMap = y + blockH;
             // Trait de séparation entre les BO (laissé à l'écart du titre du bloc suivant).
             doc.setDrawColor(203, 213, 225);
@@ -664,10 +780,29 @@
         }
 
         const depSuffix = AppState.deptCode ? `_${AppState.deptCode}` : "";
-        doc.save(`dossier_cartobasop${depSuffix}.pdf`);
-        if (overlay && overlay.parentNode) overlay.parentNode.removeChild(overlay);
+        const filename = `dossier_cartobasop${depSuffix}.pdf`;
+        // UN SEUL chemin de téléchargement (blob + ancre) : doc.save() pouvait déclencher le
+        // téléchargement ET lever une exception, ce qui provoquait deux invites d'enregistrement.
+        try {
+            const blob = doc.output("blob");
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement("a");
+            a.href = url;
+            a.download = filename;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 10000);
+            console.log(`[PDF] téléchargement lancé -> ${filename}`);
+        } catch (saveErr) {
+            console.error("[PDF] téléchargement impossible :", saveErr);
+            throw new Error("Téléchargement bloqué par le navigateur : réessayez, ou autorisez les téléchargements pour ce site.");
+        }
         return data.moves.length;
+        } finally {
+            if (overlay && overlay.parentNode) overlay.parentNode.removeChild(overlay);
+        }
     }
 
-    window.PDFExport = { exportDossier, computeDossierData };
+    window.PDFExport = { exportDossier, computeDossierData, enrichDriveTimes, summarizeTotals };
 })();

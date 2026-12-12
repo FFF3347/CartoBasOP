@@ -17,7 +17,7 @@ body.carte-page {
 
 /* Barre latérale gauche */
 .sidebar {
-    width: var(--sidebar-width, 390px);
+    width: var(--sidebar-width, 340px);
     min-width: 280px;
     max-width: 600px;
     height: 100vh;
@@ -666,8 +666,14 @@ body.is-resizing-panel .analysis-panel {
     padding: 6px 10px;
 }
 
+.sidebar-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
 /* Responsive */
-@media (max-width: 820px) {
+@media (max-width: 900px) {
     .sidebar {
         position: fixed;
         left: 0;
@@ -1214,7 +1220,7 @@ body.col-resizing * {
     }
 }
 
-@media (max-width: 820px) {
+@media (max-width: 900px) {
     .analysis-panel {
         position: fixed;
         top: 0;
@@ -1233,3 +1239,111 @@ body.col-resizing * {
         width: 100%;
     }
 }
+
+/* Styles embarqués de carte.html (fusionnés ici) */
+        .step-badge {
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: rgba(56, 189, 248, 0.16);
+            color: var(--accent-primary);
+            font-size: 11px;
+            font-weight: 700;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            margin-right: 6px;
+        }
+
+        .helper-text {
+            margin: 0 0 8px;
+            font-size: 12px;
+            color: var(--text-muted);
+            line-height: 1.45;
+        }
+
+        .status-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            padding: 2px 8px;
+            border-radius: var(--radius-pill);
+            font-size: 11px;
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-subtle);
+            color: var(--text-secondary);
+        }
+
+        .status-pill.is-ready {
+            border-color: rgba(34, 197, 94, 0.45);
+            color: #86efac;
+        }
+
+        .export-bar {
+            display: flex;
+            gap: 8px;
+            margin-top: 8px;
+        }
+
+        .export-bar button {
+            flex: 1;
+            font-size: 12px;
+            padding: 8px 10px;
+        }
+
+        .commune-meta {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            margin-bottom: 8px;
+        }
+
+        .commune-bo-editor {
+            margin-top: 10px;
+            padding-top: 10px;
+            border-top: 1px solid var(--border-subtle);
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .commune-bo-editor-row {
+            display: flex;
+            gap: 6px;
+        }
+
+        .commune-bo-editor-row select {
+            flex: 1;
+        }
+
+        .filter-actions {
+            display: flex;
+            gap: 6px;
+            margin-bottom: 8px;
+        }
+
+        .filter-actions button {
+            font-size: 11px;
+            padding: 4px 8px;
+        }
+
+        .toast-banner {
+            position: fixed;
+            bottom: 18px;
+            right: 18px;
+            z-index: 3000;
+            background: var(--bg-secondary);
+            color: var(--text-primary);
+            border: 1px solid var(--border-strong);
+            border-left: 4px solid var(--accent-primary);
+            padding: 10px 14px;
+            border-radius: var(--radius-md);
+            box-shadow: var(--shadow-lg);
+            font-size: 12px;
+            display: none;
+            max-width: 340px;
+        }
+
+        .toast-banner.is-visible {
+            display: block;
+        }

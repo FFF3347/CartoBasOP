@@ -291,12 +291,16 @@ function initPanelSplitters() {
 async function bootstrapCartePage() {
     const depCode = resolveDepartmentCode();
     initMap();
+    if (typeof initOSMPower === "function") initOSMPower();
     bindSidebarAndImportEvents();
     initPanelSplitters();
     renderChantierLegendFilters();
     renderBOLegendFilters();
 
     try {
+        // Ouverture sur un écran neuf : la session précédente est toujours vidée
+        // (données importées ET étude/bascules) avant le chargement du département.
+        await clearSessionState(depCode);
         const result = await initDepartmentState(depCode);
         updateDepartmentHeader(result.source);
 
@@ -408,11 +412,6 @@ function onFiltersUpdated() {
     updateStatsPanelAndChart();
 }
 
-function applyBOFromPopup(insee) {
-    const selectEl = document.getElementById(`popup-bo-${insee}`);
-    if (!selectEl) return;
-    updateCommuneBO(insee, selectEl.value);
-}
 
 // Les propositions « Proposer » ne portent que sur les chantiers :
 // base de calcul = nombre de chantiers de l'année affichée (objectif : l'aplatir par BO).
@@ -427,9 +426,7 @@ function proposalWeightColumns() {
 // Communes "siège" verrouillées : la commune qui héberge la BO (nom de la commune = nom de la BO,
 // ex. Tarbes / TARBES, Argelès-Gazost / ARGELES) ne peut pas changer de BO.
 function computeLockedCommunes(features) {
-    const norm = s => String(s ?? "")
-        .normalize("NFD")
-        .replace(/[̀-ͯ]/g, "")
+    const norm = s => stripAccents(s ?? "")
         .replace(/[-_]+/g, " ")
         .replace(/\s+/g, " ")
         .trim()
@@ -487,7 +484,7 @@ function computeBOTargetsFromHistory() {
 
 const PROPOSAL_MODE_LABELS = {
     cross: "toute destination (y compris hors AI), enclaves possibles",
-    sameAgency: "même AI (Agence Interventions), communes limitrophes",
+    sameAgency: "même AI (Agence Interventions), communes limitrophes de la BO cible et en périphérie de leur BO d'origine (pas de trou interne)",
     sameAgencyEnclaves: "même AI (Agence Interventions), enclaves possibles"
 };
 
@@ -710,6 +707,24 @@ function bindSidebarAndImportEvents() {
             openBtn.style.display = "none";
             setTimeout(() => { if (typeof initMap === "function") initMap().invalidateSize(); }, 260);
         });
+    }
+
+    // Accordéon : une seule section ouverte à la fois dans la sidebar.
+    if (sidebar) {
+        const sections = Array.from(sidebar.querySelectorAll(".sidebar-content .collapsible-section"));
+        sections.forEach(section => {
+            section.addEventListener("toggle", () => {
+                if (!section.open) return;
+                sections.forEach(other => {
+                    if (other !== section && other.open) other.open = false;
+                });
+            });
+        });
+        // Tablette / petit écran : sidebar repliée par défaut, la carte occupe tout l'écran.
+        if (window.innerWidth < 900 && openBtn && !sidebar.classList.contains("is-collapsed")) {
+            sidebar.classList.add("is-collapsed");
+            openBtn.style.display = "inline-flex";
+        }
     }
 
     async function importChantiers(file) {

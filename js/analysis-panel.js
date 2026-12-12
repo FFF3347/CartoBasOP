@@ -18,12 +18,6 @@
         return document.getElementById(id);
     }
 
-    function esc(value) {
-        return String(value ?? "").replace(/[&<>"']/g, ch => ({
-            "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
-        }[ch]));
-    }
-
     function formatNumber(value) {
         const rounded = Math.round(Number(value) || 0);
         return rounded.toLocaleString("fr-FR");
@@ -111,7 +105,8 @@
             const bo = p.bo || none;
             const target = row(bo);
             target.communes += 1;
-            target.incidents += window.IncidentYears ? window.IncidentYears.countVisible(p.accidents) : 0;
+            // Tableau de résultat : cumul de toutes les années, même si le filtre d'affichage est « Rien ».
+            target.incidents += window.IncidentYears ? window.IncidentYears.countAll(p.accidents) : 0;
 
             if (p.originalBO && p.originalBO !== bo) {
                 target.gained += 1;
@@ -130,7 +125,7 @@
             const deltaClass = delta > 0 ? "delta-up" : delta < 0 ? "delta-down" : "";
             return `
                 <tr>
-                    <td><span class="bo-cell"><span class="bo-dot" style="background:${esc(boColor(entry.bo))}"></span>${esc(entry.bo)}</span></td>
+                    <td><span class="bo-cell"><span class="bo-dot" style="background:${escapeHtml(boColor(entry.bo))}"></span>${escapeHtml(entry.bo)}</span></td>
                     <td>${formatNumber(entry.communes)}</td>
                     <td class="${deltaClass}">${delta === 0 ? "—" : formatSigned(delta)}</td>
                     <td>${formatNumber(entry.incidents)}</td>
@@ -140,7 +135,7 @@
         wrap.innerHTML = `
             <table class="analysis-table">
                 <thead>
-                    <tr><th scope="col">BO</th><th scope="col">Communes</th><th scope="col" title="Communes gagnées moins communes perdues par rapport à l’affectation d’origine">Écart</th><th scope="col">Incidents</th></tr>
+                    <tr><th scope="col">BO</th><th scope="col">Communes</th><th scope="col" title="Communes gagnées moins communes perdues par rapport à l’affectation d’origine">Écart</th><th scope="col" title="Cumul de toutes les années importées, indépendamment du filtre d'affichage">Incidents (cumul)</th></tr>
                 </thead>
                 <tbody>${body}</tbody>
             </table>`;
@@ -206,7 +201,7 @@
             const a = after.get(bo) || 0;
             return `
                 <div class="balance-row">
-                    <span class="balance-name"><span class="bo-dot" style="background:${esc(boColor(bo))}"></span><span title="${esc(bo)}">${esc(bo)}</span></span>
+                    <span class="balance-name"><span class="bo-dot" style="background:${escapeHtml(boColor(bo))}"></span><span title="${escapeHtml(bo)}">${escapeHtml(bo)}</span></span>
                     <span class="balance-track" aria-hidden="true">
                         <span class="balance-before" style="width:${bar(b)}"></span>
                         <span class="balance-after ${a < 0 ? "is-negative" : ""}" style="width:${bar(a)}"></span>
@@ -227,14 +222,14 @@
                 const to = p.bo || none;
                 return `
                     <li class="move-item">
-                        <button type="button" class="move-name" data-focus="${esc(id)}" title="Voir ${esc(name)} sur la carte">${esc(name)}</button>
+                        <button type="button" class="move-name" data-focus="${escapeHtml(id)}" title="Voir ${escapeHtml(name)} sur la carte">${escapeHtml(name)}</button>
                         <span class="move-route">
-                            <span class="bo-dot" style="background:${esc(boColor(from))}"></span>${esc(from)}
+                            <span class="bo-dot" style="background:${escapeHtml(boColor(from))}"></span>${escapeHtml(from)}
                             <span aria-hidden="true">→</span>
-                            <span class="bo-dot" style="background:${esc(boColor(to))}"></span>${esc(to)}
+                            <span class="bo-dot" style="background:${escapeHtml(boColor(to))}"></span>${escapeHtml(to)}
                         </span>
                         <span class="move-weight" title="Poids de la commune">${formatSigned(weight)}</span>
-                        <button type="button" class="move-undo" data-undo="${esc(id)}" title="Annuler cette bascule" aria-label="Annuler la bascule de ${esc(name)}">↺</button>
+                        <button type="button" class="move-undo" data-undo="${escapeHtml(id)}" title="Annuler cette bascule" aria-label="Annuler la bascule de ${escapeHtml(name)}">↺</button>
                     </li>`;
             }).join("");
 
@@ -251,7 +246,7 @@
                 </div>
             </div>
 
-            <h3 class="analysis-heading">Charge par BO (${esc(modeLabel())})</h3>
+            <h3 class="analysis-heading">Charge par BO (${escapeHtml(modeLabel())})</h3>
             ${balanceRows}
             <div class="balance-legend"><span class="is-before">Avant</span><span class="is-after">Après</span></div>
 
