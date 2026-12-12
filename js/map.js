@@ -421,7 +421,8 @@ function findIncidentCandidates(row, point) {
     if (incidentFeatureCache.byRow.has(row)) return incidentFeatureCache.byRow.get(row);
 
     let found = [];
-    for (const feature of AppState.communesData.features) {
+    const coords = point.geometry.coordinates;
+    for (const feature of getCommunesGeoIndex().index.query(coords[0], coords[1])) {
         try {
             if (turf.booleanPointInPolygon(point, feature)) {
                 found = [feature];
@@ -467,12 +468,9 @@ function updateIncidentMarkers() {
         const cacheKey = `${lonVal}|${latVal}`;
         let wgsCoords = incidentPointCache.get(cacheKey);
         if (!wgsCoords) {
-            try {
-                wgsCoords = proj4("EPSG:27572", "EPSG:4326", [lonVal, latVal]);
-                incidentPointCache.set(cacheKey, wgsCoords);
-            } catch (err) {
-                return;
-            }
+            wgsCoords = lambertToWgs84(lonVal, latVal);
+            if (!wgsCoords) return;
+            incidentPointCache.set(cacheKey, wgsCoords);
         }
 
         const [wgsLon, wgsLat] = wgsCoords;

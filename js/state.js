@@ -53,6 +53,161 @@ function normalizeCompactKey(value) {
     return stripAccents(String(value)).replace(/\s+/g, "").toLowerCase();
 }
 
+// Conversion centralisée Lambert II étendu (EPSG:27572, coordonnées X/Y des incidents) -> WGS84.
+// Le convertisseur proj4 est mis en cache : un seul parsing des définitions par session.
+let lambertConverter = null;
+function lambertToWgs84(lon, lat) {
+    if (typeof proj4 === "undefined") return null;
+    if (!lambertConverter) {
+        try {
+            lambertConverter = proj4("EPSG:27572", "EPSG:4326");
+        } catch (err) {
+            return null;
+        }
+    }
+    if (!lambertConverter) return null;
+    try {
+        const forward = typeof lambertConverter === "function" ? lambertConverter : lambertConverter.forward;
+        const out = forward.call(lambertConverter, [Number(lon), Number(lat)]);
+        return Array.isArray(out) ? out : null;
+    } catch (err) {
+        return null;
+    }
+}
+
+// Index spatial par grille uniforme sur les boîtes englobantes des communes.
+// Exact : tout polygone contenant le point a une boîte englobante contenant le point,
+// donc la requête ne renvoie qu'un sur-ensemble ordonné des candidats d'un scan complet.
+function buildGeoSpatialIndex(features) {
+    const items = [];
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    features.forEach((feature, index) => {
+        let fMinX = Infinity, fMinY = Infinity, fMaxX = -Infinity, fMaxY = -Infinity;
+        const walk = coords => {
+            if (typeof coords[0] === "number") {
+                if (coords[0] < fMinX) fMinX = coords[0];
+                if (coords[0] > fMaxX) fMaxX = coords[0];
+                if (coords[1] < fMinY) fMinY = coords[1];
+                if (coords[1] > fMaxY) fMaxY = coords[1];
+            } else {
+                coords.forEach(walk);
+            }
+        };
+        try {
+            walk(feature.geometry && feature.geometry.coordinates);
+        } catch (err) {
+            return;
+        }
+        if (!Number.isFinite(fMinX)) return;
+        items.push({ index, feature, bbox: [fMinX, fMinY, fMaxX, fMaxY] });
+        if (fMinX < minX) minX = fMinX;
+        if (fMinY < minY) minY = fMinY;
+        if (fMaxX > maxX) maxX = fMaxX;
+        if (fMaxY > maxY) maxY = fMaxY;
+    });
+    const n = items.length || 1;
+    const area = Math.max((maxX - minX) * (maxY - minY), 1e-12);
+    const cell = Math.max(Math.sqrt(area / n) * 2, 1e-6);
+    const grid = new Map();
+    const keyOf = (cx, cy) => cx + ":" + cy;
+    items.forEach(item => {
+        const bbox = item.bbox;
+        const x0 = Math.floor(bbox[0] / cell), x1 = Math.floor(bbox[2] / cell);
+        const y0 = Math.floor(bbox[1] / cell), y1 = Math.floor(bbox[3] / cell);
+        for (let cx = x0; cx <= x1; cx += 1) {
+            for (let cy = y0; cy <= y1; cy += 1) {
+                const k = keyOf(cx, cy);
+                let arr = grid.get(k);
+                if (!arr) {
+                    arr = [];
+                    grid.set(k, arr);
+                }
+                arr.push(item);
+            }
+        }
+    });
+    return {
+        cell,
+        query(lon, lat) {
+            const arr = grid.get(keyOf(Math.floor(lon / cell), Math.floor(lat / cell)));
+            if (!arr) return [];
+            return arr.slice().sort((a, b) => a.index - b.index).map(item => item.feature);
+        }
+    };
+}
+
+// Index + centroïdes des communes, mis en cache tant que AppState.communesData ne change pas
+// (les propositions de bascule ne modifient que les propriétés, pas les géométries).
+let communesGeoCache = { data: null, index: null, centroids: null };
+function getCommunesGeoIndex() {
+    const data = AppState.communesData;
+    if (communesGeoCache.data !== data || !communesGeoCache.index) {
+        const features = (data && Array.isArray(data.features)) ? data.features : [];
+        const index = buildGeoSpatialIndex(features);
+        let centroids = [];
+        let centroidGrid = new Map();
+        const centroidCell = 0.03;
+        if (typeof turf !== "undefined") {
+            centroids = features.map((feature, idx) => {
+                try {
+                    const centroid = turf.centroid(feature);
+                    const c = centroid.geometry.coordinates;
+                    return { idx, feature, centroid, lon: c[0], lat: c[1] };
+                } catch (err) {
+                    return null;
+                }
+            }).filter(Boolean);
+            centroids.forEach(entry => {
+                const k = Math.floor(entry.lon / centroidCell) + ":" + Math.floor(entry.lat / centroidCell);
+                let arr = centroidGrid.get(k);
+                if (!arr) {
+                    arr = [];
+                    centroidGrid.set(k, arr);
+                }
+                arr.push(entry);
+            });
+        }
+        communesGeoCache = { data, index, centroids, centroidGrid, centroidCell };
+    }
+    return communesGeoCache;
+}
+
+// Repli « plus proche commune » : centroïde à moins de maxKm (haversine turf, seuil strict),
+// en ne testant que les centroïdes des cellules de la grille qui intersectent le disque visé :
+// même vainqueur (premier au sens de l'ordre des communes) qu'un balayage complet.
+function nearestCommuneCentroidWithin(geo, wgsLon, wgsLat, maxKm) {
+    if (typeof turf === "undefined" || !geo.centroidGrid) return null;
+    const pt = turf.point([wgsLon, wgsLat]);
+    const marginKm = maxKm + 0.5;
+    const rLat = marginKm / 110.57;
+    const rLon = marginKm / Math.max(111.32 * Math.cos(wgsLat * Math.PI / 180), 1e-6);
+    const cell = geo.centroidCell;
+    const x0 = Math.floor((wgsLon - rLon) / cell), x1 = Math.floor((wgsLon + rLon) / cell);
+    const y0 = Math.floor((wgsLat - rLat) / cell), y1 = Math.floor((wgsLat + rLat) / cell);
+    const cands = [];
+    for (let cx = x0; cx <= x1; cx += 1) {
+        for (let cy = y0; cy <= y1; cy += 1) {
+            const arr = geo.centroidGrid.get(cx + ":" + cy);
+            if (arr) cands.push(...arr);
+        }
+    }
+    cands.sort((a, b) => a.idx - b.idx);
+    let best = null;
+    let bestDist = maxKm;
+    for (const entry of cands) {
+        try {
+            const d = turf.distance(pt, entry.centroid, { units: "kilometers" });
+            if (d < bestDist) {
+                bestDist = d;
+                best = entry.feature;
+            }
+        } catch (err) {
+            // ignore
+        }
+    }
+    return best;
+}
+
 function serializeAdjacency(adjacency) {
     if (!(adjacency instanceof Map)) return null;
     const out = {};
@@ -444,6 +599,10 @@ window.stripAccents = stripAccents;
 window.normalizeHeaderKey = normalizeHeaderKey;
 window.normalizeHeaderLoose = normalizeHeaderLoose;
 window.normalizeCompactKey = normalizeCompactKey;
+window.lambertToWgs84 = lambertToWgs84;
+window.buildGeoSpatialIndex = buildGeoSpatialIndex;
+window.getCommunesGeoIndex = getCommunesGeoIndex;
+window.nearestCommuneCentroidWithin = nearestCommuneCentroidWithin;
 window.resetDataState = resetDataState;
 window.AppState = AppState;
 window.getCommuneInsee = getCommuneInsee;
