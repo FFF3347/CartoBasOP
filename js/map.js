@@ -10,14 +10,11 @@ let incidentPointCache = new Map();
 let incidentHighlightedMarker = null;
 
 // Fonds de carte sélectionnables (contrôle en haut à droite de la carte).
-// Les tuiles Plan/Satellite nécessitent une connexion : hors ligne, seul « Sans fond » fonctionne.
+// Les tuiles nécessitent une connexion : hors ligne, seul « Sans fond » fonctionne.
+// NB : pas de fond « Plan (OSM) » pour le moment - tile.openstreetmap.org bloque (403) les tuiles
+// demandées depuis un fichier ouvert en local (file://, sans en-tête Referer).
 const BASEMAPS = {
     none: null,
-    plan: {
-        label: "Plan (OSM)",
-        url: "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
-        attribution: "© OpenStreetMap"
-    },
     satellite: {
         label: "🛰️ Satellite (Esri)",
         // MapServer Esri : l'ordre des tuiles est {z}/{y}/{x}

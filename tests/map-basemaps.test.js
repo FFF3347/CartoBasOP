@@ -16,10 +16,10 @@ function testName(name, fn) {
     }
 }
 
-testName("BASEMAPS : 3 fonds dont satellite Esri avec gabarit {z}/{y}/{x}", () => {
-    assert.deepStrictEqual(Object.keys(BASEMAPS).sort(), ["none", "plan", "satellite"]);
+testName("BASEMAPS : sans fond + satellite Esri (gabarit {z}/{y}/{x}), sans Plan OSM (403 en file://)", () => {
+    assert.deepStrictEqual(Object.keys(BASEMAPS).sort(), ["none", "satellite"]);
     assert.strictEqual(BASEMAPS.none, null, "fond sombre par défaut = aucune tuile");
-    assert(BASEMAPS.plan.url.includes("tile.openstreetmap.org/{z}/{x}/{y}.png"));
+    assert(!BASEMAPS.plan, "le fond Plan OSM est retiré (403 tile.openstreetmap.org en local)");
     assert(BASEMAPS.satellite.url.includes("World_Imagery/MapServer/tile/{z}/{y}/{x}"), "ordre MapServer {z}/{y}/{x}");
     assert(BASEMAPS.satellite.attribution.length > 0, "attribution Esri requise");
 });
@@ -43,8 +43,8 @@ testName("initMap : le contrôle de couches est créé avec les 3 fonds (L stubb
     const map = initMap();
     assert(map, "initMap retourne la carte");
     assert.strictEqual(layersAdded.length, 1, "un contrôle de couches ajouté");
-    assert.deepStrictEqual(layersAdded[0].bases, ["Sans fond (sombre)", "Plan (OSM)", "🛰️ Satellite (Esri)"]);
-    assert.strictEqual(tileLayers.length, 2, "deux couches de tuiles créées");
+    assert.deepStrictEqual(layersAdded[0].bases, ["Sans fond (sombre)", "🛰️ Satellite (Esri)"]);
+    assert.strictEqual(tileLayers.length, 1, "une seule couche de tuiles créée (satellite)");
     assert.strictEqual(layersAdded[0].opts.position, "topright");
     assert.strictEqual(layersAdded[0].opts.collapsed, false, "toujours d\u00e9pli\u00e9 : l'ic\u00f4ne repli\u00e9e est une image indisponible hors ligne (standalone)");
 });
