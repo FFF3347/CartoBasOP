@@ -4719,15 +4719,81 @@ window.initDepartmentState = initDepartmentState;
 })(typeof globalThis !== "undefined" ? globalThis : this, function () {
     "use strict";
 
-    // Tolérance d'adjacence (~50 m) : absorbe les écarts introduits par la simplification
-    // des contours (deux communes voisines peuvent ne plus partager de segment exact).
+    // Tolérance géographique unique pour l'adjacence : 5e-4 degré ≈ 50 m.
+    // Utilisée pour (a) le préfiltre par boîtes englobantes, (b) la distance latérale
+    // entre segments, (c) la longueur minimale de frontière partagée requise.
+    // Un simple contact ponctuel (coin) ne compte PAS comme une frontière commune.
     const ADJACENCY_EPSILON = 5e-4;
+    const COLLINEAR_SIN_TOL = 0.01; // ~0,57° de tolérance angulaire entre segments
 
     function bboxesTouch(a, b) {
         return a[2] >= b[0] - ADJACENCY_EPSILON
             && b[2] >= a[0] - ADJACENCY_EPSILON
             && a[3] >= b[1] - ADJACENCY_EPSILON
             && b[3] >= a[1] - ADJACENCY_EPSILON;
+    }
+
+    // Longueur de chevauchement de deux segments quasi colinéaires (0 si sécants en un point
+    // ou si l'écart latéral dépasse tol). tol en degrés.
+    function collinearOverlapLength(a, b, tol) {
+        const d1x = a[1][0] - a[0][0], d1y = a[1][1] - a[0][1];
+        const d2x = b[1][0] - b[0][0], d2y = b[1][1] - b[0][1];
+        const l1 = Math.hypot(d1x, d1y), l2 = Math.hypot(d2x, d2y);
+        if (l1 === 0 || l2 === 0) return 0;
+        const cross = Math.abs(d1x * d2y - d1y * d2x) / (l1 * l2);
+        if (cross > COLLINEAR_SIN_TOL) return 0; // sécants en un point -> pas de frontière
+        const lateral = Math.abs(d1x * (b[0][1] - a[0][1]) - d1y * (b[0][0] - a[0][0])) / l1;
+        if (lateral > tol) return 0;
+        const ux = d1x / l1, uy = d1y / l1;
+        const tb0 = (b[0][0] - a[0][0]) * ux + (b[0][1] - a[0][1]) * uy;
+        const tb1 = (b[1][0] - a[0][0]) * ux + (b[1][1] - a[0][1]) * uy;
+        const lo = Math.max(0, Math.min(tb0, tb1));
+        const hi = Math.min(l1, Math.max(tb0, tb1));
+        return Math.max(0, hi - lo);
+    }
+
+    // Longueur totale de frontière partagée entre deux ensembles de segments,
+    // avec hash spatial des segments (évite le O(n*m) complet).
+    function sharedBorderLength(segmentsA, segmentsB, tol) {
+        if (!segmentsA.length || !segmentsB.length) return 0;
+        const cell = Math.max(tol * 4, 0.005);
+        const grid = new Map();
+        const cellRange = seg => {
+            const x0 = Math.floor((Math.min(seg[0][0], seg[1][0]) - tol) / cell);
+            const x1 = Math.floor((Math.max(seg[0][0], seg[1][0]) + tol) / cell);
+            const y0 = Math.floor((Math.min(seg[0][1], seg[1][1]) - tol) / cell);
+            const y1 = Math.floor((Math.max(seg[0][1], seg[1][1]) + tol) / cell);
+            return [x0, x1, y0, y1];
+        };
+        segmentsA.forEach((seg, idx) => {
+            const [x0, x1, y0, y1] = cellRange(seg);
+            for (let cx = x0; cx <= x1; cx += 1) {
+                for (let cy = y0; cy <= y1; cy += 1) {
+                    const k = cx + ":" + cy;
+                    let arr = grid.get(k);
+                    if (!arr) { arr = []; grid.set(k, arr); }
+                    arr.push(idx);
+                }
+            }
+        });
+        let total = 0;
+        const seen = new Set();
+        segmentsB.forEach((segB, idxB) => {
+            const [x0, x1, y0, y1] = cellRange(segB);
+            for (let cx = x0; cx <= x1; cx += 1) {
+                for (let cy = y0; cy <= y1; cy += 1) {
+                    const arr = grid.get(cx + ":" + cy);
+                    if (!arr) continue;
+                    for (const idx of arr) {
+                        const key = idx + ":" + idxB;
+                        if (seen.has(key)) continue;
+                        seen.add(key);
+                        total += collinearOverlapLength(segmentsA[idx], segB, tol);
+                    }
+                }
+            }
+        });
+        return total;
     }
 
     function buildAdjacency(features) {
@@ -4738,18 +4804,23 @@ window.initDepartmentState = initDepartmentState;
                 : [Infinity, Infinity, -Infinity, -Infinity];
             return {
                 id: String(feature.properties && (feature.properties.insee || feature.properties.code || feature.properties.CODE_INSEE) || ""),
-                bbox
+                bbox,
+                segments: boundarySegments(feature.geometry)
             };
-        }).filter(item => item.id);
+        }).filter(item => item.id && item.segments.length);
 
         geometries.forEach(item => result.set(item.id, new Set()));
 
         for (let i = 0; i < geometries.length; i += 1) {
             for (let j = i + 1; j < geometries.length; j += 1) {
-                // Limitrophe = boîtes englobantes qui se touchent (robuste aux contours simplifiés).
+                // Préfiltre perf : boîtes englobantes qui se touchent (tolérance ADJACENCY_EPSILON).
                 if (!bboxesTouch(geometries[i].bbox, geometries[j].bbox)) continue;
-                result.get(geometries[i].id).add(geometries[j].id);
-                result.get(geometries[j].id).add(geometries[i].id);
+                // Vérification géométrique réelle : frontière partagée de longueur > tolérance.
+                // (évite les faux positifs des polygones concaves ; un contact ponctuel ne suffit pas.)
+                if (sharedBorderLength(geometries[i].segments, geometries[j].segments, ADJACENCY_EPSILON) > ADJACENCY_EPSILON) {
+                    result.get(geometries[i].id).add(geometries[j].id);
+                    result.get(geometries[j].id).add(geometries[i].id);
+                }
             }
         }
         return result;
@@ -5059,7 +5130,7 @@ window.initDepartmentState = initDepartmentState;
         return Array.from(new Set(result));
     }
 
-    return { buildAdjacency, runBalance, calculateWeights, calculateDrift, isConnected, countComponents, isSafeMove, enclaveList, boundarySegments };
+    return { buildAdjacency, runBalance, calculateWeights, calculateDrift, isConnected, countComponents, isSafeMove, enclaveList, boundarySegments, sharedBorderLength, collinearOverlapLength, ADJACENCY_EPSILON };
 });
 </script>
 <script>

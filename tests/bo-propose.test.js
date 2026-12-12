@@ -4,7 +4,7 @@ const path = require("path");
 // Helpers partagés réels (js/state.js est chargé avant bo-propose.js dans le navigateur).
 global.window = global;
 eval(fs.readFileSync(path.join(__dirname, "../js/state.js"), "utf8"));
-const { runBalance, buildAdjacency, isConnected, calculateWeights } = require("../js/bo-propose.js");
+const { runBalance, buildAdjacency, isConnected, calculateWeights, countComponents } = require("../js/bo-propose.js");
 
 function testName(name, fn) {
     try {
@@ -228,4 +228,80 @@ testName("locked communes (siège de la BO) never move", () => {
         weights, assignment: new Map(assignment), boNames: ["BO1", "BO2"], adjacency, allowEnclaves: true, maxIterations: 400
     });
     assert.ok(free.moves.some(m => m.insee === "A"), "sans verrou, la bascule a lieu");
+});
+
+// ================= LOT 1 : vérification réelle de la frontière partagée =================
+const square = (id, x, y, w, h) => ({
+    properties: { insee: id },
+    geometry: { type: "Polygon", coordinates: [[[x, y], [x + w, y], [x + w, y + h], [x, y + h], [x, y]]] }
+});
+const poly = (id, coords) => ({ properties: { insee: id }, geometry: { type: "Polygon", coordinates: [coords] } });
+
+testName("LOT1: deux communes réellement limitrophes (segment partagé) sont adjacentes", () => {
+    const A = square("A", 0, 0, 1, 1);
+    const B = square("B", 1, 0, 1, 1);
+    const adj = buildAdjacency([A, B]);
+    assert(adj.get("A").has("B") && adj.get("B").has("A"));
+});
+
+testName("LOT1: boîtes englobantes qui se chevauchent SANS contact réel (forme concave) -> non adjacentes", () => {
+    // L en forme de L : occupe [0,2]x[0,1] et [0,1]x[1,2] ; l'encoignure [1,2]x[1,2] est libre.
+    const L = poly("L", [[0, 0], [2, 0], [2, 1], [1, 1], [1, 2], [0, 2], [0, 0]]);
+    const S = square("S", 1.2, 1.2, 0.6, 0.6); // dans l'encoignure, écart 0.2 > tolérance
+    const adj = buildAdjacency([L, S]);
+    assert(!adj.get("L").has("S") && !adj.get("S").has("L"), "bbox touch mais pas de frontière partagée");
+});
+
+testName("LOT1: faible distance < tolérance -> adjacentes ; > tolérance -> non adjacentes", () => {
+    const A = square("A", 0, 0, 1, 1);
+    const pres = square("P", 1.0002, 0, 1, 1); // écart 2e-4 < 5e-4
+    const loin = square("L2", 1.01, 0, 1, 1); // écart 1e-2 > 5e-4
+    const adj = buildAdjacency([A, pres, loin]);
+    assert(adj.get("A").has("P"), "écart < 50 m : considérées limitrophes");
+    assert(!adj.get("A").has("L2"), "écart > 50 m : non limitrophes");
+});
+
+testName("LOT1: MultiPolygon partageant une frontière sur une seule partie -> adjacentes", () => {
+    const M = {
+        properties: { insee: "M" },
+        geometry: { type: "MultiPolygon", coordinates: [
+            [[[0, 0], [1, 0], [1, 1], [0, 1], [0, 0]]],
+            [[[5, 5], [6, 5], [6, 6], [5, 6], [5, 5]]]
+        ] }
+    };
+    const N = square("N", 1, 0, 1, 1); // touche la 1re partie sur x=1
+    const adj = buildAdjacency([M, N]);
+    assert(adj.get("M").has("N") && adj.get("N").has("M"));
+});
+
+testName("LOT1: contact ponctuel (coin) uniquement -> NON adjacent", () => {
+    const A = square("A", 0, 0, 1, 1);
+    const C = square("C", 1, 1, 1, 1); // ne touche A qu'au point (1,1)
+    const adj = buildAdjacency([A, C]);
+    assert(!adj.get("A").has("C") && !adj.get("C").has("A"), "un coin ne constitue pas une frontière commune");
+});
+
+testName("LOT1: connexité - chaîne de 3 connexe, + îlot isolé = 2 composantes", () => {
+    const A = square("A", 0, 0, 1, 1), B = square("B", 1, 0, 1, 1), C = square("C", 2, 0, 1, 1);
+    const D = square("D", 10, 10, 1, 1);
+    const adj = buildAdjacency([A, B, C, D]);
+    assert.strictEqual(countComponents(["A", "B", "C"], adj), 1);
+    assert.strictEqual(countComponents(["A", "B", "C", "D"], adj), 2);
+    assert(!adj.get("A").has("C"), "A et C ne se touchent pas (B entre les deux)");
+});
+
+testName("LOT1: données réelles 65 - faux positifs bbox supprimés, vrais voisins conservés, perf", () => {
+    const fs2 = require("fs");
+    const g = JSON.parse(fs2.readFileSync(__dirname + "/../data/communes-65.geojson", "utf8"));
+    const feats = g.features.map(f => ({ properties: { insee: String(f.properties.insee || f.properties.code || "") }, geometry: f.geometry }));
+    const t0 = process.hrtime.bigint();
+    const adj = buildAdjacency(feats);
+    const ms = Number(process.hrtime.bigint() - t0) / 1e6;
+    let edges = 0; adj.forEach(s => { edges += s.size; });
+    edges /= 2;
+    assert(edges < 1680, `les 387 faux positifs bbox sont supprimés (arêtes=${edges} < 1680)`);
+    assert(adj.get("65440").has("65047"), "Tarbes-Aureilhan : vrais voisins conservés");
+    assert(!adj.get("65440").has("65337"), "Tarbes-Orieux : 5 km d'écart, plus voisin");
+    assert(ms < 500, `perf OK (${ms.toFixed(0)} ms < 500 ms)`);
+    console.log(`  info: dept 65 -> ${edges} arêtes en ${ms.toFixed(0)} ms`);
 });
