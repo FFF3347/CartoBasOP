@@ -13,8 +13,21 @@ let incidentHighlightedMarker = null;
 // Les tuiles nécessitent une connexion : hors ligne, seul « Sans fond » fonctionne.
 // NB : pas de fond « Plan (OSM) » pour le moment - tile.openstreetmap.org bloque (403) les tuiles
 // demandées depuis un fichier ouvert en local (file://, sans en-tête Referer).
+// Les fonds Esri / CARTO n'ont pas cette restriction et fonctionnent en file://.
 const BASEMAPS = {
     none: null,
+    planEsri: {
+        label: "Plan (Esri)",
+        // MapServer Esri : l'ordre des tuiles est {z}/{y}/{x}
+        url: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}",
+        attribution: "Esri, HERE, Garmin, FAO, NOAA, USGS"
+    },
+    planCartoDark: {
+        label: "Plan sombre (CARTO)",
+        url: "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png",
+        subdomains: "abcd",
+        attribution: "© OpenStreetMap © CARTO"
+    },
     satellite: {
         label: "🛰️ Satellite (Esri)",
         // MapServer Esri : l'ordre des tuiles est {z}/{y}/{x}
@@ -39,10 +52,12 @@ function initMap() {
     const baseLayers = { "Sans fond (sombre)": L.layerGroup() };
     Object.keys(BASEMAPS).forEach(key => {
         if (!BASEMAPS[key]) return;
-        baseLayers[BASEMAPS[key].label] = L.tileLayer(BASEMAPS[key].url, {
+        const opts = {
             maxZoom: 19,
             attribution: BASEMAPS[key].attribution
-        });
+        };
+        if (BASEMAPS[key].subdomains) opts.subdomains = BASEMAPS[key].subdomains;
+        baseLayers[BASEMAPS[key].label] = L.tileLayer(BASEMAPS[key].url, opts);
     });
     // collapsed: false - le contr\u00f4le repli\u00e9 n'utilise qu'une image (layers.png) que la version
     // autonome hors ligne ne peut pas charger : on garde la liste toujours visible (texte seul).

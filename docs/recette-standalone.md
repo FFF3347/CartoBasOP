@@ -13,7 +13,7 @@ Cochez chaque étape. En cas d'échec, notez le symptôme exact + capture d'écr
 - [ ] Choisir le département 65 : la carte des communes s'affiche (contours colorés par BO).
 - [ ] Le panneau indique « 469 communes » (badge en haut de la sidebar).
 - [ ] Cliquer sur une commune : le popup affiche nom, INSEE, BO.
-- [ ] Contrôle en haut à droite de la carte : « 🛰️ Satellite (Esri) » → fond satellite (nécessite Internet) ; « Sans fond (sombre) » → fond par défaut. Hors connexion : les tuiles satellite ne chargent pas, revenir à « Sans fond ». NB : le fond « Plan (OSM) » est retiré pour le moment (403 de tile.openstreetmap.org en file://).
+- [ ] Contrôle en haut à droite de la carte : « Sans fond (sombre) » (défaut, hors ligne), « Plan (Esri) », « Plan sombre (CARTO) », « 🛰️ Satellite (Esri) » (les 3 derniers nécessitent Internet mais fonctionnent en file://). Hors connexion : revenir à « Sans fond ». NB : le fond « Plan (OSM) » est retiré pour le moment (403 de tile.openstreetmap.org en file://).
 
 ## 3. Import de fichiers (zone de dépôt unique, détection auto)
 - [ ] Déposer le fichier **Chantiers** (.xlsx) → pastille « Chantiers : chargés », communes colorées selon l'indicateur.
