@@ -4,7 +4,7 @@ const path = require("path");
 // Helpers partagés réels (js/state.js est chargé avant bo-propose.js dans le navigateur).
 global.window = global;
 eval(fs.readFileSync(path.join(__dirname, "../js/state.js"), "utf8"));
-const { runBalance, buildAdjacency, isConnected, calculateWeights, countComponents } = require("../js/bo-propose.js");
+const { runBalance, buildAdjacency, isConnected, calculateWeights, countComponents, enclaveList } = require("../js/bo-propose.js");
 
 function testName(name, fn) {
     try {
@@ -304,4 +304,18 @@ testName("LOT1: données réelles 65 - faux positifs bbox supprimés, vrais vois
     assert(!adj.get("65440").has("65337"), "Tarbes-Orieux : 5 km d'écart, plus voisin");
     assert(ms < 500, `perf OK (${ms.toFixed(0)} ms < 500 ms)`);
     console.log(`  info: dept 65 -> ${edges} arêtes en ${ms.toFixed(0)} ms`);
+});
+
+testName("enclaveList : seules les communes hors composante principale sont enclavées (pas toute la BO)", () => {
+    // BO X : A-B-C-D en chaîne connexe + E isolée ; BO Y : F seule.
+    const adjacency = new Map([
+        ["A", new Set(["B"])], ["B", new Set(["A", "C"])], ["C", new Set(["B", "D"])], ["D", new Set(["C"])],
+        ["E", new Set()], ["F", new Set()]
+    ]);
+    const assignment = new Map([["A", "X"], ["B", "X"], ["C", "X"], ["D", "X"], ["E", "X"], ["F", "Y"]]);
+    const enclaves = enclaveList(assignment, adjacency);
+    assert.deepStrictEqual(enclaves, ["E"], "seule la commune isolée E est une enclave, pas les 5 de la BO X");
+    // BO connexe -> aucune enclave.
+    const assignment2 = new Map([["A", "X"], ["B", "X"], ["C", "X"], ["D", "X"]]);
+    assert.deepStrictEqual(enclaveList(assignment2, adjacency), []);
 });

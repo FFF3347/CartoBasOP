@@ -5304,9 +5304,35 @@ window.initDepartmentState = initDepartmentState;
             boGroups.get(bo).push(id);
         });
         boGroups.forEach(members => {
-            if (members.length > 1 && !isConnected(members, adjacency)) {
-                members.forEach(id => result.push(id));
+            if (members.length <= 1) return;
+            // Composantes connexes de la BO ; la principale = la plus grande.
+            // Seules les communes HORS de la composante principale sont des enclaves
+            // (et non toutes les communes de la BO dès qu'elle est non connexe).
+            const allowed = new Set(members);
+            const seen = new Set();
+            const components = [];
+            for (const start of members) {
+                if (seen.has(start)) continue;
+                const comp = [];
+                const queue = [start];
+                seen.add(start);
+                while (queue.length) {
+                    const id = queue.shift();
+                    comp.push(id);
+                    (adjacency.get(id) || new Set()).forEach(neighbour => {
+                        if (allowed.has(neighbour) && !seen.has(neighbour)) {
+                            seen.add(neighbour);
+                            queue.push(neighbour);
+                        }
+                    });
+                }
+                components.push(comp);
             }
+            if (components.length <= 1) return;
+            let main = components[0];
+            components.forEach(c => { if (c.length > main.length) main = c; });
+            const mainSet = new Set(main);
+            members.forEach(id => { if (!mainSet.has(id)) result.push(id); });
         });
         return Array.from(new Set(result));
     }
