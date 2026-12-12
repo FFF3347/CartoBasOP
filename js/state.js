@@ -78,32 +78,38 @@ function lambertToWgs84(lon, lat) {
 // Index spatial par grille uniforme sur les boîtes englobantes des communes.
 // Exact : tout polygone contenant le point a une boîte englobante contenant le point,
 // donc la requête ne renvoie qu'un sur-ensemble ordonné des candidats d'un scan complet.
+// Boîte englobante d'une géométrie GeoJSON (Polygone/MultiPolygone), ou infinis si invalide.
+function geometryBBox(geometry) {
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    const walk = coords => {
+        if (typeof coords[0] === "number") {
+            if (coords[0] < minX) minX = coords[0];
+            if (coords[0] > maxX) maxX = coords[0];
+            if (coords[1] < minY) minY = coords[1];
+            if (coords[1] > maxY) maxY = coords[1];
+        } else {
+            coords.forEach(walk);
+        }
+    };
+    try {
+        walk(geometry && geometry.coordinates);
+    } catch (err) {
+        return [Infinity, Infinity, -Infinity, -Infinity];
+    }
+    return [minX, minY, maxX, maxY];
+}
+
 function buildGeoSpatialIndex(features) {
     const items = [];
     let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
     features.forEach((feature, index) => {
-        let fMinX = Infinity, fMinY = Infinity, fMaxX = -Infinity, fMaxY = -Infinity;
-        const walk = coords => {
-            if (typeof coords[0] === "number") {
-                if (coords[0] < fMinX) fMinX = coords[0];
-                if (coords[0] > fMaxX) fMaxX = coords[0];
-                if (coords[1] < fMinY) fMinY = coords[1];
-                if (coords[1] > fMaxY) fMaxY = coords[1];
-            } else {
-                coords.forEach(walk);
-            }
-        };
-        try {
-            walk(feature.geometry && feature.geometry.coordinates);
-        } catch (err) {
-            return;
-        }
-        if (!Number.isFinite(fMinX)) return;
-        items.push({ index, feature, bbox: [fMinX, fMinY, fMaxX, fMaxY] });
-        if (fMinX < minX) minX = fMinX;
-        if (fMinY < minY) minY = fMinY;
-        if (fMaxX > maxX) maxX = fMaxX;
-        if (fMaxY > maxY) maxY = fMaxY;
+        const bbox = geometryBBox(feature.geometry);
+        if (!Number.isFinite(bbox[0])) return;
+        items.push({ index, feature, bbox });
+        if (bbox[0] < minX) minX = bbox[0];
+        if (bbox[1] < minY) minY = bbox[1];
+        if (bbox[2] > maxX) maxX = bbox[2];
+        if (bbox[3] > maxY) maxY = bbox[3];
     });
     const n = items.length || 1;
     const area = Math.max((maxX - minX) * (maxY - minY), 1e-12);
@@ -650,6 +656,7 @@ window.AppState = AppState;
 window.getCommuneInsee = getCommuneInsee;
 window.getCommuneName = getCommuneName;
 window.isValidGeometry = isValidGeometry;
+window.geometryBBox = geometryBBox;
 window.validateCommunesGeoJSON = validateCommunesGeoJSON;
 window.normalizeCommunesGeoJSON = normalizeCommunesGeoJSON;
 window.saveStateToSession = saveStateToSession;

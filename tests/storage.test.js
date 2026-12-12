@@ -151,6 +151,31 @@ const light = { deptCode: "65", currentMetric: "2026", visibleBOs: ["BO Tarbes"]
         assert.strictEqual(global.indexedDB._stores.state.get(KEY), undefined);
     });
 
+    await testName("dernier recours : state illisible -> repli sur state_backup (lecture seule)", async () => {
+        const StorageDB = freshEnv();
+        // état principal corrompu (pas de communesData), backup sain
+        global.indexedDB._stores.state.set(KEY, { chantierData: [] });
+        global.indexedDB._stores.state_backup.set(KEY, {
+            savedAt: "2026-01-01T00:00:00Z",
+            origin: "previous-state",
+            payload: Object.assign({}, light, heavy)
+        });
+        const loaded = await StorageDB.loadPayload(KEY);
+        assert.strictEqual(loaded.communesData.features.length, 1, "données restaurées depuis la sauvegarde");
+        assert.strictEqual(loaded.currentMetric, "2026");
+        // la sauvegarde n'a pas été modifiée
+        assert.strictEqual(global.indexedDB._stores.state_backup.get(KEY).payload.communesData.features.length, 1);
+    });
+
+    await testName("backup invalide ignoré : retombe sur la session legacy", async () => {
+        const StorageDB = freshEnv();
+        global.indexedDB._stores.state.set(KEY, { chantierData: [] });
+        global.indexedDB._stores.state_backup.set(KEY, { payload: { communesData: { features: [] } } }); // backup vide = invalide
+        global.sessionStorage.setItem(KEY, JSON.stringify(Object.assign({}, light, heavy)));
+        const loaded = await StorageDB.loadPayload(KEY);
+        assert.strictEqual(loaded.communesData.features.length, 1, "repli sur la session legacy");
+    });
+
     await testName("validateCommunesGeoJSON : cas limites", () => {
         assert.strictEqual(validateCommunesGeoJSON(null).ok, false);
         assert.strictEqual(validateCommunesGeoJSON({ type: "FeatureCollection" }).ok, false);

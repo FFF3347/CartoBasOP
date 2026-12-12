@@ -50,3 +50,10 @@ testName("escapeHtml escapes HTML special chars", () => {
     assert.strictEqual(escapeHtml(`<b>"&"'</b>`), "&lt;b&gt;&quot;&amp;&quot;&#39;&lt;/b&gt;");
     assert.strictEqual(escapeHtml(null), "");
 });
+
+testName("geometryBBox : polygone, multipolygone, géométrie invalide", () => {
+    assert.deepStrictEqual(geometryBBox({ type: "Polygon", coordinates: [[[0, 0], [2, 0], [2, 3], [0, 0]]] }), [0, 0, 2, 3]);
+    assert.deepStrictEqual(geometryBBox({ type: "MultiPolygon", coordinates: [[[[0, 0], [1, 0], [1, 1], [0, 0]]], [[[5, 5], [7, 6], [5, 5]]]] }), [0, 0, 7, 6]);
+    assert.deepStrictEqual(geometryBBox(null), [Infinity, Infinity, -Infinity, -Infinity]);
+    assert.deepStrictEqual(geometryBBox({ type: "Polygon", coordinates: "invalide" }), [Infinity, Infinity, -Infinity, -Infinity]);
+});

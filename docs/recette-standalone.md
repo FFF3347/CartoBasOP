@@ -1,0 +1,57 @@
+# Recette manuelle — version autonome (`cartobasop-standalone.html`)
+
+Fichier testé : `cartobasop-standalone.html` à la racine du dépôt (ouvrir en **double-clic**, sans serveur).
+ navigateur utilisé : ____________  date : ____________  testeur : ____________
+
+Cochez chaque étape. En cas d'échec, notez le symptôme exact + capture d'écran.
+
+## 1. Ouverture locale du fichier
+- [ ] La page s'ouvre sans erreur dans la console (F12 → Console : aucune erreur rouge).
+- [ ] La page d'accueil s'affiche (choix de département 40 / 64 / 65 ou saisie libre).
+
+## 2. Chargement des cartes et données
+- [ ] Choisir le département 65 : la carte des communes s'affiche (contours colorés par BO).
+- [ ] Le panneau indique « 469 communes » (badge en haut de la sidebar).
+- [ ] Cliquer sur une commune : le popup affiche nom, INSEE, BO.
+
+## 3. Import de fichiers (zone de dépôt unique, détection auto)
+- [ ] Déposer le fichier **Chantiers** (.xlsx) → pastille « Chantiers : chargés », communes colorées selon l'indicateur.
+- [ ] Déposer le fichier **Frontières AI / BO** (.xlsx) → pastille « Bases Op. : chargées », légende BO mise à jour.
+- [ ] Déposer le fichier **Incidents HTA** (.xlsx) → pastille « Incidents : chargés », éclairs sur la carte.
+- [ ] Déposer un **GeoJSON** de scénario → import pris en compte.
+- [ ] Déposer un fichier **inconnu** → message clair « Type de fichier non reconnu… », rien ne casse.
+
+## 4. Manipulation des incidents
+- [ ] Clic sur un éclair → popup « Incident HTA » avec Siège et Cause renseignés.
+- [ ] Sélecteur « Incidents affichés » : Rien / 2025 / 2026 / Tout → les marqueurs suivent.
+- [ ] Les années d'incidents se décochent dans la légende.
+
+## 5. Analyses et filtres
+- [ ] Changer l'indicateur (année de chantiers) → la carte se recolore.
+- [ ] Décocher des tranches de chantiers et des BO → la carte et les compteurs suivent.
+- [ ] Recherche « Tarbes » → la commune est trouvée et centrée.
+- [ ] Bouton **📊 Analyse** → panneau droit Synthèse (3 histogrammes + tableau par BO).
+- [ ] Onglet **Proposer** → choisir un des 3 périmètres → « Proposer des bascules » → liste des communes proposées + étoiles ★ sur la carte.
+
+## 6. Exports
+- [ ] **Bascules (CSV)** → fichier téléchargé, trié par « Ancienne BO ».
+- [ ] **Nouvelles BO (Excel)** → 4 colonnes Ancienne/Nouvelle BO + AI, communes basculées uniquement.
+- [ ] **Dossier (PDF)** → génération (~30 s, popup d'attente), PDF lisible : histogrammes page 1, tableaux, cartes par BO avec communes entrantes/sortantes.
+
+## 7. Rechargement de la page
+- [ ] Recharger (F5) → l'état est restauré (communes, filtres, propositions, incidents rattachés).
+- [ ] Changer de département puis revenir → pas de mélange d'état entre départements.
+
+## 8. Fonctionnement sans connexion Internet
+- [ ] **Couper le Wi-Fi / débrancher le câble**, recharger le fichier autonome.
+- [ ] Accueil + carte 65 + imports + analyses + exports fonctionnent intégralement.
+- [ ] Aucune ressource externe demandée (F12 → Réseau : 0 requête http/https).
+
+## Bilan
+- Étapes OK : ____ / 24
+- Anomalies trouvées (étape, symptôme, capture) :
+  1.
+  2.
+  3.
+
+**Verdict** : [ ] OK pour diffusion   [ ] OK avec réserves   [ ] KO (bloquant)

@@ -1456,7 +1456,7 @@ body.carte-page {
 
 /* Barre latérale gauche */
 .sidebar {
-    width: var(--sidebar-width, 390px);
+    width: var(--sidebar-width, 340px);
     min-width: 280px;
     max-width: 600px;
     height: 100vh;
@@ -2105,8 +2105,14 @@ body.is-resizing-panel .analysis-panel {
     padding: 6px 10px;
 }
 
+.sidebar-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
 /* Responsive */
-@media (max-width: 820px) {
+@media (max-width: 900px) {
     .sidebar {
         position: fixed;
         left: 0;
@@ -2653,7 +2659,7 @@ body.col-resizing * {
     }
 }
 
-@media (max-width: 820px) {
+@media (max-width: 900px) {
     .analysis-panel {
         position: fixed;
         top: 0;
@@ -3172,9 +3178,9 @@ body.col-resizing * {
                 </details>
 
                 <!-- Étape 2 : Recherche & Fiche Commune -->
-                <details class="panel-card collapsible-section" open aria-labelledby="step2Title">
+                <details class="panel-card collapsible-section" aria-labelledby="step2Title">
                     <summary class="panel-title" id="step2Title">
-                        <span><span class="step-badge">2</span>Commune &amp; Affectation BO</span>
+                        <span><span class="step-badge">2</span>Commune</span>
                     </summary>
                     <p class="helper-text">
                         Recherchez une commune ou cliquez dessus sur la carte pour consulter ses chiffres et ajuster sa BO.
@@ -3196,9 +3202,9 @@ body.col-resizing * {
                 </details>
 
                 <!-- Étape 3 : Filtres & Légendes -->
-                <details class="panel-card collapsible-section" open aria-labelledby="step3Title">
+                <details class="panel-card collapsible-section" aria-labelledby="step3Title">
                     <summary class="panel-title" id="step3Title">
-                        <span><span class="step-badge">3</span>Filtres &amp; Légendes</span>
+                        <span><span class="step-badge">3</span>Carte &amp; filtres</span>
                     </summary>
 
                     <div class="control-row">
@@ -3227,17 +3233,36 @@ body.col-resizing * {
                     </div>
 
                     <div class="control-row" style="margin-top: 10px;">
-                        <label>Écartement cartographique</label>
-                        <button type="button" id="spreadBOBtn" class="btn-primary">Écarter les BO</button>
-                    </div>
-
-                    <div class="control-row" style="margin-top: 10px;">
                         <label>Bases Opérationnelles (bordures)</label>
                         <div class="filter-list" id="boLegendList">
                             <span class="helper-text" style="margin:0;">
                                 Importez un fichier Bases Op. pour filtrer par BO.
                             </span>
                         </div>
+                    </div>
+                </details>
+
+                <!-- Outils avancés (repliés par défaut) -->
+                <details class="panel-card collapsible-section" aria-labelledby="toolsTitle">
+                    <summary class="panel-title" id="toolsTitle">
+                        <span>Outils</span>
+                    </summary>
+                    <div class="control-row">
+                        <label>Écartement cartographique</label>
+                        <button type="button" id="spreadBOBtn" class="btn-primary">Écarter les BO</button>
+                    </div>
+                </details>
+
+                <!-- Exports (repliés par défaut) -->
+                <details class="panel-card collapsible-section" aria-labelledby="exportsTitle">
+                    <summary class="panel-title" id="exportsTitle">
+                        <span>Exports</span>
+                    </summary>
+                    <div class="sidebar-actions">
+                        <button type="button" id="exportMovesCsvBtn">📄 Bascules (CSV)</button>
+                        <button type="button" id="exportBOExcelBtn" class="btn-primary">💾 Nouvelles BO (Excel)</button>
+                        <button type="button" id="exportPdfBtn" class="btn-primary" title="Dossier PDF : cartes avant/après, liste des bascules, tableaux par BO">📑 Dossier (PDF)</button>
+                        <button type="button" id="resetChangesBtn" title="Annuler les modifications manuelles de BO">↩️ Réinitialiser BO</button>
                     </div>
                 </details>
             </div>
@@ -3308,7 +3333,7 @@ body.col-resizing * {
                             </select>
                         </div>
                         <div class="analysis-actions">
-                            <button type="button" class="btn-primary" id="proposeStudyBtn">🚀 Lancer l'étude automatique</button>
+                            <button type="button" class="btn-primary" id="proposeStudyBtn">🚀 Proposer des bascules</button>
                             <button type="button" id="cancelProposalsBtn">Annuler les propositions</button>
                         </div>
                         <div id="proposalSummary" class="analysis-status" role="status"></div>
@@ -3317,12 +3342,6 @@ body.col-resizing * {
                     </section>
                 </div>
 
-                <footer class="analysis-footer">
-                    <button type="button" id="resetChangesBtn" title="Annuler les modifications manuelles de BO">↩️ Réinitialiser BO</button>
-                    <button type="button" id="exportMovesCsvBtn">📄 Bascules (CSV)</button>
-                    <button type="button" class="btn-primary" id="exportBOExcelBtn">💾 Nouvelles BO (Excel)</button>
-                    <button type="button" class="btn-primary" id="exportPdfBtn" title="Dossier PDF : cartes avant/après, liste des bascules, tableaux par BO">📑 Dossier (PDF)</button>
-                </footer>
             </div>
         </aside>
     </div>
@@ -3607,32 +3626,38 @@ function lambertToWgs84(lon, lat) {
 // Index spatial par grille uniforme sur les boîtes englobantes des communes.
 // Exact : tout polygone contenant le point a une boîte englobante contenant le point,
 // donc la requête ne renvoie qu'un sur-ensemble ordonné des candidats d'un scan complet.
+// Boîte englobante d'une géométrie GeoJSON (Polygone/MultiPolygone), ou infinis si invalide.
+function geometryBBox(geometry) {
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    const walk = coords => {
+        if (typeof coords[0] === "number") {
+            if (coords[0] < minX) minX = coords[0];
+            if (coords[0] > maxX) maxX = coords[0];
+            if (coords[1] < minY) minY = coords[1];
+            if (coords[1] > maxY) maxY = coords[1];
+        } else {
+            coords.forEach(walk);
+        }
+    };
+    try {
+        walk(geometry && geometry.coordinates);
+    } catch (err) {
+        return [Infinity, Infinity, -Infinity, -Infinity];
+    }
+    return [minX, minY, maxX, maxY];
+}
+
 function buildGeoSpatialIndex(features) {
     const items = [];
     let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
     features.forEach((feature, index) => {
-        let fMinX = Infinity, fMinY = Infinity, fMaxX = -Infinity, fMaxY = -Infinity;
-        const walk = coords => {
-            if (typeof coords[0] === "number") {
-                if (coords[0] < fMinX) fMinX = coords[0];
-                if (coords[0] > fMaxX) fMaxX = coords[0];
-                if (coords[1] < fMinY) fMinY = coords[1];
-                if (coords[1] > fMaxY) fMaxY = coords[1];
-            } else {
-                coords.forEach(walk);
-            }
-        };
-        try {
-            walk(feature.geometry && feature.geometry.coordinates);
-        } catch (err) {
-            return;
-        }
-        if (!Number.isFinite(fMinX)) return;
-        items.push({ index, feature, bbox: [fMinX, fMinY, fMaxX, fMaxY] });
-        if (fMinX < minX) minX = fMinX;
-        if (fMinY < minY) minY = fMinY;
-        if (fMaxX > maxX) maxX = fMaxX;
-        if (fMaxY > maxY) maxY = fMaxY;
+        const bbox = geometryBBox(feature.geometry);
+        if (!Number.isFinite(bbox[0])) return;
+        items.push({ index, feature, bbox });
+        if (bbox[0] < minX) minX = bbox[0];
+        if (bbox[1] < minY) minY = bbox[1];
+        if (bbox[2] > maxX) maxX = bbox[2];
+        if (bbox[3] > maxY) maxY = bbox[3];
     });
     const n = items.length || 1;
     const area = Math.max((maxX - minX) * (maxY - minY), 1e-12);
@@ -4179,6 +4204,7 @@ window.AppState = AppState;
 window.getCommuneInsee = getCommuneInsee;
 window.getCommuneName = getCommuneName;
 window.isValidGeometry = isValidGeometry;
+window.geometryBBox = geometryBBox;
 window.validateCommunesGeoJSON = validateCommunesGeoJSON;
 window.normalizeCommunesGeoJSON = normalizeCommunesGeoJSON;
 window.saveStateToSession = saveStateToSession;
@@ -4383,10 +4409,26 @@ window.initDepartmentState = initDepartmentState;
             }
         }
 
+        // Dernier recours : la sauvegarde (lecture seule, jamais réécrite ici) si l'état principal est illisible.
+        let backupLight = null;
+        if ((!heavy || !heavy.communesData) && idbAvailable()) {
+            try {
+                const backup = await idbGet(STORE_BACKUP, storageKey);
+                const bp = backup && backup.payload;
+                if (bp && bp.communesData && Array.isArray(bp.communesData.features) && bp.communesData.features.length) {
+                    heavy = pickHeavy(bp);
+                    backupLight = pickLight(bp);
+                    console.warn("État IndexedDB principal illisible : repli sur la sauvegarde (lecture seule).");
+                }
+            } catch (err) {
+                console.warn("Lecture de la sauvegarde impossible :", err);
+            }
+        }
+
         // Sans IndexedDB (ou si la migration a échoué), les données lourdes restent dans la session.
         if (!heavy && legacy) heavy = pickHeavy(legacy);
 
-        const light = legacy ? pickLight(legacy) : sessionParsed;
+        const light = legacy ? pickLight(legacy) : (sessionParsed || backupLight);
         if (!light && !heavy) return null;
 
         // Après migration, la session ne contient plus que les préférences légères.
@@ -4622,23 +4664,12 @@ window.initDepartmentState = initDepartmentState;
     function buildAdjacency(features) {
         const result = new Map();
         const geometries = features.map(feature => {
-            let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-            const walk = coords => {
-                if (typeof coords[0] === "number") {
-                    if (coords[0] < minX) minX = coords[0];
-                    if (coords[0] > maxX) maxX = coords[0];
-                    if (coords[1] < minY) minY = coords[1];
-                    if (coords[1] > maxY) maxY = coords[1];
-                } else {
-                    coords.forEach(walk);
-                }
-            };
-            try {
-                walk(feature.geometry && feature.geometry.coordinates);
-            } catch (err) {}
+            const bbox = (typeof geometryBBox === "function")
+                ? geometryBBox(feature.geometry)
+                : [Infinity, Infinity, -Infinity, -Infinity];
             return {
                 id: String(feature.properties && (feature.properties.insee || feature.properties.code || feature.properties.CODE_INSEE) || ""),
-                bbox: [minX, minY, maxX, maxY]
+                bbox
             };
         }).filter(item => item.id);
 
@@ -5077,22 +5108,21 @@ function buildCommunePopupHtml(feature) {
     const nom = getCommuneName(p);
     const currentBO = p.bo || DEFAULT_BO;
 
-    const esc = typeof escapeHtml === "function" ? escapeHtml : (v => String(v ?? ""));
-    let metricHtml = "";
+        let metricHtml = "";
     if (AppState.currentMetric) {
         const raw = p[AppState.currentMetric];
         const formatted = (raw !== undefined && raw !== null && raw !== "" && !Number.isNaN(Number(raw)))
             ? Math.round(Number(raw))
             : "—";
-        metricHtml = `<div style="color:#38bdf8;"><b>${esc(AppState.currentMetric)} :</b> ${esc(formatted)}</div>`;
+        metricHtml = `<div style="color:#38bdf8;"><b>${escapeHtml(AppState.currentMetric)} :</b> ${escapeHtml(formatted)}</div>`;
     }
 
     return `
         <div style="min-width:210px;">
-            <h3>${esc(nom)}</h3>
-            <div><b>INSEE :</b> ${esc(insee) || "—"}</div>
-            <div><b>Base Opérationnelle :</b> ${esc(currentBO)}</div>
-            ${p.originalBO && p.originalBO !== currentBO ? `<div><b>BO d’origine :</b> ${esc(p.originalBO)}</div>` : ""}
+            <h3>${escapeHtml(nom)}</h3>
+            <div><b>INSEE :</b> ${escapeHtml(insee) || "—"}</div>
+            <div><b>Base Opérationnelle :</b> ${escapeHtml(currentBO)}</div>
+            ${p.originalBO && p.originalBO !== currentBO ? `<div><b>BO d’origine :</b> ${escapeHtml(p.originalBO)}</div>` : ""}
             ${metricHtml ? `<hr style="border-color:rgba(148,163,184,0.2);margin:8px 0;">${metricHtml}` : ""}
         </div>
     `;
@@ -5244,14 +5274,13 @@ function updateMovedCommuneStars() {
         if (!Array.isArray(center) || !Number.isFinite(center[0]) || !Number.isFinite(center[1])) return;
 
         const name = typeof getCommuneName === "function" ? getCommuneName(p) : "";
-        const esc = typeof escapeHtml === "function" ? escapeHtml : (v => String(v ?? ""));
-
+        
         const marker = L.marker([center[1], center[0]], {
             interactive: false,
             keyboard: false,
             icon: L.divIcon({
                 className: "moved-commune-star",
-                html: `<span class="moved-star-symbol" aria-hidden="true">\u2605</span><span class="moved-star-name">${esc(name)}</span>`,
+                html: `<span class="moved-star-symbol" aria-hidden="true">\u2605</span><span class="moved-star-name">${escapeHtml(name)}</span>`,
                 iconSize: null,
                 iconAnchor: [10, 10]
             })
@@ -6956,12 +6985,11 @@ function renderBOLegendFilters() {
         const label = document.createElement("label");
         label.className = "filter-item";
 
-        const escHtml = typeof escapeHtml === "function" ? escapeHtml : (v => String(v ?? ""));
-        label.innerHTML = `
+                label.innerHTML = `
             <span class="filter-item-left">
-                <input type="checkbox" class="bo-filter-cb" data-bo="${escHtml(bo)}" ${isChecked ? "checked" : ""}>
+                <input type="checkbox" class="bo-filter-cb" data-bo="${escapeHtml(bo)}" ${isChecked ? "checked" : ""}>
                 <span class="color-swatch is-circle" style="background:${color};"></span>
-                <span>${escHtml(bo)}</span>
+                <span>${escapeHtml(bo)}</span>
             </span>
         `;
 
@@ -6996,8 +7024,7 @@ function renderCommuneDetail(feature) {
     }
 
     const p = feature.properties;
-    const esc = typeof escapeHtml === "function" ? escapeHtml : (v => String(v ?? ""));
-    const insee = getCommuneInsee(p);
+        const insee = getCommuneInsee(p);
     const nom = getCommuneName(p);
     const currentBO = p.bo || DEFAULT_BO;
     const isModified = p.originalBO && currentBO !== p.originalBO;
@@ -7014,7 +7041,7 @@ function renderCommuneDetail(feature) {
                     ? Math.round(Number(raw))
                     : "—";
                 const activeStyle = col === AppState.currentMetric ? ' style="color:var(--accent-primary);font-weight:600;"' : "";
-                return `<div${activeStyle}>${esc(col)} : <b>${esc(val)}</b></div>`;
+                return `<div${activeStyle}>${escapeHtml(col)} : <b>${escapeHtml(val)}</b></div>`;
             })
             .join("");
     }
@@ -7023,11 +7050,11 @@ function renderCommuneDetail(feature) {
     const years = Object.keys(accidents).sort();
     const totalInc = years.reduce((sum, y) => sum + Number(accidents[y] || 0), 0);
     const incDetail = years.length > 0
-        ? years.map(y => `${esc(y)} (${Number(accidents[y]) || 0})`).join(", ")
+        ? years.map(y => `${escapeHtml(y)} (${Number(accidents[y]) || 0})`).join(", ")
         : "Aucun";
 
     const boOptions = AppState.boList
-        .map(bo => `<option value="${esc(bo)}" ${bo === currentBO ? "selected" : ""}>${esc(bo)}</option>`)
+        .map(bo => `<option value="${escapeHtml(bo)}" ${bo === currentBO ? "selected" : ""}>${escapeHtml(bo)}</option>`)
         .join("");
 
     const selectedCount = Array.isArray(AppState.selectedInsees)
@@ -7053,8 +7080,8 @@ function renderCommuneDetail(feature) {
                         const selectedInsee = getCommuneInsee(selectedProps);
                         const selectedName = getCommuneName(selectedProps);
                         return `
-                            <button type="button" data-remove-insee="${esc(selectedInsee)}" style="text-align:left;padding:5px 7px;border:1px solid var(--border-subtle);border-radius:6px;background:var(--bg-tertiary);color:var(--text-primary);cursor:pointer;">
-                                ${esc(selectedName)} <span style="color:var(--text-muted);">(${esc(selectedInsee)})</span>
+                            <button type="button" data-remove-insee="${escapeHtml(selectedInsee)}" style="text-align:left;padding:5px 7px;border:1px solid var(--border-subtle);border-radius:6px;background:var(--bg-tertiary);color:var(--text-primary);cursor:pointer;">
+                                ${escapeHtml(selectedName)} <span style="color:var(--text-muted);">(${escapeHtml(selectedInsee)})</span>
                             </button>
                         `;
                     }).join("")}
@@ -7066,14 +7093,14 @@ function renderCommuneDetail(feature) {
     box.innerHTML = `
         <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:6px;">
             <div>
-                <div style="font-size:14px;font-weight:700;color:var(--text-primary);">${esc(nom)}</div>
-                <div style="font-size:11px;color:var(--text-muted);">Code INSEE : ${esc(insee) || "—"}</div>
+                <div style="font-size:14px;font-weight:700;color:var(--text-primary);">${escapeHtml(nom)}</div>
+                <div style="font-size:11px;color:var(--text-muted);">Code INSEE : ${escapeHtml(insee) || "—"}</div>
             </div>
             ${isModified ? `<span class="badge" style="color:#fbbf24;border-color:rgba(245,158,11,0.4);">Modifiée</span>` : ""}
         </div>
 
         <div class="commune-meta">
-            <span class="badge">BO : ${esc(currentBO)}</span>
+            <span class="badge">BO : ${escapeHtml(currentBO)}</span>
             <span class="badge">Incidents : ${totalInc}</span>
         </div>
 
@@ -7085,7 +7112,7 @@ function renderCommuneDetail(feature) {
 
         ${p.proposalMoved ? `
         <div style="margin-top:8px;padding:6px 8px;border:1px solid var(--border-subtle);border-radius:6px;font-size:11px;display:flex;align-items:center;justify-content:space-between;gap:8px;">
-            <span>✨ Bascule proposée : <b>${esc(p.originalBO)}</b> → <b>${esc(currentBO)}</b></span>
+            <span>✨ Bascule proposée : <b>${escapeHtml(p.originalBO)}</b> → <b>${escapeHtml(currentBO)}</b></span>
             <button type="button" id="undoProposalBtn" title="Annuler cette bascule proposée">↺ Annuler</button>
         </div>` : ""}
 
@@ -7187,10 +7214,9 @@ function handleCommuneSearchInput(query) {
 
         const item = document.createElement("div");
         item.className = "search-result-item";
-        const escHtml = typeof escapeHtml === "function" ? escapeHtml : (v => String(v ?? ""));
-        item.innerHTML = `
-            <span><b>${escHtml(nom)}</b> <span style="color:var(--text-muted);">(${escHtml(insee)})</span></span>
-            <span style="color:var(--accent-primary);font-size:11px;">${escHtml(bo)}</span>
+                item.innerHTML = `
+            <span><b>${escapeHtml(nom)}</b> <span style="color:var(--text-muted);">(${escapeHtml(insee)})</span></span>
+            <span style="color:var(--accent-primary);font-size:11px;">${escapeHtml(bo)}</span>
         `;
         item.addEventListener("click", () => {
             resultsBox.classList.remove("is-visible");
@@ -7508,8 +7534,7 @@ function updateStatsPanelAndChart() {
 }
 
 function renderSelectedCommunesList() {
-    const escHtml = typeof escapeHtml === "function" ? escapeHtml : (v => String(v ?? ""));
-    const box = document.getElementById("selectedCommunesBox");
+        const box = document.getElementById("selectedCommunesBox");
     if (!box) return;
 
     const selectedInsees = Array.isArray(AppState.selectedInsees)
@@ -7537,8 +7562,8 @@ function renderSelectedCommunesList() {
                 const insee = getCommuneInsee(p);
                 const name = getCommuneName(p);
                 return `
-                    <button type="button" data-remove-selected-insee="${escHtml(insee)}" style="text-align:left;padding:5px 7px;border:1px solid var(--border-subtle);border-radius:6px;background:var(--bg-tertiary);color:var(--text-primary);cursor:pointer;">
-                        ${escHtml(name)} <span style="color:var(--text-muted);">(${escHtml(insee)})</span>
+                    <button type="button" data-remove-selected-insee="${escapeHtml(insee)}" style="text-align:left;padding:5px 7px;border:1px solid var(--border-subtle);border-radius:6px;background:var(--bg-tertiary);color:var(--text-primary);cursor:pointer;">
+                        ${escapeHtml(name)} <span style="color:var(--text-muted);">(${escapeHtml(insee)})</span>
                     </button>
                 `;
             }).join("")}
@@ -7599,12 +7624,6 @@ window.renderSelectedCommunesList = renderSelectedCommunesList;
 
     function byId(id) {
         return document.getElementById(id);
-    }
-
-    function esc(value) {
-        return String(value ?? "").replace(/[&<>"']/g, ch => ({
-            "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
-        }[ch]));
     }
 
     function formatNumber(value) {
@@ -7713,7 +7732,7 @@ window.renderSelectedCommunesList = renderSelectedCommunesList;
             const deltaClass = delta > 0 ? "delta-up" : delta < 0 ? "delta-down" : "";
             return `
                 <tr>
-                    <td><span class="bo-cell"><span class="bo-dot" style="background:${esc(boColor(entry.bo))}"></span>${esc(entry.bo)}</span></td>
+                    <td><span class="bo-cell"><span class="bo-dot" style="background:${escapeHtml(boColor(entry.bo))}"></span>${escapeHtml(entry.bo)}</span></td>
                     <td>${formatNumber(entry.communes)}</td>
                     <td class="${deltaClass}">${delta === 0 ? "—" : formatSigned(delta)}</td>
                     <td>${formatNumber(entry.incidents)}</td>
@@ -7789,7 +7808,7 @@ window.renderSelectedCommunesList = renderSelectedCommunesList;
             const a = after.get(bo) || 0;
             return `
                 <div class="balance-row">
-                    <span class="balance-name"><span class="bo-dot" style="background:${esc(boColor(bo))}"></span><span title="${esc(bo)}">${esc(bo)}</span></span>
+                    <span class="balance-name"><span class="bo-dot" style="background:${escapeHtml(boColor(bo))}"></span><span title="${escapeHtml(bo)}">${escapeHtml(bo)}</span></span>
                     <span class="balance-track" aria-hidden="true">
                         <span class="balance-before" style="width:${bar(b)}"></span>
                         <span class="balance-after ${a < 0 ? "is-negative" : ""}" style="width:${bar(a)}"></span>
@@ -7810,14 +7829,14 @@ window.renderSelectedCommunesList = renderSelectedCommunesList;
                 const to = p.bo || none;
                 return `
                     <li class="move-item">
-                        <button type="button" class="move-name" data-focus="${esc(id)}" title="Voir ${esc(name)} sur la carte">${esc(name)}</button>
+                        <button type="button" class="move-name" data-focus="${escapeHtml(id)}" title="Voir ${escapeHtml(name)} sur la carte">${escapeHtml(name)}</button>
                         <span class="move-route">
-                            <span class="bo-dot" style="background:${esc(boColor(from))}"></span>${esc(from)}
+                            <span class="bo-dot" style="background:${escapeHtml(boColor(from))}"></span>${escapeHtml(from)}
                             <span aria-hidden="true">→</span>
-                            <span class="bo-dot" style="background:${esc(boColor(to))}"></span>${esc(to)}
+                            <span class="bo-dot" style="background:${escapeHtml(boColor(to))}"></span>${escapeHtml(to)}
                         </span>
                         <span class="move-weight" title="Poids de la commune">${formatSigned(weight)}</span>
-                        <button type="button" class="move-undo" data-undo="${esc(id)}" title="Annuler cette bascule" aria-label="Annuler la bascule de ${esc(name)}">↺</button>
+                        <button type="button" class="move-undo" data-undo="${escapeHtml(id)}" title="Annuler cette bascule" aria-label="Annuler la bascule de ${escapeHtml(name)}">↺</button>
                     </li>`;
             }).join("");
 
@@ -7834,7 +7853,7 @@ window.renderSelectedCommunesList = renderSelectedCommunesList;
                 </div>
             </div>
 
-            <h3 class="analysis-heading">Charge par BO (${esc(modeLabel())})</h3>
+            <h3 class="analysis-heading">Charge par BO (${escapeHtml(modeLabel())})</h3>
             ${balanceRows}
             <div class="balance-legend"><span class="is-before">Avant</span><span class="is-after">Après</span></div>
 
@@ -9769,6 +9788,24 @@ function bindSidebarAndImportEvents() {
             openBtn.style.display = "none";
             setTimeout(() => { if (typeof initMap === "function") initMap().invalidateSize(); }, 260);
         });
+    }
+
+    // Accordéon : une seule section ouverte à la fois dans la sidebar.
+    if (sidebar) {
+        const sections = Array.from(sidebar.querySelectorAll(".sidebar-content .collapsible-section"));
+        sections.forEach(section => {
+            section.addEventListener("toggle", () => {
+                if (!section.open) return;
+                sections.forEach(other => {
+                    if (other !== section && other.open) other.open = false;
+                });
+            });
+        });
+        // Tablette / petit écran : sidebar repliée par défaut, la carte occupe tout l'écran.
+        if (window.innerWidth < 900 && openBtn && !sidebar.classList.contains("is-collapsed")) {
+            sidebar.classList.add("is-collapsed");
+            openBtn.style.display = "inline-flex";
+        }
     }
 
     async function importChantiers(file) {

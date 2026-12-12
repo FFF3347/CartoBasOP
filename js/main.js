@@ -705,6 +705,24 @@ function bindSidebarAndImportEvents() {
         });
     }
 
+    // Accordéon : une seule section ouverte à la fois dans la sidebar.
+    if (sidebar) {
+        const sections = Array.from(sidebar.querySelectorAll(".sidebar-content .collapsible-section"));
+        sections.forEach(section => {
+            section.addEventListener("toggle", () => {
+                if (!section.open) return;
+                sections.forEach(other => {
+                    if (other !== section && other.open) other.open = false;
+                });
+            });
+        });
+        // Tablette / petit écran : sidebar repliée par défaut, la carte occupe tout l'écran.
+        if (window.innerWidth < 900 && openBtn && !sidebar.classList.contains("is-collapsed")) {
+            sidebar.classList.add("is-collapsed");
+            openBtn.style.display = "inline-flex";
+        }
+    }
+
     async function importChantiers(file) {
         const rows = await handleChantierFileImport(file);
         refreshImportStatusBadges(); refreshMetricSelect(); renderChantierLegendFilters();

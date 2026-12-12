@@ -1,6 +1,9 @@
 const assert = require("assert");
-// Helper partagé (défini dans js/state.js, chargé avant bo-propose.js dans le navigateur).
-global.getCommuneInsee = props => String((props && (props.insee || props.code || props.CODE_INSEE)) || "").trim();
+const fs = require("fs");
+const path = require("path");
+// Helpers partagés réels (js/state.js est chargé avant bo-propose.js dans le navigateur).
+global.window = global;
+eval(fs.readFileSync(path.join(__dirname, "../js/state.js"), "utf8"));
 const { runBalance, buildAdjacency, isConnected, calculateWeights } = require("../js/bo-propose.js");
 
 function testName(name, fn) {

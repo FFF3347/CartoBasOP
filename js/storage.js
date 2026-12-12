@@ -191,10 +191,26 @@
             }
         }
 
+        // Dernier recours : la sauvegarde (lecture seule, jamais réécrite ici) si l'état principal est illisible.
+        let backupLight = null;
+        if ((!heavy || !heavy.communesData) && idbAvailable()) {
+            try {
+                const backup = await idbGet(STORE_BACKUP, storageKey);
+                const bp = backup && backup.payload;
+                if (bp && bp.communesData && Array.isArray(bp.communesData.features) && bp.communesData.features.length) {
+                    heavy = pickHeavy(bp);
+                    backupLight = pickLight(bp);
+                    console.warn("État IndexedDB principal illisible : repli sur la sauvegarde (lecture seule).");
+                }
+            } catch (err) {
+                console.warn("Lecture de la sauvegarde impossible :", err);
+            }
+        }
+
         // Sans IndexedDB (ou si la migration a échoué), les données lourdes restent dans la session.
         if (!heavy && legacy) heavy = pickHeavy(legacy);
 
-        const light = legacy ? pickLight(legacy) : sessionParsed;
+        const light = legacy ? pickLight(legacy) : (sessionParsed || backupLight);
         if (!light && !heavy) return null;
 
         // Après migration, la session ne contient plus que les préférences légères.

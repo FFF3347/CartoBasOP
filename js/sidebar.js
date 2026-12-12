@@ -159,12 +159,11 @@ function renderBOLegendFilters() {
         const label = document.createElement("label");
         label.className = "filter-item";
 
-        const escHtml = typeof escapeHtml === "function" ? escapeHtml : (v => String(v ?? ""));
-        label.innerHTML = `
+                label.innerHTML = `
             <span class="filter-item-left">
-                <input type="checkbox" class="bo-filter-cb" data-bo="${escHtml(bo)}" ${isChecked ? "checked" : ""}>
+                <input type="checkbox" class="bo-filter-cb" data-bo="${escapeHtml(bo)}" ${isChecked ? "checked" : ""}>
                 <span class="color-swatch is-circle" style="background:${color};"></span>
-                <span>${escHtml(bo)}</span>
+                <span>${escapeHtml(bo)}</span>
             </span>
         `;
 
@@ -199,8 +198,7 @@ function renderCommuneDetail(feature) {
     }
 
     const p = feature.properties;
-    const esc = typeof escapeHtml === "function" ? escapeHtml : (v => String(v ?? ""));
-    const insee = getCommuneInsee(p);
+        const insee = getCommuneInsee(p);
     const nom = getCommuneName(p);
     const currentBO = p.bo || DEFAULT_BO;
     const isModified = p.originalBO && currentBO !== p.originalBO;
@@ -217,7 +215,7 @@ function renderCommuneDetail(feature) {
                     ? Math.round(Number(raw))
                     : "—";
                 const activeStyle = col === AppState.currentMetric ? ' style="color:var(--accent-primary);font-weight:600;"' : "";
-                return `<div${activeStyle}>${esc(col)} : <b>${esc(val)}</b></div>`;
+                return `<div${activeStyle}>${escapeHtml(col)} : <b>${escapeHtml(val)}</b></div>`;
             })
             .join("");
     }
@@ -226,11 +224,11 @@ function renderCommuneDetail(feature) {
     const years = Object.keys(accidents).sort();
     const totalInc = years.reduce((sum, y) => sum + Number(accidents[y] || 0), 0);
     const incDetail = years.length > 0
-        ? years.map(y => `${esc(y)} (${Number(accidents[y]) || 0})`).join(", ")
+        ? years.map(y => `${escapeHtml(y)} (${Number(accidents[y]) || 0})`).join(", ")
         : "Aucun";
 
     const boOptions = AppState.boList
-        .map(bo => `<option value="${esc(bo)}" ${bo === currentBO ? "selected" : ""}>${esc(bo)}</option>`)
+        .map(bo => `<option value="${escapeHtml(bo)}" ${bo === currentBO ? "selected" : ""}>${escapeHtml(bo)}</option>`)
         .join("");
 
     const selectedCount = Array.isArray(AppState.selectedInsees)
@@ -256,8 +254,8 @@ function renderCommuneDetail(feature) {
                         const selectedInsee = getCommuneInsee(selectedProps);
                         const selectedName = getCommuneName(selectedProps);
                         return `
-                            <button type="button" data-remove-insee="${esc(selectedInsee)}" style="text-align:left;padding:5px 7px;border:1px solid var(--border-subtle);border-radius:6px;background:var(--bg-tertiary);color:var(--text-primary);cursor:pointer;">
-                                ${esc(selectedName)} <span style="color:var(--text-muted);">(${esc(selectedInsee)})</span>
+                            <button type="button" data-remove-insee="${escapeHtml(selectedInsee)}" style="text-align:left;padding:5px 7px;border:1px solid var(--border-subtle);border-radius:6px;background:var(--bg-tertiary);color:var(--text-primary);cursor:pointer;">
+                                ${escapeHtml(selectedName)} <span style="color:var(--text-muted);">(${escapeHtml(selectedInsee)})</span>
                             </button>
                         `;
                     }).join("")}
@@ -269,14 +267,14 @@ function renderCommuneDetail(feature) {
     box.innerHTML = `
         <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:6px;">
             <div>
-                <div style="font-size:14px;font-weight:700;color:var(--text-primary);">${esc(nom)}</div>
-                <div style="font-size:11px;color:var(--text-muted);">Code INSEE : ${esc(insee) || "—"}</div>
+                <div style="font-size:14px;font-weight:700;color:var(--text-primary);">${escapeHtml(nom)}</div>
+                <div style="font-size:11px;color:var(--text-muted);">Code INSEE : ${escapeHtml(insee) || "—"}</div>
             </div>
             ${isModified ? `<span class="badge" style="color:#fbbf24;border-color:rgba(245,158,11,0.4);">Modifiée</span>` : ""}
         </div>
 
         <div class="commune-meta">
-            <span class="badge">BO : ${esc(currentBO)}</span>
+            <span class="badge">BO : ${escapeHtml(currentBO)}</span>
             <span class="badge">Incidents : ${totalInc}</span>
         </div>
 
@@ -288,7 +286,7 @@ function renderCommuneDetail(feature) {
 
         ${p.proposalMoved ? `
         <div style="margin-top:8px;padding:6px 8px;border:1px solid var(--border-subtle);border-radius:6px;font-size:11px;display:flex;align-items:center;justify-content:space-between;gap:8px;">
-            <span>✨ Bascule proposée : <b>${esc(p.originalBO)}</b> → <b>${esc(currentBO)}</b></span>
+            <span>✨ Bascule proposée : <b>${escapeHtml(p.originalBO)}</b> → <b>${escapeHtml(currentBO)}</b></span>
             <button type="button" id="undoProposalBtn" title="Annuler cette bascule proposée">↺ Annuler</button>
         </div>` : ""}
 
@@ -390,10 +388,9 @@ function handleCommuneSearchInput(query) {
 
         const item = document.createElement("div");
         item.className = "search-result-item";
-        const escHtml = typeof escapeHtml === "function" ? escapeHtml : (v => String(v ?? ""));
-        item.innerHTML = `
-            <span><b>${escHtml(nom)}</b> <span style="color:var(--text-muted);">(${escHtml(insee)})</span></span>
-            <span style="color:var(--accent-primary);font-size:11px;">${escHtml(bo)}</span>
+                item.innerHTML = `
+            <span><b>${escapeHtml(nom)}</b> <span style="color:var(--text-muted);">(${escapeHtml(insee)})</span></span>
+            <span style="color:var(--accent-primary);font-size:11px;">${escapeHtml(bo)}</span>
         `;
         item.addEventListener("click", () => {
             resultsBox.classList.remove("is-visible");
@@ -711,8 +708,7 @@ function updateStatsPanelAndChart() {
 }
 
 function renderSelectedCommunesList() {
-    const escHtml = typeof escapeHtml === "function" ? escapeHtml : (v => String(v ?? ""));
-    const box = document.getElementById("selectedCommunesBox");
+        const box = document.getElementById("selectedCommunesBox");
     if (!box) return;
 
     const selectedInsees = Array.isArray(AppState.selectedInsees)
@@ -740,8 +736,8 @@ function renderSelectedCommunesList() {
                 const insee = getCommuneInsee(p);
                 const name = getCommuneName(p);
                 return `
-                    <button type="button" data-remove-selected-insee="${escHtml(insee)}" style="text-align:left;padding:5px 7px;border:1px solid var(--border-subtle);border-radius:6px;background:var(--bg-tertiary);color:var(--text-primary);cursor:pointer;">
-                        ${escHtml(name)} <span style="color:var(--text-muted);">(${escHtml(insee)})</span>
+                    <button type="button" data-remove-selected-insee="${escapeHtml(insee)}" style="text-align:left;padding:5px 7px;border:1px solid var(--border-subtle);border-radius:6px;background:var(--bg-tertiary);color:var(--text-primary);cursor:pointer;">
+                        ${escapeHtml(name)} <span style="color:var(--text-muted);">(${escapeHtml(insee)})</span>
                     </button>
                 `;
             }).join("")}

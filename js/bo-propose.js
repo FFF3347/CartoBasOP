@@ -19,23 +19,12 @@
     function buildAdjacency(features) {
         const result = new Map();
         const geometries = features.map(feature => {
-            let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-            const walk = coords => {
-                if (typeof coords[0] === "number") {
-                    if (coords[0] < minX) minX = coords[0];
-                    if (coords[0] > maxX) maxX = coords[0];
-                    if (coords[1] < minY) minY = coords[1];
-                    if (coords[1] > maxY) maxY = coords[1];
-                } else {
-                    coords.forEach(walk);
-                }
-            };
-            try {
-                walk(feature.geometry && feature.geometry.coordinates);
-            } catch (err) {}
+            const bbox = (typeof geometryBBox === "function")
+                ? geometryBBox(feature.geometry)
+                : [Infinity, Infinity, -Infinity, -Infinity];
             return {
                 id: String(feature.properties && (feature.properties.insee || feature.properties.code || feature.properties.CODE_INSEE) || ""),
-                bbox: [minX, minY, maxX, maxY]
+                bbox
             };
         }).filter(item => item.id);
 

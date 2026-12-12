@@ -111,22 +111,21 @@ function buildCommunePopupHtml(feature) {
     const nom = getCommuneName(p);
     const currentBO = p.bo || DEFAULT_BO;
 
-    const esc = typeof escapeHtml === "function" ? escapeHtml : (v => String(v ?? ""));
-    let metricHtml = "";
+        let metricHtml = "";
     if (AppState.currentMetric) {
         const raw = p[AppState.currentMetric];
         const formatted = (raw !== undefined && raw !== null && raw !== "" && !Number.isNaN(Number(raw)))
             ? Math.round(Number(raw))
             : "—";
-        metricHtml = `<div style="color:#38bdf8;"><b>${esc(AppState.currentMetric)} :</b> ${esc(formatted)}</div>`;
+        metricHtml = `<div style="color:#38bdf8;"><b>${escapeHtml(AppState.currentMetric)} :</b> ${escapeHtml(formatted)}</div>`;
     }
 
     return `
         <div style="min-width:210px;">
-            <h3>${esc(nom)}</h3>
-            <div><b>INSEE :</b> ${esc(insee) || "—"}</div>
-            <div><b>Base Opérationnelle :</b> ${esc(currentBO)}</div>
-            ${p.originalBO && p.originalBO !== currentBO ? `<div><b>BO d’origine :</b> ${esc(p.originalBO)}</div>` : ""}
+            <h3>${escapeHtml(nom)}</h3>
+            <div><b>INSEE :</b> ${escapeHtml(insee) || "—"}</div>
+            <div><b>Base Opérationnelle :</b> ${escapeHtml(currentBO)}</div>
+            ${p.originalBO && p.originalBO !== currentBO ? `<div><b>BO d’origine :</b> ${escapeHtml(p.originalBO)}</div>` : ""}
             ${metricHtml ? `<hr style="border-color:rgba(148,163,184,0.2);margin:8px 0;">${metricHtml}` : ""}
         </div>
     `;
@@ -278,14 +277,13 @@ function updateMovedCommuneStars() {
         if (!Array.isArray(center) || !Number.isFinite(center[0]) || !Number.isFinite(center[1])) return;
 
         const name = typeof getCommuneName === "function" ? getCommuneName(p) : "";
-        const esc = typeof escapeHtml === "function" ? escapeHtml : (v => String(v ?? ""));
-
+        
         const marker = L.marker([center[1], center[0]], {
             interactive: false,
             keyboard: false,
             icon: L.divIcon({
                 className: "moved-commune-star",
-                html: `<span class="moved-star-symbol" aria-hidden="true">\u2605</span><span class="moved-star-name">${esc(name)}</span>`,
+                html: `<span class="moved-star-symbol" aria-hidden="true">\u2605</span><span class="moved-star-name">${escapeHtml(name)}</span>`,
                 iconSize: null,
                 iconAnchor: [10, 10]
             })
