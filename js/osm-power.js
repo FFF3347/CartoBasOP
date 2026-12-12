@@ -65,7 +65,15 @@
         const power = String(tags.power || "");
         if (power === "transformer") return ["posteHtaBt"];
         if (power === "substation") {
-            return [String(tags.substation || "") === "distribution" ? "posteHtaBt" : "posteSource"];
+            // La tension prime sur le tag substation= : en France, les postes source 63/20 kV
+            // sont souvent tagués substation=distribution (la « distribution » OSM couvre le 63 kV).
+            // Règle : transmission ou tension > 50 kV -> poste source ; sinon distribution ou
+            // tension <= 50 kV -> poste HTA/BT ; sans aucune info -> poste source.
+            const sub = String(tags.substation || "");
+            const v = parseVoltage(tags.voltage);
+            if (sub === "transmission" || (v !== null && v > HTA_MAX_V)) return ["posteSource"];
+            if (sub === "distribution" || v !== null) return ["posteHtaBt"];
+            return ["posteSource"];
         }
         if (power === "plant" || power === "generator") return ["posteSource"];
         if (power === "line" || power === "cable") {

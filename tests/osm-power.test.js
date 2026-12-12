@@ -65,6 +65,11 @@ await testName("classifyTags : postes et autres tags", () => {
     assert.deepStrictEqual(OSMPower.classifyTags({ power: "substation", substation: "transmission" }), ["posteSource"]);
     assert.deepStrictEqual(OSMPower.classifyTags({ power: "substation" }), ["posteSource"]);
     assert.deepStrictEqual(OSMPower.classifyTags({ power: "substation", substation: "distribution" }), ["posteHtaBt"]);
+    // La tension prime sur substation=distribution (postes source 63/20 kV mal tagués) :
+    assert.deepStrictEqual(OSMPower.classifyTags({ power: "substation", substation: "distribution", voltage: "63000;20000" }), ["posteSource"], "63 kV -> poste source même si distribution");
+    assert.deepStrictEqual(OSMPower.classifyTags({ power: "substation", voltage: "225000;63000" }), ["posteSource"]);
+    assert.deepStrictEqual(OSMPower.classifyTags({ power: "substation", substation: "distribution", voltage: "20000;400" }), ["posteHtaBt"], "20 kV/400 V -> poste HTA/BT");
+    assert.deepStrictEqual(OSMPower.classifyTags({ power: "substation", voltage: "20000" }), ["posteHtaBt"]);
     assert.deepStrictEqual(OSMPower.classifyTags({ power: "transformer" }), ["posteHtaBt"]);
     assert.deepStrictEqual(OSMPower.classifyTags({ power: "plant" }), ["posteSource"]);
     assert.deepStrictEqual(OSMPower.classifyTags({ power: "generator" }), ["posteSource"]);
