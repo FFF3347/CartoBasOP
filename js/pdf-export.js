@@ -549,20 +549,6 @@
             cursor + 10
         );
 
-        // Totaux avant / après (cohérence globale du dossier).
-        const totals = summarizeTotals(data);
-        cursor = addTable(
-            doc,
-            "Totaux — avant / après",
-            ["Indicateur", "Avant", "Après"],
-            [
-                ["Communes", String(totals.communesBefore), String(totals.communesAfter)],
-                ...(data.metric ? [[`Chantiers (${data.metric})`, String(Math.round(totals.chantiersBefore)), String(Math.round(totals.chantiersAfter))]] : []),
-                ["Incidents HTA", String(totals.incidentsBefore), String(totals.incidentsAfter)]
-            ],
-            cursor + 10
-        );
-
         // Nb de chantiers par BO avant/après
         if (data.metric) {
             const allBOs2 = Array.from(new Set([...Object.keys(data.chantiersBefore), ...Object.keys(data.chantiersAfter)])).sort((a, b) => a.localeCompare(b, "fr"));
