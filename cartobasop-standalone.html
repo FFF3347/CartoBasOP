@@ -3396,6 +3396,7 @@ body.col-resizing * {
         incidents localisés par coordonnées X/Y), comparez les charges et simulez vos nouveaux découpages
         territoriaux — y compris hors-ligne grâce au fond GeoJSON local de secours.
         <b>Territoires :</b> Landes (40) · Pyrénées-Atlantiques (64) · Hautes-Pyrénées (65).
+        <b>À chaque ouverture, l'application démarre sur un écran neuf</b> : réimportez vos 3 fichiers à chaque session.
     </p>
 
     <h2>1 · Démarrer en 4 étapes</h2>
@@ -3411,10 +3412,12 @@ body.col-resizing * {
     <table>
         <tr><th style="width:24%;">Outil</th><th>Utilisation pratique</th></tr>
         <tr><td><b>Commune &amp; Affectation BO</b></td><td>Clic sur une commune (ou recherche par nom / code INSEE) pour voir ses chiffres et changer sa BO. <b>Ctrl + clic</b> pour sélectionner plusieurs communes d'un coup.</td></tr>
-        <tr><td><b>Incidents</b></td><td>Points colorés <b>par année</b> sur la carte ; pop-up <b>« Incident HTA »</b> (BIE, date, départ HTA, régime, <b>siège</b>, <b>cause</b>, clients coupés, INSEE). Sélecteur « Incidents affichés » : <b>Rien / 2025 / 2026 / Tout cumulé</b>.</td></tr>
+        <tr><td><b>Incidents</b></td><td>Points colorés <b>par année</b> sur la carte ; pop-up <b>« Incident HTA »</b> (BIE, date, départ HTA, régime, <b>siège</b>, <b>cause</b>, clients coupés, INSEE). Sélecteur « Incidents affichés » : <b>Rien / 2025 / 2026 / Tout cumulé</b> (n’affecte que les points sur la carte ; les tableaux de résultat affichent toujours le <b>cumul de toutes les années</b>).</td></tr>
         <tr><td><b>Légende &amp; filtres</b></td><td>Filtrez par <b>tranches de volume de chantiers</b> et par BO ; bouton <b>« Écarter les BO »</b> pour séparer visuellement les périmètres.</td></tr>
         <tr><td><b>Indicateur affiché sur la carte</b></td><td><b>En bas de la barre latérale, avec la légende</b> : choisissez la <b>colonne de chantiers</b> à colorer sur la carte ; par défaut, l'<b>année la plus récente</b> est présélectionnée (hors colonne « moyenne ») ; la légende juste en dessous détaille les tranches de volume de chantiers correspondantes.</td></tr>
         <tr><td><b>Synthèse (panneau « 📊 Analyse »)</b></td><td>Histogrammes <b>État initial / État modifié</b> (même échelle verticale) + <b>Variation par BO (après − avant)</b>, tableau par BO (communes, écart, incidents), mis à jour en temps réel. Panneau repliable (◀), rouvert via « 📊 Analyse » ; <b>largeurs des deux bandeaux réglables</b> (séparateurs à tirer) ; <b>colonnes des tableaux réglables</b> (tirer le bord droit d'un en-tête ; double-clic pour réinitialiser).</td></tr>
+        <tr><td><b>Fonds de carte</b></td><td>Sélecteur <b>en bas à droite par défaut</b> (déplaçable à la souris) : <b>Sans fond (sombre)</b> (défaut, fonctionne hors ligne), <b>Plan (Esri)</b>, <b>Plan sombre (Esri)</b>, <b>🛰️ Satellite (Esri)</b> (les 3 derniers nécessitent Internet ; le fond « Plan OSM » est retiré car bloqué en ouverture fichier local).</td></tr>
+        <tr><td><b>Réseau élec. (OSM)</b></td><td>Section dédiée, 6 cases à cocher : <b>HTB (&gt; 50 kV), HTA (&gt; 1 kV, ≤ 50 kV), BT (≤ 1 kV), Tension inconnue, Postes source, Postes HTA/BT</b> — chargement live OpenStreetMap (serveurs de secours automatiques). <b>Hors ligne : indisponible</b> (message explicite). Poste source = tension &gt; 50 kV.</td></tr>
         <tr><td><b>Mise en page</b></td><td>Les <b>3 sections</b> de la barre latérale (Données / Commune / Filtres &amp; Légendes) sont <b>repliables</b> (clic sur le titre).</td></tr>
         <tr><td><b>Communes basculées</b></td><td>Une <b>étoile ★ + le nom</b> au centre de chaque commune basculée — visible sur la carte et dans le dossier PDF.</td></tr>
     </table>
@@ -3425,7 +3428,7 @@ body.col-resizing * {
             <p style="margin-bottom:2pt;"><b>Un menu déroulant choisit le cas (un seul à la fois), puis le bouton lance l'étude :</b></p>
             <ul>
                 <li><b>Toute destination (hors AI comprise)</b> : rééquilibrage vers n'importe quelle BO, y compris en dehors de l'<b>AI (Agence Interventions)</b> initiale ; communes enclavées ou non limitrophes acceptées.</li>
-                <li><b>Même AI · limitrophes</b> : bascules entre BO d'une <b>même AI</b>, la commune doit rester limitrophe (s'accrocher à une BO voisine).</li>
+                <li><b>Même AI · limitrophes</b> : bascules entre BO d'une <b>même AI</b> ; la commune doit être limitrophe de la BO cible <b>et en périphérie de sa BO d'origine</b> (aucun « trou » au cœur d'une BO).</li>
                 <li><b>Même AI · enclaves</b> : idem, mais la commune peut être enclavée (non limitrophe de sa BO cible).</li>
             </ul>
             <p style="margin:4pt 0 0;"><b>🚀 Lancer l'étude automatique</b> applique le cas choisi.</p>
@@ -3444,7 +3447,7 @@ body.col-resizing * {
         <li><b>📑 Dossier (PDF)</b> — génération ~30 s (pop-up d'attente) :
             <ul>
                 <li><b>Page 1</b> : 3 histogrammes pleine largeur, même taille, haute résolution : état initial, état modifié (même échelle), variation par BO (après − avant).</li>
-                <li><b>Page 2+ (synthèse)</b> : liste des communes basculées (tri Ancienne BO), <b>matrice des flux BO→BO</b>, nb de communes et de chantiers par BO avant/après, <b>écart à la cible</b> par BO, incidents HTA par BO, indicateurs par <b>AI</b>, enclaves par BO, top 5 <b>sièges</b>/<b>causes</b>, parts relatives (%) de chaque BO.</li>
+                <li><b>Page 2+ (synthèse)</b> : liste des communes basculées (tri Ancienne BO) avec <b>délai de route</b> vers le siège de la nouvelle BO — <b>(OSRM)</b> = temps réel en ligne, <b>(est.)</b> = estimation hors ligne (points géographiques représentatifs, pas les adresses exactes) ; nb de communes et de chantiers par BO avant/après, incidents HTA par BO par année (variation %), indicateurs par <b>AI</b>, enclaves par BO (communes isolées), top 5 <b>sièges</b>/<b>causes</b> par année, parts relatives (%) de chaque BO.</li>
                 <li><b>Fin (cartes)</b> : carte globale avant/après, carte des <b>communes basculées seules (★)</b>, puis cartes par BO (2 par page, <b>uniquement la BO concernée</b>) avec sous chaque carte les <b>communes sortantes / entrantes</b> et leurs stats (chantiers, incidents).</li>
             </ul>
         </li>
