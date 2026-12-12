@@ -5393,6 +5393,44 @@ const BASEMAPS = {
     }
 };
 
+// Rend un contrôle Leaflet déplaçable (souris + tactile) : au premier drag, on l'ancre
+// en left/top relatif au conteneur de la carte pour pouvoir le poser n'importe où.
+function makeLeafletControlDraggable(control, map) {
+    const el = control.getContainer && control.getContainer();
+    if (!el || typeof L === "undefined" || !L.DomEvent || typeof document === "undefined") return;
+    L.DomEvent.disableClickPropagation(el);
+    el.style.cursor = "grab";
+    el.title = "Déplacer ce panneau";
+    let dragging = false;
+    let startX = 0, startY = 0, startLeft = 0, startTop = 0;
+    const begin = (clientX, clientY) => {
+        const rect = el.getBoundingClientRect();
+        const mapRect = map.getContainer().getBoundingClientRect();
+        el.style.left = (rect.left - mapRect.left) + "px";
+        el.style.top = (rect.top - mapRect.top) + "px";
+        el.style.right = "auto";
+        el.style.bottom = "auto";
+        startX = clientX;
+        startY = clientY;
+        startLeft = rect.left - mapRect.left;
+        startTop = rect.top - mapRect.top;
+        dragging = true;
+        el.style.cursor = "grabbing";
+    };
+    const move = (clientX, clientY) => {
+        if (!dragging) return;
+        el.style.left = (startLeft + clientX - startX) + "px";
+        el.style.top = (startTop + clientY - startY) + "px";
+    };
+    const end = () => { dragging = false; el.style.cursor = "grab"; };
+    L.DomEvent.on(el, "mousedown", e => { begin(e.clientX, e.clientY); L.DomEvent.preventDefault(e); });
+    L.DomEvent.on(document, "mousemove", e => move(e.clientX, e.clientY));
+    L.DomEvent.on(document, "mouseup", end);
+    L.DomEvent.on(el, "touchstart", e => { if (e.touches.length) begin(e.touches[0].clientX, e.touches[0].clientY); }, { passive: true });
+    L.DomEvent.on(document, "touchmove", e => { if (e.touches.length) move(e.touches[0].clientX, e.touches[0].clientY); }, { passive: true });
+    L.DomEvent.on(document, "touchend", end);
+}
+
 function initMap() {
     if (leafletMap) {
         return leafletMap;
@@ -5416,9 +5454,13 @@ function initMap() {
         if (BASEMAPS[key].subdomains) opts.subdomains = BASEMAPS[key].subdomains;
         baseLayers[BASEMAPS[key].label] = L.tileLayer(BASEMAPS[key].url, opts);
     });
-    // collapsed: false - le contr\u00f4le repli\u00e9 n'utilise qu'une image (layers.png) que la version
+    // collapsed: false - le contrôle replié n'utilise qu'une image (layers.png) que la version
     // autonome hors ligne ne peut pas charger : on garde la liste toujours visible (texte seul).
-    L.control.layers(baseLayers, null, { position: "topright", collapsed: false }).addTo(leafletMap);
+    // Position bas droite par défaut : le coin haut droit est réservé au bouton flottant
+    // « Analyse » (sinon il passe derrière le sélecteur et devient inaccessible).
+    // Le contrôle est déplaçable à la souris (drag) pour l'adapter à l'écran.
+    const layersControl = L.control.layers(baseLayers, null, { position: "bottomright", collapsed: false }).addTo(leafletMap);
+    makeLeafletControlDraggable(layersControl, leafletMap);
 
     leafletMap.on("resize", () => {
         leafletMap.invalidateSize();

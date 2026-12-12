@@ -30,14 +30,17 @@ testName("initMap : le contrôle de couches est créé avec les 3 fonds (L stubb
     const layersAdded = [];
     const tileLayers = [];
     global.L = {
+        DomEvent: { disableClickPropagation() {}, on() {}, preventDefault() {} },
         map: () => ({
             setView() {}, on() {},
-            invalidateSize() {}
+            invalidateSize() {},
+            getContainer: () => ({ getBoundingClientRect: () => ({ left: 0, top: 0 }) })
         }),
         tileLayer: (url, opts) => { const t = { url, opts }; tileLayers.push(t); return t; },
         layerGroup: () => ({ addTo() { return this; } }),
         control: {
             layers: (bases, overlays, opts) => ({
+                getContainer: () => ({ style: {}, title: "" }),
                 addTo(map) { layersAdded.push({ bases: Object.keys(bases), opts }); return this; }
             })
         }
@@ -47,6 +50,6 @@ testName("initMap : le contrôle de couches est créé avec les 3 fonds (L stubb
     assert.strictEqual(layersAdded.length, 1, "un contrôle de couches ajouté");
     assert.deepStrictEqual(layersAdded[0].bases, ["Sans fond (sombre)", "Plan (Esri)", "Plan sombre (Esri)", "🛰️ Satellite (Esri)"]);
     assert.strictEqual(tileLayers.length, 3, "trois couches de tuiles créées");
-    assert.strictEqual(layersAdded[0].opts.position, "topright");
+    assert.strictEqual(layersAdded[0].opts.position, "bottomright", "bas droite par défaut : le coin haut droit reste au bouton flottant Analyse");
     assert.strictEqual(layersAdded[0].opts.collapsed, false, "toujours d\u00e9pli\u00e9 : l'ic\u00f4ne repli\u00e9e est une image indisponible hors ligne (standalone)");
 });
