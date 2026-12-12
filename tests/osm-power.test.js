@@ -252,6 +252,21 @@ await testName("fetchOSM : repli sur les miroirs Overpass si le principal échou
     assert.strictEqual(abortCalls, 1, "annulation : un seul essai, pas de repli miroir");
 });
 
+await testName("fetchOSM : un timeout par essai tente le miroir suivant (pas un arrêt silencieux)", async () => {
+    OSMPower._bboxCache.clear();
+    let calls = 0;
+    const hangThenOk = async () => {
+        calls += 1;
+        if (calls === 1) return new Promise((_, rej) => setTimeout(() => { const e = new Error("aborted"); e.name = "AbortError"; rej(e); }, 60));
+        return { ok: true, json: async () => ({ elements: [] }) };
+    };
+    const b = { getSouth: () => 43.0, getWest: () => 0.0, getNorth: () => 43.6, getEast: () => 0.8 };
+    // timeoutMs court : le 1er essai "expire", le 2e réussit.
+    const feats = await OSMPower.fetchOSM(b, hangThenOk, undefined, { timeoutMs: 30 });
+    assert.strictEqual(calls, 2, "le timeout du 1er miroir a mené au 2e essai");
+    assert.deepStrictEqual(feats, []);
+});
+
 if (failures > 0) {
     console.error(failures + " test(s) en échec");
     process.exit(1);

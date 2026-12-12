@@ -6015,8 +6015,10 @@ window.incidentTooltipHtml = incidentTooltipHtml;
     // Miroirs publics : si le principal est saturé (429/504) ou indisponible, on essaie les suivants.
     const OVERPASS_MIRRORS = [
         "https://overpass-api.de/api/interpreter",
+        "https://overpass.openstreetmap.fr/api/interpreter",
         "https://overpass.kumi.systems/api/interpreter",
-        "https://overpass.private.coffee/api/interpreter"
+        "https://overpass.private.coffee/api/interpreter",
+        "https://overpass.nchc.org.tw/api/interpreter"
     ];
     const OVERPASS_TIMEOUT_MS = 25000;
     const BT_MAX_V = 1000;   // BT : <= 1 kV
@@ -6165,20 +6167,30 @@ out geom;`;
         };
     }
 
-    async function fetchOSM(bounds, fetchImpl, signal) {
+    // options.timeoutMs : timeout par essai (tests). Un délai expiré tente le miroir suivant ;
+    // seule une annulation externe (signal, déplacement de carte) arrête tout immédiatement.
+    async function fetchOSM(bounds, fetchImpl, signal, options = {}) {
         const key = bboxKey(bounds);
         if (bboxCache.has(key)) return bboxCache.get(key);
         const query = buildQuery([bounds.getSouth(), bounds.getWest(), bounds.getNorth(), bounds.getEast()]);
         const doFetch = fetchImpl || (typeof fetch !== "undefined" ? fetch.bind(globalThis) : null);
         if (!doFetch) throw new Error("fetch indisponible");
+        const timeoutMs = options.timeoutMs || OVERPASS_TIMEOUT_MS;
         let lastErr = null;
         for (const base of OVERPASS_MIRRORS) {
+            const controller = (typeof AbortController !== "undefined") ? new AbortController() : null;
+            let timedOut = false;
+            let timer = null;
+            if (controller) {
+                if (signal) signal.addEventListener("abort", () => controller.abort(), { once: true });
+                timer = setTimeout(() => { timedOut = true; controller.abort(); }, timeoutMs);
+            }
             try {
                 const response = await doFetch(base, {
                     method: "POST",
                     headers: { "Content-Type": "application/x-www-form-urlencoded" },
                     body: "data=" + encodeURIComponent(query),
-                    signal: signal || AbortSignal.timeout(OVERPASS_TIMEOUT_MS)
+                    signal: controller ? controller.signal : undefined
                 });
                 if (!response.ok) throw new Error("Overpass HTTP " + response.status);
                 const json = await response.json();
@@ -6187,8 +6199,10 @@ out geom;`;
                 if (bboxCache.size > 12) bboxCache.delete(bboxCache.keys().next().value);
                 return features;
             } catch (err) {
-                if (err && err.name === "AbortError") throw err; // annulation (déplacement carte) : on arrête tout
-                lastErr = err; // sinon on tente le miroir suivant
+                if (err && err.name === "AbortError" && !timedOut) throw err; // annulation externe : on arrête tout
+                lastErr = err; // erreur HTTP/réseau/délai : on tente le miroir suivant
+            } finally {
+                if (timer) clearTimeout(timer);
             }
         }
         throw lastErr || new Error("Overpass indisponible");
@@ -6275,7 +6289,7 @@ out geom;`;
             // Erreur réseau / délai : on conserve l'affichage existant (ne pas vider la couche).
             console.warn("OSM power indisponible :", err);
             if (typeof showSidebarToast === "function") {
-                showSidebarToast("Réseau électrique OSM indisponible (connexion Internet ou serveurs Overpass indisponibles).");
+                showSidebarToast("Réseau électrique OSM indisponible (" + (err && err.message ? err.message : "connexion ou serveurs Overpass indisponibles") + ").");
             }
         }
     }
