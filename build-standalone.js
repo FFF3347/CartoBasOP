@@ -168,7 +168,7 @@ async function build() {
     const guideHtml = readFile("docs/guide-express-cartobasop.html");
     const embeddedByDept = DEPARTMENTS.map(dep => {
         const raw = readFile(`data/communes-${dep}.geojson`).trim();
-        return `"${dep}": ${raw.replace(/</g, "\\u003c")}`;
+        return `"${dep}": ${JSON.stringify(raw).replace(/</g, "\\u003c")}`;
     }).join(",\n");
 
     const carteHead = extractHead(carteHtml);

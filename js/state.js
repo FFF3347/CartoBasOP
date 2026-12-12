@@ -507,15 +507,25 @@ async function fetchDepartmentGeoJSONWithFallback(depCode) {
         }
     }
 
+    // Fonds embarqués (build mono-fichier) stockés en texte JSON : parsés à la demande,
+    // une seule fois par département, pour ne pas alourdir le démarrage du mono-fichier.
+    const embeddedGeoJSONCache = new Map();
+    const parseEmbeddedGeoJSON = (value, cacheKey) => {
+        if (!value) return null;
+        if (typeof value !== "string") return value;
+        if (!embeddedGeoJSONCache.has(cacheKey)) embeddedGeoJSONCache.set(cacheKey, JSON.parse(value));
+        return embeddedGeoJSONCache.get(cacheKey);
+    };
+
     // Hors-ligne : fonds embarqués (build mono-fichier) ou fichiers locaux, un par département.
     // Seuls les départements connus (40/64/65) disposent d'un fond de secours.
     const features = [];
     for (const code of codes) {
         let data = null;
         if (typeof window !== "undefined" && window.EMBEDDED_COMMUNES_BY_DEPT && window.EMBEDDED_COMMUNES_BY_DEPT[code]) {
-            data = window.EMBEDDED_COMMUNES_BY_DEPT[code];
+            data = parseEmbeddedGeoJSON(window.EMBEDDED_COMMUNES_BY_DEPT[code], "dept-" + code);
         } else if (typeof window !== "undefined" && codes.length === 1 && window.EMBEDDED_COMMUNES_GEOJSON) {
-            data = window.EMBEDDED_COMMUNES_GEOJSON;
+            data = parseEmbeddedGeoJSON(window.EMBEDDED_COMMUNES_GEOJSON, "legacy");
         } else {
             try {
                 const fallbackResponse = await fetch(getFallbackGeoJSONPath(code));
