@@ -9693,11 +9693,14 @@ const importDialogs = [];
             throw new Error("Aucune donnée de communes à exporter.");
         }
 
+        console.log("[PDF] exportDossier : début");
         const data = computeDossierData();
-        // Panneau de progression AVANT toute requ\u00eate r\u00e9seau (OSRM) ; finally : jamais bloqu\u00e9 en cas d'erreur.
+        console.log(`[PDF] données calculées : ${data.moves.length} bascule(s)`);
+        // Panneau de progression AVANT toute requête réseau (OSRM) ; finally : jamais bloqué en cas d'erreur.
         const overlay = showProgressOverlay();
         try {
         await enrichDriveTimes(data);
+        console.log("[PDF] délais de route enrichis (OSRM/estimations)");
         const doc = new JsPDF({ unit: "mm", format: "a4" });
         const pageW = doc.internal.pageSize.getWidth();
         const pageH = doc.internal.pageSize.getHeight();
@@ -9986,7 +9989,25 @@ const importDialogs = [];
         }
 
         const depSuffix = AppState.deptCode ? `_${AppState.deptCode}` : "";
-        doc.save(`dossier_cartobasop${depSuffix}.pdf`);
+        const filename = `dossier_cartobasop${depSuffix}.pdf`;
+        try {
+            doc.save(filename);
+            console.log(`[PDF] doc.save OK -> ${filename}`);
+        } catch (saveErr) {
+            // Téléchargement bloqué par le navigateur (ex. activation expirée après les requêtes OSRM) :
+            // secours via blob + message explicite.
+            console.error("[PDF] doc.save a échoué :", saveErr);
+            const blobUrl = URL.createObjectURL(doc.output("blob"));
+            const a = document.createElement("a");
+            a.href = blobUrl;
+            a.download = filename;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            setTimeout(() => URL.revokeObjectURL(blobUrl), 10000);
+            console.log("[PDF] téléchargement via blob de secours");
+            throw new Error("Téléchargement bloqué par le navigateur : réessayez, ou autorisez les téléchargements pour ce site.");
+        }
         return data.moves.length;
         } finally {
             if (overlay && overlay.parentNode) overlay.parentNode.removeChild(overlay);
