@@ -430,22 +430,39 @@
                 const before = seats[m.boBefore];
                 const after = seats[m.boAfter];
                 if (before) {
-                    const real = await osrmDriveMinutes(m.center, before, options.fetchImpl);
-                    if (real !== null) {
-                        m.driveBefore = real;
-                        m.driveSourceBefore = "osrm";
-                    }
+                    try {
+                        const real = await osrmDriveMinutes(m.center, before, options.fetchImpl);
+                        if (real !== null) {
+                            m.driveBefore = real;
+                            m.driveSourceBefore = "osrm";
+                        }
+                    } catch (err) { /* estimation conservée si OSRM indisponible */ }
                 }
                 if (after) {
-                    const real = await osrmDriveMinutes(m.center, after, options.fetchImpl);
-                    if (real !== null) {
-                        m.driveAfter = real;
-                        m.driveSourceAfter = "osrm";
-                    }
+                    try {
+                        const real = await osrmDriveMinutes(m.center, after, options.fetchImpl);
+                        if (real !== null) {
+                            m.driveAfter = real;
+                            m.driveSourceAfter = "osrm";
+                        }
+                    } catch (err) { /* estimation conservée si OSRM indisponible */ }
                 }
             }));
         }
         return data;
+    }
+
+    // Totaux avant/après du dossier (cohérence globale : somme des tableaux par BO).
+    function summarizeTotals(data) {
+        const sum = obj => Object.values(obj || {}).reduce((s, v) => s + (Number(v) || 0), 0);
+        return {
+            communesBefore: sum(data.communesBefore),
+            communesAfter: sum(data.communesAfter),
+            chantiersBefore: sum(data.chantiersBefore),
+            chantiersAfter: sum(data.chantiersAfter),
+            incidentsBefore: sum(data.incidentsBefore),
+            incidentsAfter: sum(data.incidentsAfter)
+        };
     }
 
     async function exportDossier() {
@@ -456,8 +473,10 @@
         }
 
         const data = computeDossierData();
-        await enrichDriveTimes(data);
+        // Panneau de progression AVANT toute requ\u00eate r\u00e9seau (OSRM) ; finally : jamais bloqu\u00e9 en cas d'erreur.
         const overlay = showProgressOverlay();
+        try {
+        await enrichDriveTimes(data);
         const doc = new JsPDF({ unit: "mm", format: "a4" });
         const pageW = doc.internal.pageSize.getWidth();
         const pageH = doc.internal.pageSize.getHeight();
@@ -509,6 +528,16 @@
                 m.driveAfter == null ? "—" : "~" + m.driveAfter + (m.driveSourceAfter === "osrm" ? " (OSRM)" : " (est.)")]),
             20
         );
+        // Note méthodologique : délais calculés entre points géographiques représentatifs
+        // (centre de la commune, commune-siège de la BO), pas entre les adresses exactes des BO.
+        doc.setFontSize(8);
+        doc.text(
+            "Délais de route : temps de conduite calculés entre points géographiques représentatifs (centre de la commune et commune-siège de la BO), et non entre les adresses exactes des BO. (OSRM) = temps de conduite réel via le service en ligne OSRM ; (est.) = estimation hors ligne (vol d'oiseau x1,35 / 55 km/h). Si OSRM est indisponible, l'estimation est conservée et le dossier est toujours produit.",
+            margin,
+            cursor + 4,
+            { maxWidth: contentW }
+        );
+        cursor += 12;
 
         // Nb de communes par BO avant/après
         const allBOs = Array.from(new Set([...Object.keys(data.communesBefore), ...Object.keys(data.communesAfter)])).sort((a, b) => a.localeCompare(b, "fr"));
@@ -517,6 +546,20 @@
             "Nombre de communes par BO — avant / après",
             ["BO", "Avant", "Après"],
             allBOs.map(bo => [bo, String(data.communesBefore[bo] || 0), String(data.communesAfter[bo] || 0)]),
+            cursor + 10
+        );
+
+        // Totaux avant / après (cohérence globale du dossier).
+        const totals = summarizeTotals(data);
+        cursor = addTable(
+            doc,
+            "Totaux — avant / après",
+            ["Indicateur", "Avant", "Après"],
+            [
+                ["Communes", String(totals.communesBefore), String(totals.communesAfter)],
+                ...(data.metric ? [[`Chantiers (${data.metric})`, String(Math.round(totals.chantiersBefore)), String(Math.round(totals.chantiersAfter))]] : []),
+                ["Incidents HTA", String(totals.incidentsBefore), String(totals.incidentsAfter)]
+            ],
             cursor + 10
         );
 
@@ -736,9 +779,11 @@
 
         const depSuffix = AppState.deptCode ? `_${AppState.deptCode}` : "";
         doc.save(`dossier_cartobasop${depSuffix}.pdf`);
-        if (overlay && overlay.parentNode) overlay.parentNode.removeChild(overlay);
         return data.moves.length;
+        } finally {
+            if (overlay && overlay.parentNode) overlay.parentNode.removeChild(overlay);
+        }
     }
 
-    window.PDFExport = { exportDossier, computeDossierData, enrichDriveTimes };
+    window.PDFExport = { exportDossier, computeDossierData, enrichDriveTimes, summarizeTotals };
 })();
