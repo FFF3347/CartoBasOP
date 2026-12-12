@@ -16,6 +16,8 @@
     const api = factory();
     if (typeof module === "object" && module.exports) module.exports = api;
     root.OSMPower = api;
+    // Expos\u00e9 aussi en global nu : main.js appelle initOSMPower() directement.
+    root.initOSMPower = api.initOSMPower;
 })(typeof globalThis !== "undefined" ? globalThis : this, function () {
     "use strict";
 

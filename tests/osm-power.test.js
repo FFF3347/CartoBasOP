@@ -20,6 +20,11 @@ async function testName(name, fn) {
 
 async function main() {
 
+await testName("initOSMPower est exposé en global nu (main.js appelle initOSMPower() directement)", () => {
+    assert.strictEqual(typeof globalThis.initOSMPower, "function", "window.initOSMPower doit exister");
+    assert.strictEqual(globalThis.initOSMPower, OSMPower.initOSMPower);
+});
+
 await testName("parseVoltage : formats OSM réels (kV, V, décimaux, listes, espaces)", () => {
     assert.strictEqual(OSMPower.parseVoltage("20000"), 20000);
     assert.strictEqual(OSMPower.parseVoltage("20 kV"), 20000);

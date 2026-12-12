@@ -47,7 +47,9 @@ function initMap() {
             attribution: BASEMAPS[key].attribution
         });
     });
-    L.control.layers(baseLayers, null, { position: "topright", collapsed: true }).addTo(leafletMap);
+    // collapsed: false - le contr\u00f4le repli\u00e9 n'utilise qu'une image (layers.png) que la version
+    // autonome hors ligne ne peut pas charger : on garde la liste toujours visible (texte seul).
+    L.control.layers(baseLayers, null, { position: "topright", collapsed: false }).addTo(leafletMap);
 
     leafletMap.on("resize", () => {
         leafletMap.invalidateSize();

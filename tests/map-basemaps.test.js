@@ -46,4 +46,5 @@ testName("initMap : le contrôle de couches est créé avec les 3 fonds (L stubb
     assert.deepStrictEqual(layersAdded[0].bases, ["Sans fond (sombre)", "Plan (OSM)", "🛰️ Satellite (Esri)"]);
     assert.strictEqual(tileLayers.length, 2, "deux couches de tuiles créées");
     assert.strictEqual(layersAdded[0].opts.position, "topright");
+    assert.strictEqual(layersAdded[0].opts.collapsed, false, "toujours d\u00e9pli\u00e9 : l'ic\u00f4ne repli\u00e9e est une image indisponible hors ligne (standalone)");
 });
