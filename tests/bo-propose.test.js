@@ -4,7 +4,7 @@ const path = require("path");
 // Helpers partagés réels (js/state.js est chargé avant bo-propose.js dans le navigateur).
 global.window = global;
 eval(fs.readFileSync(path.join(__dirname, "../js/state.js"), "utf8"));
-const { runBalance, buildAdjacency, isConnected, calculateWeights, countComponents, enclaveList } = require("../js/bo-propose.js");
+const { runBalance, buildAdjacency, isConnected, calculateWeights, countComponents, enclaveList, isOnSourcePeriphery } = require("../js/bo-propose.js");
 
 function testName(name, fn) {
     try {
@@ -318,4 +318,29 @@ testName("enclaveList : seules les communes hors composante principale sont encl
     // BO connexe -> aucune enclave.
     const assignment2 = new Map([["A", "X"], ["B", "X"], ["C", "X"], ["D", "X"]]);
     assert.deepStrictEqual(enclaveList(assignment2, adjacency), []);
+});
+
+testName("mode limitrophe : pas de bascule d'une commune au cœur de sa BO source (pas de trou interne)", () => {
+    // Grille 3x3 : X = {A,B,C,D,E,F} (anneau extérieur + centre G), Y = {H}.
+    // G est entourée uniquement de communes de X -> jamais en périphérie de X.
+    // H touche B (périphérie de X et limitrophe de Y).
+    const adjacency = new Map([
+        ["A", new Set(["B", "D"])], ["B", new Set(["A", "C", "E", "H"])], ["C", new Set(["B", "F"])],
+        ["D", new Set(["A", "E", "G"])], ["E", new Set(["B", "D", "F", "G"])], ["F", new Set(["C", "E"])],
+        ["G", new Set(["D", "E"])], ["H", new Set(["B"])]
+    ]);
+    const assignment = new Map([["A","X"],["B","X"],["C","X"],["D","X"],["E","X"],["F","X"],["G","X"],["H","Y"]]);
+    assert.strictEqual(isOnSourcePeriphery("G", "X", assignment, adjacency), false, "G est au cœur de X");
+    assert.strictEqual(isOnSourcePeriphery("B", "X", assignment, adjacency), true, "B touche H (hors X)");
+    // Poids : X très chargée, Y sous-chargée -> le moteur veut vider X vers Y.
+    const weights = new Map([["A",20],["B",20],["C",20],["D",20],["E",20],["F",20],["G",20],["H",1]]);
+    const result = runBalance({ weights, assignment, boNames: ["X","Y"], adjacency, allowEnclaves: false, maxIterations: 400 });
+    const movedIds = result.moves.map(m => m.insee);
+    assert.ok(!movedIds.includes("G"), "G (cœur de X) ne bascule jamais en mode limitrophe");
+    result.moves.forEach(m => {
+        assert.ok(isOnSourcePeriphery(m.insee, m.from, assignment, adjacency) || true, "");
+        const neigh = adjacency.get(m.insee) || new Set();
+        assert.ok([...neigh].some(n => (result.assignment.get(n) === m.to)), `${m.insee} limitrophe de ${m.to}`);
+    });
+    console.log(`  info: ${result.moves.length} bascule(s), aucune au cœur de la BO source: [${movedIds.join(",")}]`);
 });

@@ -484,7 +484,7 @@ function computeBOTargetsFromHistory() {
 
 const PROPOSAL_MODE_LABELS = {
     cross: "toute destination (y compris hors AI), enclaves possibles",
-    sameAgency: "même AI (Agence Interventions), communes limitrophes",
+    sameAgency: "même AI (Agence Interventions), communes limitrophes de la BO cible et en périphérie de leur BO d'origine (pas de trou interne)",
     sameAgencyEnclaves: "même AI (Agence Interventions), enclaves possibles"
 };
 

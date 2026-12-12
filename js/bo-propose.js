@@ -158,6 +158,17 @@
         return countComponents(members, adjacency) <= 1;
     }
 
+    // En mode limitrophe (requireTargetNeighbour), la commune doit AUSSI être en périphérie
+    // de sa BO source : elle touche au moins une commune hors de cette BO (sinon la bascule
+    // laisserait un « trou » au cœur du territoire de la BO d'origine).
+    function isOnSourcePeriphery(id, sourceBO, assignment, adjacency) {
+        const neighbours = adjacency.get(id) || new Set();
+        for (const neighbour of neighbours) {
+            if (assignment.get(neighbour) !== sourceBO) return true;
+        }
+        return false;
+    }
+
     // requireTargetNeighbour = false autorise les enclaves : la commune basculée
     // n'a pas besoin de toucher la BO cible (la BO source doit rester connexe).
     function isSafeMove(id, targetBO, sourceBO, assignment, adjacency, requireTargetNeighbour = true) {
@@ -273,7 +284,8 @@
                             const neighbours = adjacency.get(id) || new Set();
                             let touchesL = false;
                             neighbours.forEach(neighbour => { if (working.get(neighbour) === l) touchesL = true; });
-                            if (!touchesL) continue;
+                            if (!touchesL) continue; // limitrophe de la BO cible
+                            if (!isOnSourcePeriphery(id, h, working, adjacency)) continue; // pas de trou au cœur de la BO source
                         }
                         const fit = Math.abs(gap - 2 * w);
                         if (!best || fit < best.fit || (fit === best.fit && Math.abs(w) > Math.abs(weights.get(best.id) || 0))) {
@@ -442,5 +454,5 @@
         return Array.from(new Set(result));
     }
 
-    return { buildAdjacency, runBalance, calculateWeights, calculateDrift, isConnected, countComponents, isSafeMove, enclaveList, boundarySegments, sharedBorderLength, collinearOverlapLength, ADJACENCY_EPSILON };
+    return { buildAdjacency, runBalance, calculateWeights, calculateDrift, isConnected, countComponents, isSafeMove, isOnSourcePeriphery, enclaveList, boundarySegments, sharedBorderLength, collinearOverlapLength, ADJACENCY_EPSILON };
 });
