@@ -5025,6 +5025,23 @@ let movedStarLayer = null;
 let incidentPointCache = new Map();
 let incidentHighlightedMarker = null;
 
+// Fonds de carte sélectionnables (contrôle en haut à droite de la carte).
+// Les tuiles Plan/Satellite nécessitent une connexion : hors ligne, seul « Sans fond » fonctionne.
+const BASEMAPS = {
+    none: null,
+    plan: {
+        label: "Plan (OSM)",
+        url: "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+        attribution: "© OpenStreetMap"
+    },
+    satellite: {
+        label: "🛰️ Satellite (Esri)",
+        // MapServer Esri : l'ordre des tuiles est {z}/{y}/{x}
+        url: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+        attribution: "Esri, Maxar, Earthstar Geographics"
+    }
+};
+
 function initMap() {
     if (leafletMap) {
         return leafletMap;
@@ -5032,11 +5049,21 @@ function initMap() {
 
     leafletMap = L.map("map", {
         zoomControl: true,
-        attributionControl: false,
+        attributionControl: true,
         preferCanvas: false
     });
 
     leafletMap.setView([43.5, -0.3], 8);
+
+    const baseLayers = { "Sans fond (sombre)": L.layerGroup() };
+    Object.keys(BASEMAPS).forEach(key => {
+        if (!BASEMAPS[key]) return;
+        baseLayers[BASEMAPS[key].label] = L.tileLayer(BASEMAPS[key].url, {
+            maxZoom: 19,
+            attribution: BASEMAPS[key].attribution
+        });
+    });
+    L.control.layers(baseLayers, null, { position: "topright", collapsed: true }).addTo(leafletMap);
 
     leafletMap.on("resize", () => {
         leafletMap.invalidateSize();
@@ -5606,6 +5633,7 @@ function closeAllIncidentTooltips() {
 }
 
 window.initMap = initMap;
+window.BASEMAPS = BASEMAPS;
 window.getChantierRangeObject = getChantierRangeObject;
 window.getChantierRangeKey = getChantierRangeKey;
 window.getChantierFillColor = getChantierFillColor;

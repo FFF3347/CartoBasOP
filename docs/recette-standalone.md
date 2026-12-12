@@ -13,6 +13,7 @@ Cochez chaque étape. En cas d'échec, notez le symptôme exact + capture d'écr
 - [ ] Choisir le département 65 : la carte des communes s'affiche (contours colorés par BO).
 - [ ] Le panneau indique « 469 communes » (badge en haut de la sidebar).
 - [ ] Cliquer sur une commune : le popup affiche nom, INSEE, BO.
+- [ ] Contrôle en haut à droite de la carte : « 🛰️ Satellite (Esri) » → fond satellite (nécessite Internet) ; « Plan (OSM) » → fond plan ; « Sans fond (sombre) » → fond par défaut. Hors connexion : les tuiles Plan/Satellite ne chargent pas, revenir à « Sans fond ».
 
 ## 3. Import de fichiers (zone de dépôt unique, détection auto)
 - [ ] Déposer le fichier **Chantiers** (.xlsx) → pastille « Chantiers : chargés », communes colorées selon l'indicateur.
@@ -31,6 +32,7 @@ Cochez chaque étape. En cas d'échec, notez le symptôme exact + capture d'écr
 - [ ] Décocher des tranches de chantiers et des BO → la carte et les compteurs suivent.
 - [ ] Recherche « Tarbes » → la commune est trouvée et centrée.
 - [ ] Bouton **📊 Analyse** → panneau droit Synthèse (3 histogrammes + tableau par BO).
+- [ ] Section « Réseau élec. (OSM) » : cocher « Lignes HTB » → couche OSM live sur la zone (nécessite Internet) ; hors connexion → toast « indisponible ».
 - [ ] Onglet **Proposer** → choisir un des 3 périmètres → « Proposer des bascules » → liste des communes proposées + étoiles ★ sur la carte.
 
 ## 6. Exports
