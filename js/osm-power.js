@@ -1,8 +1,15 @@
 /* ==========================================================================
    CartoBasOp - Réseau électrique OSM (js/osm-power.js)
-   Couches « live » OpenStreetMap (Overpass) pilotées par cases à cocher :
-   lignes HTB (>= 63 kV), HTA (1-63 kV), câbles BT (<= 1 kV),
-   postes source (power=substation) et postes HTA/BT (transformer / distribution).
+   Couches « live » OpenStreetMap (Overpass) pilotées par cases à cocher.
+
+   Classification des tensions (domaine français) :
+     - BT  : jusqu'à 1 kV inclus ;
+     - HTA : au-dessus de 1 kV et jusqu'à 50 kV inclus ;
+     - HTB : au-dessus de 50 kV ;
+     - tension inconnue : ligne/câble sans voltage exploitable (jamais classée
+       arbitrairement HTA ou BT).
+   Postes : power=substation (source, sauf substation=distribution) et
+   power=transformer / substation=distribution (poste HTA/BT).
    Hors connexion, le chargement live est indisponible (message explicite).
    ========================================================================== */
 (function (root, factory) {
@@ -13,63 +20,83 @@
     "use strict";
 
     const OVERPASS_URL = "https://overpass-api.de/api/interpreter";
+    const BT_MAX_V = 1000;   // BT : <= 1 kV
+    const HTA_MAX_V = 50000; // HTA : > 1 kV et <= 50 kV ; HTB : > 50 kV
 
     const CATEGORIES = {
-        htb: { label: "Lignes HTB (≥ 63 kV)", color: "#ef4444", kind: "line" },
-        hta: { label: "HTA (1–63 kV)", color: "#f59e0b", kind: "line" },
+        htb: { label: "Lignes HTB (> 50 kV)", color: "#ef4444", kind: "line" },
+        hta: { label: "HTA (> 1 kV, ≤ 50 kV)", color: "#f59e0b", kind: "line" },
         bt: { label: "BT (≤ 1 kV)", color: "#38bdf8", kind: "cable" },
+        unknown: { label: "Tension inconnue", color: "#94a3b8", kind: "line" },
         posteSource: { label: "Postes source", color: "#c084fc", kind: "point" },
         posteHtaBt: { label: "Postes HTA/BT", color: "#4ade80", kind: "point" }
     };
     const CATEGORY_KEYS = Object.keys(CATEGORIES);
+    const AREA_POWER_TAGS = new Set(["substation", "plant", "generator"]);
 
-    // "20000", "20 kV", "400 V", "225000;400000" -> 20000 / 400 / 400000 (valeur max)
+    // "20000", "20 kV", "20.0 kV", "20000 V", "20 000", "225000;400000" -> volts (max si liste).
+    // Retourne null si aucune valeur numérique exploitable.
     function parseVoltage(raw) {
         if (raw === undefined || raw === null) return null;
         const text = String(raw);
-        const kv = text.match(/(\d[\d\s]*)\s*kV/i);
-        if (kv) {
-            const n = Number(kv[1].replace(/\s/g, "")) * 1000;
-            return Number.isFinite(n) ? n : null;
+        // S&eacute;parateurs de liste : ";", "/", " et " (la virgule reste un s&eacute;parateur d&eacute;cimal fran&ccedil;ais).
+        const parts = text.split(/[;/]| et /i);
+        let best = null;
+        for (const part of parts) {
+            const kv = part.match(/(\d[\d\s.,]*)\s*k\s*v/i);
+            const plain = part.match(/(\d[\d\s.,]*)\s*v(?:olts?)?\b/i);
+            let n = null;
+            if (kv) n = Number(kv[1].replace(/[\s,]/g, m => (m === "," ? "." : ""))) * 1000;
+            else if (plain) n = Number(plain[1].replace(/[\s,]/g, m => (m === "," ? "." : "")));
+            else {
+                const num = part.match(/(\d[\d\s.,]*)/);
+                if (num) n = Number(num[1].replace(/[\s,]/g, m => (m === "," ? "." : "")));
+            }
+            if (Number.isFinite(n) && n > 0 && (best === null || n > best)) best = n;
         }
-        const nums = text.match(/\d[\d\s]*/g);
-        if (!nums) return null;
-        const values = nums.map(s => Number(s.replace(/\s/g, ""))).filter(Number.isFinite);
-        return values.length ? Math.max(...values) : null;
+        return best;
     }
 
-    // Classe un élément OSM (tags) -> liste de clés de catégories.
+    // Classe un élément OSM (tags) -> clés de catégories (jamais de classe arbitraire si tension inconnue).
     function classifyTags(tags) {
         if (!tags || typeof tags !== "object") return [];
         const power = String(tags.power || "");
-        const voltage = parseVoltage(tags.voltage);
-        const out = [];
-        if (power === "transformer") out.push("posteHtaBt");
-        else if (power === "substation") {
-            out.push(String(tags.substation || "") === "distribution" ? "posteHtaBt" : "posteSource");
-        } else if (power === "line" || power === "cable") {
-            if (voltage === null) {
-                out.push(power === "cable" ? "bt" : "hta"); // sans tension : câble -> BT, ligne -> HTA
-            } else if (voltage >= 63000) out.push("htb");
-            else if (voltage > 1000) out.push("hta");
-            else out.push("bt");
+        if (power === "transformer") return ["posteHtaBt"];
+        if (power === "substation") {
+            return [String(tags.substation || "") === "distribution" ? "posteHtaBt" : "posteSource"];
         }
-        return out;
+        if (power === "plant" || power === "generator") return ["posteSource"];
+        if (power === "line" || power === "cable") {
+            const v = parseVoltage(tags.voltage);
+            if (v === null) return ["unknown"];
+            if (v <= BT_MAX_V) return ["bt"];
+            if (v <= HTA_MAX_V) return ["hta"];
+            return ["htb"];
+        }
+        return [];
     }
 
-    // Requête Overpass : toutes les entités power=line/cable/substation/transformer de la zone.
+    // Requête Overpass : ways (lignes/câbles/postes), nodes (postes), relations (lignes groupées).
     function buildQuery(bbox) {
         const s = bbox[0], w = bbox[1], n = bbox[2], e = bbox[3];
         return `[out:json][timeout:60];
 (
-  way["power"~"^(line|cable|substation|transformer)$"](${s},${w},${n},${e});
-  node["power"~"^(substation|transformer)$"](${s},${w},${n},${e});
+  way["power"~"^(line|cable|substation|transformer|plant|generator)$"](${s},${w},${n},${e});
+  node["power"~"^(substation|transformer|plant|generator)$"](${s},${w},${n},${e});
   relation["power"~"^(line|cable)$"](${s},${w},${n},${e});
 );
 out geom;`;
     }
 
-    // Overpass JSON -> features aplaties [{ id, kind, latlngs|latlng, tags, categories }]
+    function ringCenter(coords) {
+        let sx = 0, sy = 0;
+        coords.forEach(p => { sx += p[0]; sy += p[1]; });
+        return [sx / coords.length, sy / coords.length];
+    }
+
+    // Overpass JSON -> features [{ id, kind, latlngs|latlng, tags, categories }]
+    // - node -> point ; way ouvert -> polyligne ; way fermé (surface) -> point au centre ;
+    // - relation -> polylignes concaténées depuis les membres.
     function overpassToFeatures(json) {
         const elements = (json && Array.isArray(json.elements)) ? json.elements : [];
         const features = [];
@@ -79,20 +106,39 @@ out geom;`;
             if (!categories.length) return;
             if (el.type === "node" && typeof el.lat === "number" && typeof el.lon === "number") {
                 features.push({ id: "n" + el.id, kind: "point", latlng: [el.lat, el.lon], tags, categories });
-            } else if (Array.isArray(el.geometry) && el.geometry.length > 1) {
-                features.push({
-                    id: (el.type[0] || "x") + el.id,
-                    kind: String(tags.power) === "cable" ? "cable" : "line",
-                    latlngs: el.geometry.map(p => [p.lat, p.lon]),
-                    tags,
-                    categories
+            } else if (el.type === "way" && Array.isArray(el.geometry) && el.geometry.length > 1) {
+                const latlngs = el.geometry.map(p => [p.lat, p.lon]);
+                const closed = latlngs.length > 3
+                    && latlngs[0][0] === latlngs[latlngs.length - 1][0]
+                    && latlngs[0][1] === latlngs[latlngs.length - 1][1];
+                if (closed && (String(tags.area || "") === "yes" || AREA_POWER_TAGS.has(String(tags.power || "")))) {
+                    // Poste/surface : représenté par un point au centre (pas une polyligne).
+                    features.push({ id: "w" + el.id, kind: "point", latlng: ringCenter(latlngs), tags, categories });
+                } else {
+                    features.push({
+                        id: "w" + el.id,
+                        kind: String(tags.power) === "cable" ? "cable" : "line",
+                        latlngs,
+                        tags,
+                        categories
+                    });
+                }
+            } else if (el.type === "relation" && Array.isArray(el.members)) {
+                const latlngs = [];
+                el.members.forEach(m => {
+                    if (m.type === "way" && Array.isArray(m.geometry)) {
+                        m.geometry.forEach(p => latlngs.push([p.lat, p.lon]));
+                    }
                 });
+                if (latlngs.length > 1) {
+                    features.push({ id: "r" + el.id, kind: "line", latlngs, tags, categories });
+                }
             }
         });
         return features;
     }
 
-    // ---------- Partie UI (navigateur uniquement) ----------
+    // ---------- Requêtes réseau : cache, annulation, anti-réponse-périmée ----------
     const bboxCache = new Map();
 
     function bboxKey(bounds) {
@@ -100,7 +146,19 @@ out geom;`;
         return [r(bounds.getSouth()), r(bounds.getWest()), r(bounds.getNorth()), r(bounds.getEast())].join(",");
     }
 
-    async function fetchOSM(bounds, fetchImpl) {
+    // Garde de séquencement : seule la requête la plus récente peut s'appliquer.
+    function createRequestGuard() {
+        let current = 0;
+        return {
+            begin() {
+                current += 1;
+                const token = current;
+                return { token, isCurrent: () => token === current };
+            }
+        };
+    }
+
+    async function fetchOSM(bounds, fetchImpl, signal) {
         const key = bboxKey(bounds);
         if (bboxCache.has(key)) return bboxCache.get(key);
         const query = buildQuery([bounds.getSouth(), bounds.getWest(), bounds.getNorth(), bounds.getEast()]);
@@ -110,7 +168,7 @@ out geom;`;
             method: "POST",
             headers: { "Content-Type": "application/x-www-form-urlencoded" },
             body: "data=" + encodeURIComponent(query),
-            signal: AbortSignal.timeout(60000)
+            signal: signal || AbortSignal.timeout(60000)
         });
         if (!response.ok) throw new Error("Overpass HTTP " + response.status);
         const json = await response.json();
@@ -120,6 +178,7 @@ out geom;`;
         return features;
     }
 
+    // ---------- Partie UI (navigateur uniquement) ----------
     function enabledCategories() {
         return CATEGORY_KEYS.filter(k => {
             const cb = document.getElementById("osmLayer_" + k);
@@ -130,40 +189,60 @@ out geom;`;
     let mapRef = null;
     let layerGroup = null;
     let reloadTimer = null;
+    let abortController = null;
+    const requestGuard = createRequestGuard();
+    let lastBboxKey = null;
+    const OSM_ATTRIBUTION = "Réseau élec.: © OpenStreetMap contributors";
 
     async function reloadOSMLayers() {
         if (!mapRef || typeof L === "undefined") return;
         const cats = enabledCategories();
-        if (!layerGroup) {
-            layerGroup = L.layerGroup().addTo(mapRef);
-        }
+        if (!layerGroup) layerGroup = L.layerGroup().addTo(mapRef);
         layerGroup.clearLayers();
-        if (!cats.length) return;
+        const hasCats = cats.length > 0;
+        // Attribution OSM visible dès que la couche est active, quel que soit le fond.
+        if (mapRef.attributionControl && mapRef.attributionControl.addAttribution) {
+            if (hasCats) mapRef.attributionControl.addAttribution(OSM_ATTRIBUTION);
+            else mapRef.attributionControl.removeAttribution(OSM_ATTRIBUTION);
+        }
+        if (!hasCats) { lastBboxKey = null; return; }
+
+        const key = bboxKey(mapRef.getBounds());
+        if (key === lastBboxKey && layerGroup.getLayers().length) return; // rien de changé
+        lastBboxKey = key;
+
+        // Annule la requête précédente si une nouvelle démarre.
+        if (abortController) abortController.abort();
+        abortController = (typeof AbortController !== "undefined") ? new AbortController() : null;
+        const guard = requestGuard.begin();
         try {
-            const bounds = mapRef.getBounds();
-            const features = await fetchOSM(bounds);
+            const features = await fetchOSM(mapRef.getBounds(), null, abortController ? abortController.signal : undefined);
+            if (!guard.isCurrent()) return; // une réponse plus récente est arrivée entre-temps
+            layerGroup.clearLayers();
             features.forEach(f => {
                 const catsHere = f.categories.filter(c => cats.includes(c));
                 if (!catsHere.length) return;
                 const cat = CATEGORIES[catsHere[0]];
+                const tip = cat.label + (f.tags.voltage ? " — " + f.tags.voltage + " V" : "") + (f.tags.name ? " — " + f.tags.name : "");
                 if (f.kind === "point") {
                     L.circleMarker(f.latlng, {
-                        radius: cat.kind === "point" ? 6 : 4,
+                        radius: 6,
                         color: cat.color,
                         weight: 2,
                         fillColor: cat.color,
                         fillOpacity: 0.85
-                    }).bindTooltip(cat.label + (f.tags.name ? " — " + f.tags.name : "")).addTo(layerGroup);
+                    }).bindTooltip(tip).addTo(layerGroup);
                 } else {
                     L.polyline(f.latlngs, {
                         color: cat.color,
-                        weight: cat.color === CATEGORIES.htb.color ? 3 : 2,
+                        weight: cat === CATEGORIES.htb ? 3 : 2,
                         dashArray: f.kind === "cable" ? "4 4" : null,
                         opacity: 0.9
-                    }).bindTooltip(cat.label + (f.tags.voltage ? " — " + f.tags.voltage + " V" : "")).addTo(layerGroup);
+                    }).bindTooltip(tip).addTo(layerGroup);
                 }
             });
         } catch (err) {
+            if (err && err.name === "AbortError") return; // requête remplacée, pas une erreur
             console.warn("OSM power indisponible :", err);
             if (typeof showSidebarToast === "function") {
                 showSidebarToast("Réseau électrique OSM indisponible (connexion requise pour le chargement live).");
@@ -181,7 +260,7 @@ out geom;`;
             mapRef.on("moveend", () => {
                 if (!enabledCategories().length) return;
                 clearTimeout(reloadTimer);
-                reloadTimer = setTimeout(reloadOSMLayers, 600);
+                reloadTimer = setTimeout(reloadOSMLayers, 900); // anti-requêtes excessives
             });
         }
     }
@@ -190,11 +269,14 @@ out geom;`;
         OVERPASS_URL,
         CATEGORIES,
         CATEGORY_KEYS,
+        BT_MAX_V,
+        HTA_MAX_V,
         parseVoltage,
         classifyTags,
         buildQuery,
         overpassToFeatures,
         fetchOSM,
+        createRequestGuard,
         initOSMPower,
         _bboxCache: bboxCache
     };
