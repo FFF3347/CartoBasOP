@@ -401,6 +401,38 @@ function matchIncidentToCommune(wgsLon, wgsLat) {
     return { feature: null, method: "none", distKm: null, ambiguous: false };
 }
 
+// Invalidation centralisée après remplacement du fond GeoJSON (AppState.communesData) :
+// - caches géographiques (index spatial, centroïdes) ;
+// - propositions et résultats dérivés de la géométrie (moves, proposalMoves, proposalAdjacency,
+//   proposalEnclaves, flags proposalMoved) ;
+// - recalcul des rattachements d'incidents (géométrie modifiée).
+// Les données métier INDÉPENDANTES du fond (chantiers, BO, incidents bruts) sont conservées.
+// Retourne un résumé { proposalsReset, incidentsRematched } pour le message utilisateur.
+function invalidateAfterGeoJSONChange() {
+    communesGeoCache = { data: null, index: null, centroids: null, centroidGrid: null, centroidCell: 0.03 };
+
+    const hadProposals = !!(AppState.moves && Object.keys(AppState.moves).length)
+        || !!(AppState.proposalMoves && Object.keys(AppState.proposalMoves).length)
+        || !!AppState.proposalAdjacency;
+    AppState.proposalAdjacency = null;
+    AppState.proposalEnclaves = [];
+    AppState.moves = {};
+    AppState.proposalMoves = {};
+    if (AppState.communesData && Array.isArray(AppState.communesData.features)) {
+        AppState.communesData.features.forEach(feature => {
+            const p = feature.properties;
+            if (p) p.proposalMoved = false;
+        });
+    }
+
+    let rematched = 0;
+    if (typeof window !== "undefined" && typeof window.mergeIncidentsIntoCommunes === "function" && Array.isArray(AppState.incidentData)) {
+        window.mergeIncidentsIntoCommunes();
+        rematched = AppState.matchedIncidentsCount || 0;
+    }
+    return { proposalsReset: hadProposals, incidentsRematched: rematched };
+}
+
 function serializeAdjacency(adjacency) {
     if (!(adjacency instanceof Map)) return null;
     const out = {};
@@ -854,6 +886,7 @@ window.matchIncidentToCommune = matchIncidentToCommune;
 window.boundaryDistanceKm = boundaryDistanceKm;
 window.pointInPolygon = pointInPolygon;
 window.INCIDENT_PROXIMITY_KM = INCIDENT_PROXIMITY_KM;
+window.invalidateAfterGeoJSONChange = invalidateAfterGeoJSONChange;
 window.validateCommunesGeoJSON = validateCommunesGeoJSON;
 window.normalizeCommunesGeoJSON = normalizeCommunesGeoJSON;
 window.saveStateToSession = saveStateToSession;

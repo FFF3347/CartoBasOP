@@ -603,6 +603,12 @@ function handleGeoJSONFileImport(file) {
                 AppState.geoSource = "imported";
                 rebuildBOListFromData();
 
+                // Invalidation centralisée : caches géo + propositions obsolètes + recalcul des rattachements.
+                const invalidation = (typeof invalidateAfterGeoJSONChange === "function") ? invalidateAfterGeoJSONChange() : null;
+                if (invalidation && invalidation.proposalsReset && typeof showSidebarToast === "function") {
+                    showSidebarToast("Nouveau fond GeoJSON importé : les propositions de bascules existantes ont été réinitialisées (géométrie modifiée).");
+                }
+
                 const detectedCols = new Set();
                 normalized.features.forEach(f => {
                     Object.keys(f.properties || {}).forEach(k => {
