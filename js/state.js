@@ -234,6 +234,31 @@ function estimateDriveMinutes(from, to) {
     return Math.max(1, Math.round((km * 1.35 / 55) * 60));
 }
 
+// Vrai temps de conduite (minutes) via OSRM (démo publique) entre deux [lon, lat].
+// Retourne null si hors ligne / erreur : l'appelant retombe sur estimateDriveMinutes.
+// Résultat mis en cache par paire de points arrondis (évite les appels répétés).
+const OSRM_URL = "https://router.project-osrm.org/route/v1/driving/";
+const driveTimeCache = new Map();
+async function osrmDriveMinutes(from, to, fetchImpl) {
+    if (!Array.isArray(from) || !Array.isArray(to)) return null;
+    const key = [from, to].map(p => p.map(v => Math.round(v * 1e4) / 1e4).join(",")).join(";");
+    if (driveTimeCache.has(key)) return driveTimeCache.get(key);
+    const doFetch = fetchImpl || (typeof fetch !== "undefined" ? fetch.bind(globalThis) : null);
+    if (!doFetch) return null;
+    try {
+        const url = OSRM_URL + from[0] + "," + from[1] + ";" + to[0] + "," + to[1] + "?overview=false";
+        const response = await doFetch(url, { signal: AbortSignal.timeout(8000) });
+        if (!response.ok) return null;
+        const json = await response.json();
+        if (!json || json.code !== "Ok" || !Array.isArray(json.routes) || !json.routes[0]) return null;
+        const minutes = Math.max(1, Math.round(json.routes[0].duration / 60));
+        driveTimeCache.set(key, minutes);
+        return minutes;
+    } catch (err) {
+        return null;
+    }
+}
+
 function serializeAdjacency(adjacency) {
     if (!(adjacency instanceof Map)) return null;
     const out = {};
@@ -679,6 +704,9 @@ window.isValidGeometry = isValidGeometry;
 window.geometryBBox = geometryBBox;
 window.haversineKm = haversineKm;
 window.estimateDriveMinutes = estimateDriveMinutes;
+window.osrmDriveMinutes = osrmDriveMinutes;
+window.OSRM_URL = OSRM_URL;
+window.driveTimeCache = driveTimeCache;
 window.validateCommunesGeoJSON = validateCommunesGeoJSON;
 window.normalizeCommunesGeoJSON = normalizeCommunesGeoJSON;
 window.saveStateToSession = saveStateToSession;

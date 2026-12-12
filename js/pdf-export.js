@@ -131,7 +131,10 @@
                     aiAfter: agencies.get(boAfter) || "",
                     enclave: enclaveSet.has(insee) ? "oui" : "non",
                     driveBefore,
-                    driveAfter
+                    driveAfter,
+                    driveSourceBefore: "est",
+                    driveSourceAfter: "est",
+                    center: fc
                 });
                 if (!moveMatrix[boBefore]) moveMatrix[boBefore] = {};
                 moveMatrix[boBefore][boAfter] = (moveMatrix[boBefore][boAfter] || 0) + 1;
@@ -189,6 +192,7 @@
 
         return {
             moves,
+            seatCoordsByBO,
             communesBefore, communesAfter, chantiersBefore, chantiersAfter,
             incidentsBefore, incidentsAfter, incidentsBeforeByYear, incidentsAfterByYear,
             incidentYears: Array.from(incidentYears).sort((a, b) => a.localeCompare(b, "fr")),
@@ -412,6 +416,36 @@
         return doc.lastAutoTable.finalY;
     }
 
+    // Enrichit data.moves en remplaçant les délais estimés par le vrai temps de conduite OSRM
+    // (par lots de 4, timeout 8 s par appel). Hors ligne, les estimations restent en place.
+    async function enrichDriveTimes(data, options = {}) {
+        const moves = Array.isArray(data.moves) ? data.moves : [];
+        const seats = data.seatCoordsByBO || {};
+        const chunk = 4;
+        for (let i = 0; i < moves.length; i += chunk) {
+            await Promise.all(moves.slice(i, i + chunk).map(async m => {
+                if (!m.center) return;
+                const before = seats[m.boBefore];
+                const after = seats[m.boAfter];
+                if (before) {
+                    const real = await osrmDriveMinutes(m.center, before, options.fetchImpl);
+                    if (real !== null) {
+                        m.driveBefore = real;
+                        m.driveSourceBefore = "osrm";
+                    }
+                }
+                if (after) {
+                    const real = await osrmDriveMinutes(m.center, after, options.fetchImpl);
+                    if (real !== null) {
+                        m.driveAfter = real;
+                        m.driveSourceAfter = "osrm";
+                    }
+                }
+            }));
+        }
+        return data;
+    }
+
     async function exportDossier() {
         const JsPDF = window.jspdf && window.jspdf.jsPDF;
         if (!JsPDF) throw new Error("jsPDF n'est pas disponible.");
@@ -420,6 +454,7 @@
         }
 
         const data = computeDossierData();
+        await enrichDriveTimes(data);
         const overlay = showProgressOverlay();
         const doc = new JsPDF({ unit: "mm", format: "a4" });
         const pageW = doc.internal.pageSize.getWidth();
@@ -467,8 +502,9 @@
         let cursor = addTable(
             doc,
             `Communes basculées (${data.moves.length})`,
-            ["INSEE", "Commune", "Ancienne BO", "Nouvelle BO", "Ancienne AI", "Nouvelle AI", "Enclave", "Délai route estimé (min)"],
-            data.moves.map(m => [m.insee, m.commune, m.boBefore, m.boAfter, m.aiBefore, m.aiAfter, m.enclave, m.driveAfter == null ? "—" : "~" + m.driveAfter]),
+            ["INSEE", "Commune", "Ancienne BO", "Nouvelle BO", "Ancienne AI", "Nouvelle AI", "Enclave", "Délai route (min)"],
+            data.moves.map(m => [m.insee, m.commune, m.boBefore, m.boAfter, m.aiBefore, m.aiAfter, m.enclave,
+                m.driveAfter == null ? "—" : "~" + m.driveAfter + (m.driveSourceAfter === "osrm" ? " (OSRM)" : " (est.)")]),
             20
         );
 
@@ -639,7 +675,8 @@
             const s = statsByInsee.get(m.insee) || { chantiers: 0, incidents: 0 };
             const stats = `(${s.chantiers} ch., ${s.incidents} inc.)`;
             const delay = dir === "out" ? m.driveBefore : m.driveAfter;
-            const delayTxt = delay == null ? "" : ` · ~${delay} min`;
+            const src = dir === "out" ? m.driveSourceBefore : m.driveSourceAfter;
+            const delayTxt = delay == null ? "" : ` · ~${delay} min (${src === "osrm" ? "OSRM" : "est."})`;
             return dir === "out" ? `${m.commune} ${stats} -> ${m.boAfter}${delayTxt}` : `${m.boBefore} -> ${m.commune} ${stats}${delayTxt}`;
         };
         let yMap = 0;
@@ -679,7 +716,7 @@
             doc.text(outLines.length ? outLines.join("\n") : "—", margin, listY + 4);
             doc.text(inLines.length ? inLines.join("\n") : "—", margin + half + 6, listY + 4);
             doc.setFontSize(6);
-            doc.text("~min = délai de route estimé vers le siège de cette BO (vol d'oiseau x1,35 / 55 km/h)", margin, listY + 4 + Math.max(outLines.length, inLines.length, 1) * 3 + 1);
+            doc.text("~min = délai de route vers le siège de cette BO : (OSRM) = temps de conduite réel en ligne, (est.) = estimation hors ligne (vol d'oiseau x1,35 / 55 km/h)", margin, listY + 4 + Math.max(outLines.length, inLines.length, 1) * 3 + 1);
             yMap = y + blockH;
             // Trait de séparation entre les BO (laissé à l'écart du titre du bloc suivant).
             doc.setDrawColor(203, 213, 225);
@@ -694,5 +731,5 @@
         return data.moves.length;
     }
 
-    window.PDFExport = { exportDossier, computeDossierData };
+    window.PDFExport = { exportDossier, computeDossierData, enrichDriveTimes };
 })();
