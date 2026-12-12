@@ -589,7 +589,8 @@
             doc.text(
                 `Rattachement géographique : ${data.matchedIncidents} incident(s) rattachés au périmètre, dont ${data.matchedProximity} par proximité (frontière < 2 km, méthode « proximité »). Les incidents non rattachés ne sont jamais comptés.`,
                 margin,
-                cursor + 4
+                cursor + 4,
+                { maxWidth: contentW }
             );
             cursor += 8;
         }
@@ -754,7 +755,7 @@
             doc.text(outLines.length ? outLines.join("\n") : "—", margin, listY + 4);
             doc.text(inLines.length ? inLines.join("\n") : "—", margin + half + 6, listY + 4);
             doc.setFontSize(6);
-            doc.text("~min = délai de route vers le siège de cette BO : (OSRM) = temps de conduite réel en ligne, (est.) = estimation hors ligne (vol d'oiseau x1,35 / 55 km/h)", margin, listY + 4 + Math.max(outLines.length, inLines.length, 1) * 3 + 1);
+            doc.text("~min = délai de route vers le siège de cette BO : (OSRM) = temps de conduite réel en ligne, (est.) = estimation hors ligne (vol d'oiseau x1,35 / 55 km/h)", margin, listY + 4 + Math.max(outLines.length, inLines.length, 1) * 3 + 1, { maxWidth: contentW });
             yMap = y + blockH;
             // Trait de séparation entre les BO (laissé à l'écart du titre du bloc suivant).
             doc.setDrawColor(203, 213, 225);
