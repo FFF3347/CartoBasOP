@@ -465,7 +465,19 @@
         };
     }
 
+    let exportInProgress = false;
+
     async function exportDossier() {
+        if (exportInProgress) throw new Error("Un export PDF est déjà en cours.");
+        exportInProgress = true;
+        try {
+            return await exportDossierInner();
+        } finally {
+            exportInProgress = false;
+        }
+    }
+
+    async function exportDossierInner() {
         const JsPDF = window.jspdf && window.jspdf.jsPDF;
         if (!JsPDF) throw new Error("jsPDF n'est pas disponible.");
         if (!AppState.communesData || !Array.isArray(AppState.communesData.features) || !AppState.communesData.features.length) {
@@ -769,22 +781,21 @@
 
         const depSuffix = AppState.deptCode ? `_${AppState.deptCode}` : "";
         const filename = `dossier_cartobasop${depSuffix}.pdf`;
+        // UN SEUL chemin de téléchargement (blob + ancre) : doc.save() pouvait déclencher le
+        // téléchargement ET lever une exception, ce qui provoquait deux invites d'enregistrement.
         try {
-            doc.save(filename);
-            console.log(`[PDF] doc.save OK -> ${filename}`);
-        } catch (saveErr) {
-            // Téléchargement bloqué par le navigateur (ex. activation expirée après les requêtes OSRM) :
-            // secours via blob + message explicite.
-            console.error("[PDF] doc.save a échoué :", saveErr);
-            const blobUrl = URL.createObjectURL(doc.output("blob"));
+            const blob = doc.output("blob");
+            const url = URL.createObjectURL(blob);
             const a = document.createElement("a");
-            a.href = blobUrl;
+            a.href = url;
             a.download = filename;
             document.body.appendChild(a);
             a.click();
             a.remove();
-            setTimeout(() => URL.revokeObjectURL(blobUrl), 10000);
-            console.log("[PDF] téléchargement via blob de secours");
+            setTimeout(() => URL.revokeObjectURL(url), 10000);
+            console.log(`[PDF] téléchargement lancé -> ${filename}`);
+        } catch (saveErr) {
+            console.error("[PDF] téléchargement impossible :", saveErr);
             throw new Error("Téléchargement bloqué par le navigateur : réessayez, ou autorisez les téléchargements pour ce site.");
         }
         return data.moves.length;
