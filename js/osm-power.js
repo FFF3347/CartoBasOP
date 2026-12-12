@@ -22,6 +22,13 @@
     "use strict";
 
     const OVERPASS_URL = "https://overpass-api.de/api/interpreter";
+    // Miroirs publics : si le principal est saturé (429/504) ou indisponible, on essaie les suivants.
+    const OVERPASS_MIRRORS = [
+        "https://overpass-api.de/api/interpreter",
+        "https://overpass.kumi.systems/api/interpreter",
+        "https://overpass.private.coffee/api/interpreter"
+    ];
+    const OVERPASS_TIMEOUT_MS = 25000;
     const BT_MAX_V = 1000;   // BT : <= 1 kV
     const HTA_MAX_V = 50000; // HTA : > 1 kV et <= 50 kV ; HTB : > 50 kV
 
@@ -174,18 +181,27 @@ out geom;`;
         const query = buildQuery([bounds.getSouth(), bounds.getWest(), bounds.getNorth(), bounds.getEast()]);
         const doFetch = fetchImpl || (typeof fetch !== "undefined" ? fetch.bind(globalThis) : null);
         if (!doFetch) throw new Error("fetch indisponible");
-        const response = await doFetch(OVERPASS_URL, {
-            method: "POST",
-            headers: { "Content-Type": "application/x-www-form-urlencoded" },
-            body: "data=" + encodeURIComponent(query),
-            signal: signal || AbortSignal.timeout(60000)
-        });
-        if (!response.ok) throw new Error("Overpass HTTP " + response.status);
-        const json = await response.json();
-        const features = overpassToFeatures(json);
-        bboxCache.set(key, features);
-        if (bboxCache.size > 12) bboxCache.delete(bboxCache.keys().next().value);
-        return features;
+        let lastErr = null;
+        for (const base of OVERPASS_MIRRORS) {
+            try {
+                const response = await doFetch(base, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+                    body: "data=" + encodeURIComponent(query),
+                    signal: signal || AbortSignal.timeout(OVERPASS_TIMEOUT_MS)
+                });
+                if (!response.ok) throw new Error("Overpass HTTP " + response.status);
+                const json = await response.json();
+                const features = overpassToFeatures(json);
+                bboxCache.set(key, features);
+                if (bboxCache.size > 12) bboxCache.delete(bboxCache.keys().next().value);
+                return features;
+            } catch (err) {
+                if (err && err.name === "AbortError") throw err; // annulation (déplacement carte) : on arrête tout
+                lastErr = err; // sinon on tente le miroir suivant
+            }
+        }
+        throw lastErr || new Error("Overpass indisponible");
     }
 
     // ---------- Partie UI (navigateur uniquement) ----------
@@ -269,7 +285,7 @@ out geom;`;
             // Erreur réseau / délai : on conserve l'affichage existant (ne pas vider la couche).
             console.warn("OSM power indisponible :", err);
             if (typeof showSidebarToast === "function") {
-                showSidebarToast("Réseau électrique OSM indisponible (connexion requise pour le chargement live).");
+                showSidebarToast("Réseau électrique OSM indisponible (connexion Internet ou serveurs Overpass indisponibles).");
             }
         }
     }
@@ -293,6 +309,7 @@ out geom;`;
 
     return {
         OVERPASS_URL,
+        OVERPASS_MIRRORS,
         CATEGORIES,
         CATEGORY_KEYS,
         BT_MAX_V,

@@ -225,6 +225,33 @@ await testName("reloadOSMLayers : succès -> swap ; même zone+cases -> pas de r
     delete global.document; delete global.L; delete global.initMap;
 });
 
+await testName("fetchOSM : repli sur les miroirs Overpass si le principal échoue ; AbortError propagé sans repli", async () => {
+    OSMPower._bboxCache.clear();
+    assert.ok(OSMPower.OVERPASS_MIRRORS.length >= 2, "plusieurs miroirs configurés");
+    let calls = 0;
+    const urls = [];
+    const flakyFetch = async (url) => {
+        calls += 1; urls.push(url);
+        if (calls === 1) return { ok: false, status: 429 }; // 1er miroir saturé
+        return { ok: true, json: async () => ({ elements: [{ type: "node", id: 3, lat: 43.2, lon: 0.1, tags: { power: "transformer" } }] }) };
+    };
+    const b = { getSouth: () => 43.0, getWest: () => 0.0, getNorth: () => 43.6, getEast: () => 0.8 };
+    const feats = await OSMPower.fetchOSM(b, flakyFetch);
+    assert.strictEqual(calls, 2, "2 miroirs essayés");
+    assert.strictEqual(urls[0], OSMPower.OVERPASS_MIRRORS[0]);
+    assert.strictEqual(urls[1], OSMPower.OVERPASS_MIRRORS[1]);
+    assert.strictEqual(feats.length, 1);
+    assert.deepStrictEqual(feats[0].categories, ["posteHtaBt"]);
+    // AbortError : pas de repli sur un autre miroir.
+    OSMPower._bboxCache.clear();
+    let abortCalls = 0;
+    const abortErr = new Error("aborted"); abortErr.name = "AbortError";
+    const abortFetch = async () => { abortCalls += 1; throw abortErr; };
+    const b2 = { getSouth: () => 44.0, getWest: () => 1.0, getNorth: () => 44.5, getEast: () => 1.5 };
+    await assert.rejects(OSMPower.fetchOSM(b2, abortFetch), err => err.name === "AbortError");
+    assert.strictEqual(abortCalls, 1, "annulation : un seul essai, pas de repli miroir");
+});
+
 if (failures > 0) {
     console.error(failures + " test(s) en échec");
     process.exit(1);
