@@ -25,6 +25,34 @@ function escapeHtml(value) {
     }[ch]));
 }
 
+// Supprime les accents (forme NFD + marques combinantes) : base commune aux normalisations de clés.
+function stripAccents(value) {
+    return String(value ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+}
+
+// Normalisation canonique d'un en-tête de fichier importé.
+function normalizeHeaderKey(value) {
+    return stripAccents(value)
+        .replace(/[\u2019']/g, "")
+        .replace(/[\s_]+/g, " ")
+        .trim()
+        .toLowerCase();
+}
+
+// Variante « espaces seulement » (les tirets bas restent tels quels).
+function normalizeHeaderLoose(value) {
+    return stripAccents(value)
+        .replace(/[\u2019']/g, "")
+        .replace(/\s+/g, " ")
+        .trim()
+        .toLowerCase();
+}
+
+// Variante compacte : tous les espaces supprimés.
+function normalizeCompactKey(value) {
+    return stripAccents(String(value)).replace(/\s+/g, "").toLowerCase();
+}
+
 function serializeAdjacency(adjacency) {
     if (!(adjacency instanceof Map)) return null;
     const out = {};
@@ -248,7 +276,7 @@ function restoreStateFromSession(deptCode) {
 
             AppState.communesData.features.forEach(feature => {
                 Object.keys(feature.properties || {}).forEach(key => {
-                    const normalized = String(key).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+                    const normalized = stripAccents(key).toLowerCase();
                     if (!excluded.has(normalized) && !normalized.startsWith("code") && typeof (feature.properties || {})[key] !== "object") {
                         metricNames.add(key);
                     }
@@ -412,6 +440,10 @@ window.DEFAULT_BO = DEFAULT_BO;
 window.getFallbackGeoJSONPath = getFallbackGeoJSONPath;
 window.splitDeptCodes = splitDeptCodes;
 window.escapeHtml = escapeHtml;
+window.stripAccents = stripAccents;
+window.normalizeHeaderKey = normalizeHeaderKey;
+window.normalizeHeaderLoose = normalizeHeaderLoose;
+window.normalizeCompactKey = normalizeCompactKey;
 window.resetDataState = resetDataState;
 window.AppState = AppState;
 window.getCommuneInsee = getCommuneInsee;

@@ -313,7 +313,7 @@
         const weights = new Map();
         features.forEach(feature => {
             const p = feature.properties || {};
-            const id = getId(p);
+            const id = getCommuneInsee(p);
             if (!id) return;
             let weight = 0;
             if (mode === "incidents") {
@@ -336,9 +336,6 @@
         return weights;
     }
 
-    function getId(properties) {
-        return String(properties.insee || properties.code || properties.CODE_INSEE || "").trim();
-    }
 
     function enclaveList(assignment, adjacency) {
         const result = [];

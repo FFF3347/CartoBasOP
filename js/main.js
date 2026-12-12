@@ -408,11 +408,6 @@ function onFiltersUpdated() {
     updateStatsPanelAndChart();
 }
 
-function applyBOFromPopup(insee) {
-    const selectEl = document.getElementById(`popup-bo-${insee}`);
-    if (!selectEl) return;
-    updateCommuneBO(insee, selectEl.value);
-}
 
 // Les propositions « Proposer » ne portent que sur les chantiers :
 // base de calcul = nombre de chantiers de l'année affichée (objectif : l'aplatir par BO).
@@ -427,9 +422,7 @@ function proposalWeightColumns() {
 // Communes "siège" verrouillées : la commune qui héberge la BO (nom de la commune = nom de la BO,
 // ex. Tarbes / TARBES, Argelès-Gazost / ARGELES) ne peut pas changer de BO.
 function computeLockedCommunes(features) {
-    const norm = s => String(s ?? "")
-        .normalize("NFD")
-        .replace(/[̀-ͯ]/g, "")
+    const norm = s => stripAccents(s ?? "")
         .replace(/[-_]+/g, " ")
         .replace(/\s+/g, " ")
         .trim()

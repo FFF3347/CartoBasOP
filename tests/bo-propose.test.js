@@ -1,4 +1,6 @@
 const assert = require("assert");
+// Helper partagé (défini dans js/state.js, chargé avant bo-propose.js dans le navigateur).
+global.getCommuneInsee = props => String((props && (props.insee || props.code || props.CODE_INSEE)) || "").trim();
 const { runBalance, buildAdjacency, isConnected, calculateWeights } = require("../js/bo-propose.js");
 
 function testName(name, fn) {

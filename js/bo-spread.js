@@ -56,11 +56,6 @@
         return value;
     }
 
-    function escapeHTML(value) {
-        const element = document.createElement("div");
-        element.textContent = String(value);
-        return element.innerHTML;
-    }
 
     function getBO(feature) {
         return String((feature && feature.properties && feature.properties.bo) || DEFAULT_BO).trim() || DEFAULT_BO;
@@ -72,10 +67,6 @@
         return String(p.originalBO || p.bo || DEFAULT_BO).trim() || DEFAULT_BO;
     }
 
-    function getInsee(feature) {
-        const p = (feature && feature.properties) || {};
-        return String(p.insee || p.code || p.CODE_INSEE || "").trim();
-    }
 
     // Point d'ancrage de l'étiquette d'une BO : la commune la plus « centrale » (médoïde) de son territoire d'origine.
     // Contrairement au centre du rectangle englobant, une commune lointaine rattachée à la BO ne tire pas
@@ -142,7 +133,7 @@
         resolveOffsetKeys();
 
         communeGroup.eachLayer(layer => {
-            const insee = getInsee(layer.feature);
+            const insee = getCommuneInsee((layer.feature && layer.feature.properties) || {});
             if (insee) boByInsee.set(insee, offsetKeyByLayer.get(layer) || getBO(layer.feature));
         });
     }
@@ -353,7 +344,7 @@
 
             const icon = L.divIcon({
                 className: "bo-label-marker",
-                html: `<span>${escapeHTML(bo)}</span>`,
+                html: `<span>${escapeHtml(bo)}</span>`,
                 iconSize: null,
                 iconAnchor: [0, 0]
             });

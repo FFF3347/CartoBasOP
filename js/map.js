@@ -332,10 +332,6 @@ function focusCommuneByInsee(insee, { openPopup = true } = {}) {
     return targetFeature;
 }
 
-function getCommuneIncidentCount(feature) {
-    const accidents = (feature && feature.properties && feature.properties.accidents) || {};
-    return window.IncidentYears.countVisible(accidents);
-}
 
 function escapeIncidentHtml(value) {
     return String(value ?? "")
@@ -555,11 +551,6 @@ function updateIncidentMarkers() {
                     }
                 };
 
-                const clearMarkerHighlight = () => {
-                    marker.closeTooltip();
-                    marker.getElement()?.classList.remove("is-highlighted");
-                    if (incidentHighlightedMarker === marker) incidentHighlightedMarker = null;
-                };
 
                 marker.on("mouseover", highlightMarker);
                 marker.on("mouseout", () => {

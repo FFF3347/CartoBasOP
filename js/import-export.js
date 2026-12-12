@@ -13,15 +13,6 @@ if (typeof proj4 !== "undefined") {
     );
 }
 
-function normalizeHeaderName(value) {
-    return String(value ?? "")
-        .normalize("NFD")
-        .replace(/[\u0300-\u036f]/g, "")
-        .replace(/[\u2019']/g, "")
-        .replace(/[\s_]+/g, " ")
-        .trim()
-        .toLowerCase();
-}
 
 // Détection pure du type de fichier à partir des en-têtes d'un tableau (xlsx/csv).
 // L'union des clés des premières lignes est scannée (tolère une ligne de titre avant les en-têtes).
@@ -29,7 +20,7 @@ function detectTypeFromRows(rows) {
     if (!Array.isArray(rows) || rows.length === 0) return null;
     const headerSet = new Set();
     rows.slice(0, 10).forEach(row => {
-        if (row && typeof row === "object") Object.keys(row).forEach(k => headerSet.add(normalizeHeaderName(k)));
+        if (row && typeof row === "object") Object.keys(row).forEach(k => headerSet.add(normalizeHeaderKey(k)));
     });
     if (!headerSet.size) return null;
     const headers = Array.from(headerSet);
@@ -94,7 +85,7 @@ function findHeaderRowIndex(rawRows) {
     for (let i = 0; i < limit; i++) {
         const row = rawRows[i];
         if (!Array.isArray(row)) continue;
-        const norm = row.map(c => normalizeHeaderName(c));
+        const norm = row.map(c => normalizeHeaderKey(c));
         const counts = {
             incidents: KNOWN_HEADER_SETS.incidents.filter(k => norm.includes(k)).length,
             bo: KNOWN_HEADER_SETS.bo.filter(k => norm.includes(k)).length,
@@ -307,14 +298,7 @@ function getBOAgencies() {
     const agencies = new Map();
     if (!Array.isArray(AppState.boData)) return agencies;
 
-    const normalizeHeader = value => String(value ?? "")
-        .normalize("NFD")
-        .replace(/[\u0300-\u036f]/g, "")
-        .replace(/[\u2019']/g, "")
-        .replace(/\s+/g, " ")
-        .trim()
-        .toLowerCase();
-
+    const normalizeHeader = normalizeHeaderLoose;
     const isAgencyHeader = key => ["agence", "ai", "agence intervention", "agence interventions", "agenceintervention", "agenceinterventions"].includes(key);
 
     AppState.boData.forEach(row => {
@@ -336,12 +320,7 @@ function getChantierMetricColumns() {
         return [];
     }
 
-    const normalize = value => String(value)
-        .normalize("NFD")
-        .replace(/[\u0300-\u036f]/g, "")
-        .replace(/\s+/g, "")
-        .toLowerCase();
-
+    const normalize = normalizeCompactKey;
     const exactExcluded = new Set([
         "insee", "commune", "codecommune", "codeinsee",
         "departement", "region", "regionadministrative"
@@ -445,9 +424,7 @@ function mergeChantiersIntoCommunes() {
 // Lecture robuste de la colonne INSEE d'une ligne (insensible à la casse, aux accents,
 // aux espaces/underscores : « INSEE », « code_insee », « Code Commune »…).
 function getRowInsee(row) {
-    const normalizeHeader = value => String(value ?? "")
-        .normalize("NFD")
-        .replace(/[\u0300-\u036f]/g, "")
+    const normalizeHeader = value => stripAccents(value ?? "")
         .replace(/[\s_]+/g, " ")
         .trim()
         .toLowerCase();
@@ -574,13 +551,7 @@ function mergeIncidentsIntoCommunes() {
 }
 
 function compactIncidentRow(row) {
-    const normalizeHeader = value => String(value ?? "")
-        .normalize("NFD")
-        .replace(/[\u0300-\u036f]/g, "")
-        .replace(/[’']/g, "")
-        .replace(/\s+/g, " ")
-        .trim()
-        .toLowerCase();
+    const normalizeHeader = normalizeHeaderLoose;
 
     const wantedHeaders = [
         "Longitude X",
@@ -710,15 +681,8 @@ const EXCLUDED_EXPORT_HEADERS = new Set([
 ]);
 
 function normalizeExportHeader(header) {
-    return String(header ?? "")
-        .normalize("NFD")
-        .replace(/[\u0300-\u036f]/g, "")
-        .replace(/[\u2019']/g, "")
-        .replace(/\s+/g, " ")
-        .trim()
-        .toLowerCase();
+    return normalizeHeaderLoose(header);
 }
-
 const NEW_EXPORT_COLS = ["Ancienne BO", "Nouvelle BO", "Ancienne AI", "Nouvelle AI"];
 
 // Réordonne les clés pour insérer les 4 nouvelles colonnes juste après « Base Opérationnelle ».

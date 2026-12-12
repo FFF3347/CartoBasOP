@@ -178,9 +178,6 @@
         };
     }
 
-    function wait(ms) {
-        return new Promise(resolve => setTimeout(resolve, ms));
-    }
 
     // Rendu vectoriel de la carte sur un canvas (deterministe, sans dépendance aux tuiles :
     // évite les captures noires et allège le PDF). useOriginal=true affiche les BO d'origine.

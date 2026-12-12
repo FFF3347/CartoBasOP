@@ -281,15 +281,13 @@ class ImportDialog {
     }
 
     static closeAll(exceptInstance) {
-        if (!window._importDialogs) return;
-        window._importDialogs.forEach(dialog => {
+        importDialogs.forEach(dialog => {
             if (dialog !== exceptInstance && dialog.isOpen) dialog.close(true);
         });
     }
 }
 
-window.ImportDialog = ImportDialog;
-window._importDialogs = [];
+const importDialogs = [];
 
 (function preventBrowserFileDropOutsideDialog() {
     ["dragenter", "dragover", "drop"].forEach(type => {
