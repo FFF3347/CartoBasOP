@@ -445,18 +445,13 @@ function findIncidentCandidates(row, point) {
     }
     if (incidentFeatureCache.byRow.has(row)) return incidentFeatureCache.byRow.get(row);
 
+    // Même rattachement que les statistiques/exports (source unique matchIncidentToCommune).
     let found = [];
     const coords = point.geometry.coordinates;
-    for (const feature of getCommunesGeoIndex().index.query(coords[0], coords[1])) {
-        try {
-            if (turf.booleanPointInPolygon(point, feature)) {
-                found = [feature];
-                break;
-            }
-        } catch (err) {
-            // Ignore une géométrie invalide.
-        }
-    }
+    const match = (typeof matchIncidentToCommune === "function")
+        ? matchIncidentToCommune(coords[0], coords[1])
+        : null;
+    if (match && match.feature) found = [match.feature];
     incidentFeatureCache.byRow.set(row, found);
     return found;
 }

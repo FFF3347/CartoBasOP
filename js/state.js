@@ -138,6 +138,29 @@ function buildGeoSpatialIndex(features) {
             const arr = grid.get(keyOf(Math.floor(lon / cell), Math.floor(lat / cell)));
             if (!arr) return [];
             return arr.slice().sort((a, b) => a.index - b.index).map(item => item.feature);
+        },
+        // Communes dont la boîte englobante intersecte le disque (lon, lat, radiusKm),
+        // triées par ordre d'origine. Sert au repli par proximité (distance à la frontière).
+        queryNear(lon, lat, radiusKm) {
+            const rLat = radiusKm / 110.57;
+            const rLon = radiusKm / Math.max(111.32 * Math.cos(lat * Math.PI / 180), 1e-6);
+            const pad = cell;
+            const x0 = Math.floor((lon - rLon - pad) / cell), x1 = Math.floor((lon + rLon + pad) / cell);
+            const y0 = Math.floor((lat - rLat - pad) / cell), y1 = Math.floor((lat + rLat + pad) / cell);
+            const seen = new Set();
+            const out = [];
+            for (let cx = x0; cx <= x1; cx += 1) {
+                for (let cy = y0; cy <= y1; cy += 1) {
+                    const arr = grid.get(keyOf(cx, cy));
+                    if (!arr) continue;
+                    for (const item of arr) {
+                        if (seen.has(item.index)) continue;
+                        seen.add(item.index);
+                        out.push(item);
+                    }
+                }
+            }
+            return out.sort((a, b) => a.index - b.index).map(item => item.feature);
         }
     };
 }
@@ -259,6 +282,125 @@ async function osrmDriveMinutes(from, to, fetchImpl) {
     }
 }
 
+// Point-in-polygone par lancer de rayon (utilisé si turf absent, ex. tests).
+function pointInPolygon(lon, lat, feature) {
+    const geom = feature && feature.geometry;
+    if (!geom) return false;
+    const polys = geom.type === "Polygon" ? [geom.coordinates] : (geom.type === "MultiPolygon" ? geom.coordinates : []);
+    let inside = false;
+    polys.forEach(poly => poly.forEach(ring => {
+        for (let i = 0, j = ring.length - 1; i < ring.length; j = i, i += 1) {
+            const xi = ring[i][0], yi = ring[i][1];
+            const xj = ring[j][0], yj = ring[j][1];
+            if (((yi > lat) !== (yj > lat)) && (lon < ((xj - xi) * (lat - yi)) / (yj - yi) + xi)) inside = !inside;
+        }
+    }));
+    return inside;
+}
+
+function pointInPolygonSafe(lon, lat, feature) {
+    if (typeof turf !== "undefined" && turf.booleanPointInPolygon) {
+        try {
+            return turf.booleanPointInPolygon(turf.point([lon, lat]), feature);
+        } catch (err) {
+            return pointInPolygon(lon, lat, feature);
+        }
+    }
+    return pointInPolygon(lon, lat, feature);
+}
+
+// Segments du contour d'une commune, mis en cache (WeakMap) par feature.
+const segmentsCache = new WeakMap();
+function featureSegments(feature) {
+    let segs = segmentsCache.get(feature);
+    if (!segs) {
+        segs = [];
+        const addPolygon = polygon => {
+            if (!Array.isArray(polygon)) return;
+            polygon.forEach(ring => {
+                if (!Array.isArray(ring)) return;
+                for (let i = 0; i < ring.length - 1; i += 1) {
+                    if (Array.isArray(ring[i]) && Array.isArray(ring[i + 1])) {
+                        segs.push([ring[i], ring[i + 1]]);
+                    }
+                }
+            });
+        };
+        const geom = feature && feature.geometry;
+        if (geom) {
+            if (geom.type === "Polygon") addPolygon(geom.coordinates);
+            else if (geom.type === "MultiPolygon") geom.coordinates.forEach(addPolygon);
+        }
+        segmentsCache.set(feature, segs);
+    }
+    return segs;
+}
+
+// Distance point -> segment, en degrés (x corrigé du cos(lat) pour la longitude).
+function pointSegmentDist(lon, lat, a, b) {
+    const dx = b[0] - a[0], dy = b[1] - a[1];
+    const l2 = dx * dx + dy * dy;
+    if (l2 === 0) return Math.hypot(lon - a[0], lat - a[1]);
+    let t = ((lon - a[0]) * dx + (lat - a[1]) * dy) / l2;
+    t = Math.max(0, Math.min(1, t));
+    const px = a[0] + t * dx, py = a[1] + t * dy;
+    return Math.hypot((lon - px) * Math.cos(lat * Math.PI / 180), lat - py);
+}
+
+// Distance minimale (km) d'un point à la FRONTIÈRE réelle d'une commune (pas au centroïde).
+function boundaryDistanceKm(lon, lat, feature) {
+    const segs = featureSegments(feature);
+    let min = Infinity;
+    for (const seg of segs) {
+        const d = pointSegmentDist(lon, lat, seg[0], seg[1]);
+        if (d < min) min = d;
+        if (min === 0) break;
+    }
+    return min * 111.32; // degrés -> km (ordre de grandeur suffisant pour le seuil de 2 km)
+}
+
+const INCIDENT_PROXIMITY_KM = 2; // seuil de rattachement de secours
+const INCIDENT_AMBIGUITY_KM = 0.1; // marge d'ambiguïté entre 1er et 2e plus proches
+
+// Rattachement d'un incident (WGS84) à une commune. SOURCE UNIQUE DE VÉRITÉ :
+// utilisé par les statistiques, les marqueurs carte, les tableaux et les exports.
+// method : "polygon" (inclusion) | "proximity" (frontière < 2 km, non ambigu) | "none".
+function matchIncidentToCommune(wgsLon, wgsLat) {
+    const geo = getCommunesGeoIndex();
+    // 1. Inclusion polygonale (candidats via index spatial, ordre d'origine conservé).
+    for (const feature of geo.index.query(wgsLon, wgsLat)) {
+        if (pointInPolygonSafe(wgsLon, wgsLat, feature)) {
+            return { feature, method: "polygon", distKm: 0 };
+        }
+    }
+    // 2. Repli par proximité : distance à la FRONTIÈRE réelle (< 2 km), candidats issus de
+    // l'index des boîtes englobantes élargi (et non du seul centroïde, qui manque les points
+    // proches d'une frontière de grande commune).
+    {
+        const cands = geo.index.queryNear(wgsLon, wgsLat, INCIDENT_PROXIMITY_KM + 0.5);
+        let best = null, bestD = Infinity, secondD = Infinity;
+        for (const feature of cands) {
+            const d = boundaryDistanceKm(wgsLon, wgsLat, feature);
+            if (d < bestD) {
+                secondD = bestD;
+                bestD = d;
+                best = feature;
+            } else if (d < secondD) {
+                secondD = d;
+            }
+        }
+        if (best && bestD < INCIDENT_PROXIMITY_KM) {
+            const ambiguous = secondD < INCIDENT_PROXIMITY_KM && (secondD - bestD) <= INCIDENT_AMBIGUITY_KM;
+            if (!ambiguous) {
+                return { feature: best, method: "proximity", distKm: bestD };
+            }
+            return { feature: null, method: "none", distKm: bestD, ambiguous: true };
+        }
+        return { feature: null, method: "none", distKm: best ? bestD : null, ambiguous: false };
+    }
+    return { feature: null, method: "none", distKm: null, ambiguous: false };
+}
+
 function serializeAdjacency(adjacency) {
     if (!(adjacency instanceof Map)) return null;
     const out = {};
@@ -321,7 +463,8 @@ const AppState = {
     proposalAdjacency: null,
     proposalEnclaves: [],
     proposalMode: "cross", // "cross" | "sameAgency" | "sameAgencyEnclaves"
-    matchedIncidentsCount: 0
+    matchedIncidentsCount: 0,
+    matchedProximityCount: 0
 };
 
 function getStorageKey(deptCode = AppState.deptCode) {
@@ -707,6 +850,10 @@ window.estimateDriveMinutes = estimateDriveMinutes;
 window.osrmDriveMinutes = osrmDriveMinutes;
 window.OSRM_URL = OSRM_URL;
 window.driveTimeCache = driveTimeCache;
+window.matchIncidentToCommune = matchIncidentToCommune;
+window.boundaryDistanceKm = boundaryDistanceKm;
+window.pointInPolygon = pointInPolygon;
+window.INCIDENT_PROXIMITY_KM = INCIDENT_PROXIMITY_KM;
 window.validateCommunesGeoJSON = validateCommunesGeoJSON;
 window.normalizeCommunesGeoJSON = normalizeCommunesGeoJSON;
 window.saveStateToSession = saveStateToSession;

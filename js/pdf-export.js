@@ -193,6 +193,8 @@
         return {
             moves,
             seatCoordsByBO,
+            matchedIncidents: AppState.matchedIncidentsCount ?? 0,
+            matchedProximity: AppState.matchedProximityCount ?? 0,
             communesBefore, communesAfter, chantiersBefore, chantiersAfter,
             incidentsBefore, incidentsAfter, incidentsBeforeByYear, incidentsAfterByYear,
             incidentYears: Array.from(incidentYears).sort((a, b) => a.localeCompare(b, "fr")),
@@ -554,6 +556,13 @@
                 body,
                 cursor + 10
             );
+            doc.setFontSize(8);
+            doc.text(
+                `Rattachement géographique : ${data.matchedIncidents} incident(s) rattachés au périmètre, dont ${data.matchedProximity} par proximité (frontière < 2 km, méthode « proximité »). Les incidents non rattachés ne sont jamais comptés.`,
+                margin,
+                cursor + 4
+            );
+            cursor += 8;
         }
 
         // Indicateurs par AI (Agence Interventions) avant/après
