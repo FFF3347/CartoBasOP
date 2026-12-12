@@ -133,3 +133,12 @@ testName("LOT2: recalcul après modification des données - aucun statut périm�
     const totalAcc = [A2, B, C].reduce((n, f) => n + Object.values(f.properties.accidents || {}).reduce((a, b) => a + b, 0), 0);
     assert.strictEqual(totalAcc, 0, "accidents remis à zéro avant recalcul");
 });
+
+testName("IncidentYears.countAll : cumul de toutes les années même avec le filtre « Rien »", () => {
+    AppState.incidentDisplay = "none";
+    const acc = { "2025": 3, "2026": 4 };
+    assert.strictEqual(window.IncidentYears.countVisible(acc), 0, "filtre Rien -> 0 affiché");
+    assert.strictEqual(window.IncidentYears.countAll(acc), 7, "tableau de résultat -> cumul 7");
+    AppState.incidentDisplay = "all";
+    assert.strictEqual(window.IncidentYears.countVisible(acc), 7);
+});

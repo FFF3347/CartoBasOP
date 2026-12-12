@@ -118,6 +118,11 @@
         return result;
     }
 
+    // Cumul de toutes les années, INDÉPENDAMMENT du filtre d'affichage (pour les tableaux de résultat).
+    function countAll(accidents) {
+        return Object.values(accidents || {}).reduce((sum, count) => sum + (Number(count) || 0), 0);
+    }
+
     function countVisible(accidents) {
         return Object.entries(accidents || {}).reduce(
             (sum, [year, count]) => sum + (isVisible(year) ? (Number(count) || 0) : 0),
@@ -156,6 +161,7 @@
         isVisible,
         visibleAccidents,
         countVisible,
+        countAll,
         getYearCounts,
         visibleYearsLabel
     };

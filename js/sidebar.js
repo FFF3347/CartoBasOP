@@ -424,9 +424,10 @@ function updateStatsPanelAndChart() {
         typeof window.isCommuneVisible === "function" ? window.isCommuneVisible(f.properties || {}) : true
     );
 
+    // Cumul de toutes les années, même si le filtre d'affichage des incidents est « Rien ».
     const totalIncidentsVisible = visibleFeatures.reduce((sum, f) => {
         const acc = (f.properties && f.properties.accidents) || {};
-        return sum + window.IncidentYears.countVisible(acc);
+        return sum + window.IncidentYears.countAll(acc);
     }, 0);
 
     const activeMetric = AppState.currentMetric;
@@ -447,7 +448,7 @@ function updateStatsPanelAndChart() {
         summaryEl.innerHTML = `
             <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:6px;margin-top:6px;">
                 <div class="badge">Communes visibles : ${visibleFeatures.length}</div>
-                <div class="badge">Incidents : ${totalIncidentsVisible}</div>
+                <div class="badge" title="Cumul de toutes les années importées, indépendamment du filtre d'affichage">Incidents (cumul) : ${totalIncidentsVisible}</div>
                 <div class="badge">${activeMetric ? `${activeMetric} : ${Math.round(totalActiveMetric)}` : "Indicateur : —"}</div>
                 <div class="badge">Communes modifiées : ${modifiedCount}</div>
             </div>

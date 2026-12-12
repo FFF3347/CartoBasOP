@@ -105,7 +105,8 @@
             const bo = p.bo || none;
             const target = row(bo);
             target.communes += 1;
-            target.incidents += window.IncidentYears ? window.IncidentYears.countVisible(p.accidents) : 0;
+            // Tableau de résultat : cumul de toutes les années, même si le filtre d'affichage est « Rien ».
+            target.incidents += window.IncidentYears ? window.IncidentYears.countAll(p.accidents) : 0;
 
             if (p.originalBO && p.originalBO !== bo) {
                 target.gained += 1;
@@ -134,7 +135,7 @@
         wrap.innerHTML = `
             <table class="analysis-table">
                 <thead>
-                    <tr><th scope="col">BO</th><th scope="col">Communes</th><th scope="col" title="Communes gagnées moins communes perdues par rapport à l’affectation d’origine">Écart</th><th scope="col">Incidents</th></tr>
+                    <tr><th scope="col">BO</th><th scope="col">Communes</th><th scope="col" title="Communes gagnées moins communes perdues par rapport à l’affectation d’origine">Écart</th><th scope="col" title="Cumul de toutes les années importées, indépendamment du filtre d'affichage">Incidents (cumul)</th></tr>
                 </thead>
                 <tbody>${body}</tbody>
             </table>`;
