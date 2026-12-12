@@ -37,37 +37,54 @@ const BASEMAPS = {
     }
 };
 
-// Rend un contrôle Leaflet déplaçable (souris + tactile) : au premier drag, on l'ancre
-// en left/top relatif au conteneur de la carte pour pouvoir le poser n'importe où.
+// Rend un contrôle Leaflet déplaçable (souris + tactile). Au premier drag (> 4 px), le panneau est
+// reparenté dans le conteneur de contrôles de la carte et ancré en left/top absolu : un simple clic
+// ne change rien (le sélecteur de fonds reste cliquable et visible).
 function makeLeafletControlDraggable(control, map) {
     const el = control.getContainer && control.getContainer();
     if (!el || typeof L === "undefined" || !L.DomEvent || typeof document === "undefined") return;
     L.DomEvent.disableClickPropagation(el);
+    L.DomEvent.disableScrollPropagation(el);
     el.style.cursor = "grab";
     el.title = "Déplacer ce panneau";
     let dragging = false;
+    let pending = false;
     let startX = 0, startY = 0, startLeft = 0, startTop = 0;
     const begin = (clientX, clientY) => {
+        pending = true;
+        dragging = false;
+        startX = clientX;
+        startY = clientY;
+    };
+    const anchor = () => {
+        // Reparente dans le conteneur de contrôles de la carte pour ancrer en absolu par rapport à la carte.
+        const mapCont = map.getContainer();
+        const cc = mapCont.querySelector(".leaflet-control-container") || mapCont;
         const rect = el.getBoundingClientRect();
-        const mapRect = map.getContainer().getBoundingClientRect();
+        const mapRect = mapCont.getBoundingClientRect();
+        if (el.parentElement !== cc) cc.appendChild(el);
+        el.style.position = "absolute";
+        el.style.margin = "0";
         el.style.left = (rect.left - mapRect.left) + "px";
         el.style.top = (rect.top - mapRect.top) + "px";
         el.style.right = "auto";
         el.style.bottom = "auto";
-        startX = clientX;
-        startY = clientY;
         startLeft = rect.left - mapRect.left;
         startTop = rect.top - mapRect.top;
         dragging = true;
         el.style.cursor = "grabbing";
     };
     const move = (clientX, clientY) => {
+        if (pending && !dragging) {
+            if (Math.abs(clientX - startX) < 4 && Math.abs(clientY - startY) < 4) return;
+            anchor();
+        }
         if (!dragging) return;
         el.style.left = (startLeft + clientX - startX) + "px";
         el.style.top = (startTop + clientY - startY) + "px";
     };
-    const end = () => { dragging = false; el.style.cursor = "grab"; };
-    L.DomEvent.on(el, "mousedown", e => { begin(e.clientX, e.clientY); L.DomEvent.preventDefault(e); });
+    const end = () => { pending = false; dragging = false; el.style.cursor = "grab"; };
+    L.DomEvent.on(el, "mousedown", e => { begin(e.clientX, e.clientY); });
     L.DomEvent.on(document, "mousemove", e => move(e.clientX, e.clientY));
     L.DomEvent.on(document, "mouseup", end);
     L.DomEvent.on(el, "touchstart", e => { if (e.touches.length) begin(e.touches[0].clientX, e.touches[0].clientY); }, { passive: true });
