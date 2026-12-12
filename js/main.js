@@ -298,6 +298,9 @@ async function bootstrapCartePage() {
     renderBOLegendFilters();
 
     try {
+        // Ouverture sur un écran neuf : la session précédente est toujours vidée
+        // (données importées ET étude/bascules) avant le chargement du département.
+        await clearSessionState(depCode);
         const result = await initDepartmentState(depCode);
         updateDepartmentHeader(result.source);
 

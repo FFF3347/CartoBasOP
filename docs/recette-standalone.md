@@ -6,6 +6,7 @@ Fichier testé : `cartobasop-standalone.html` à la racine du dépôt (ouvrir en
 Cochez chaque étape. En cas d'échec, notez le symptôme exact + capture d'écran.
 
 ## 1. Ouverture locale du fichier
+- [ ] À chaque ouverture du fichier : écran neuf (aucune commune basculée/étoilée de l'étude précédente, aucun fichier réimporté automatiquement).
 - [ ] La page s'ouvre sans erreur dans la console (F12 → Console : aucune erreur rouge).
 - [ ] La page d'accueil s'affiche (choix de département 40 / 64 / 65 ou saisie libre).
 
