@@ -285,12 +285,52 @@ function getCommuneName(props = {}) {
     return String(props.nom || props.commune || props.NOM_COM || getCommuneInsee(props) || "Commune");
 }
 
+function isValidGeometry(geometry) {
+    if (!geometry || (geometry.type !== "Polygon" && geometry.type !== "MultiPolygon")) return false;
+    if (!Array.isArray(geometry.coordinates)) return false;
+    let ok = false;
+    const check = c => {
+        if (Array.isArray(c) && c.length && typeof c[0] === "number" && typeof c[1] === "number") {
+            ok = true;
+            return;
+        }
+        if (Array.isArray(c)) c.forEach(check);
+    };
+    check(geometry.coordinates);
+    return ok;
+}
+
+// Rapport de validation d'un GeoJSON de communes (import ou restauration).
+function validateCommunesGeoJSON(geojson) {
+    const errors = [];
+    if (!geojson || typeof geojson !== "object" || Array.isArray(geojson)) {
+        return { ok: false, errors: ["Contenu JSON invalide : objet attendu."], validFeatures: 0, dropped: 0 };
+    }
+    if (geojson.type && geojson.type !== "FeatureCollection") {
+        errors.push("type « " + geojson.type + " » au lieu de « FeatureCollection ».");
+    }
+    if (!Array.isArray(geojson.features)) {
+        errors.push("champ « features » absent ou non tableau.");
+        return { ok: false, errors, validFeatures: 0, dropped: 0 };
+    }
+    let valid = 0;
+    let dropped = 0;
+    geojson.features.forEach(f => {
+        if (f && typeof f === "object" && isValidGeometry(f.geometry)) valid += 1;
+        else dropped += 1;
+    });
+    if (!valid) errors.push("aucune feature avec une géométrie Polygone/MultiPolygone valide.");
+    else if (dropped) errors.push(dropped + " feature(s) ignorée(s) : géométrie invalide.");
+    return { ok: valid > 0, errors, validFeatures: valid, dropped };
+}
+
 function normalizeCommunesGeoJSON(geojson) {
     if (!geojson || !Array.isArray(geojson.features)) {
         return { type: "FeatureCollection", features: [] };
     }
 
-    geojson.features.forEach(feature => {
+    const features = geojson.features.filter(f => f && typeof f === "object" && isValidGeometry(f.geometry));
+    features.forEach(feature => {
         if (!feature.properties) {
             feature.properties = {};
         }
@@ -313,68 +353,55 @@ function normalizeCommunesGeoJSON(geojson) {
         }
     });
 
-    return geojson;
+    return { type: "FeatureCollection", features };
 }
 
 function saveStateToSession() {
-    if (!AppState.deptCode) return;
+    if (!AppState.deptCode) return Promise.resolve(false);
 
+    const payload = {
+        deptCode: AppState.deptCode,
+        geoSource: AppState.geoSource,
+        communesData: AppState.communesData,
+        chantierData: AppState.chantierData,
+        boData: AppState.boData,
+        incidentData: AppState.incidentData,
+        currentMetric: AppState.currentMetric,
+        driftColumns: AppState.driftColumns,
+        boList: AppState.boList,
+        boColors: AppState.boColors,
+        visibleBOs: Array.from(AppState.visibleBOs),
+        visibleRangesChantier: Array.from(AppState.visibleRangesChantier),
+        incidentDisplay: AppState.incidentDisplay,
+        moves: AppState.moves,
+        proposalMoves: AppState.proposalMoves,
+        proposalAdjacency: serializeAdjacency(AppState.proposalAdjacency),
+        matchedIncidentsCount: AppState.matchedIncidentsCount ?? 0
+    };
+
+    // Stockage fiable : préférences légères en sessionStorage, gros volumes en IndexedDB.
+    if (typeof StorageDB !== "undefined" && StorageDB && typeof StorageDB.savePayload === "function") {
+        return StorageDB.savePayload(getStorageKey(AppState.deptCode), payload);
+    }
+
+    // Repli historique (sessionStorage seul) si js/storage.js absent.
     try {
-        const payload = {
-            deptCode: AppState.deptCode,
-            geoSource: AppState.geoSource,
-            communesData: AppState.communesData,
-            chantierData: AppState.chantierData,
-            boData: AppState.boData,
-            incidentData: AppState.incidentData,
-            currentMetric: AppState.currentMetric,
-            driftColumns: AppState.driftColumns,
-            boList: AppState.boList,
-            boColors: AppState.boColors,
-            visibleBOs: Array.from(AppState.visibleBOs),
-            visibleRangesChantier: Array.from(AppState.visibleRangesChantier),
-            incidentDisplay: AppState.incidentDisplay,
-            moves: AppState.moves,
-            proposalMoves: AppState.proposalMoves,
-            proposalAdjacency: serializeAdjacency(AppState.proposalAdjacency),
-            matchedIncidentsCount: AppState.matchedIncidentsCount ?? 0
-        };
         sessionStorage.setItem(getStorageKey(AppState.deptCode), JSON.stringify(payload));
     } catch (err) {
-        if (err && err.name === "QuotaExceededError") {
-            try {
-                const essentialPayload = {
-                    deptCode: AppState.deptCode,
-                    geoSource: AppState.geoSource,
-                    communesData: AppState.communesData,
-                    incidentData: AppState.incidentData,
-                    matchedIncidentsCount: AppState.matchedIncidentsCount ?? 0,
-                    currentMetric: AppState.currentMetric,
-            driftColumns: AppState.driftColumns,
-                    boList: AppState.boList,
-                    boColors: AppState.boColors,
-                    visibleBOs: Array.from(AppState.visibleBOs),
-                    visibleRangesChantier: Array.from(AppState.visibleRangesChantier),
-            incidentDisplay: AppState.incidentDisplay,
-                    moves: AppState.moves,
-                    proposalMoves: AppState.proposalMoves
-                };
-                sessionStorage.setItem(getStorageKey(AppState.deptCode), JSON.stringify(essentialPayload));
-                return;
-            } catch (fallbackErr) {
-                console.warn("Impossible d'enregistrer même l'état essentiel dans sessionStorage :", fallbackErr);
-            }
-        }
         console.warn("Impossible d'enregistrer l'état dans sessionStorage :", err);
     }
+    return Promise.resolve(true);
 }
 
-function restoreStateFromSession(deptCode) {
+async function restoreStateFromSession(deptCode) {
     try {
-        const raw = sessionStorage.getItem(getStorageKey(deptCode));
-        if (!raw) return false;
-
-        const saved = JSON.parse(raw);
+        let saved = null;
+        if (typeof StorageDB !== "undefined" && StorageDB && typeof StorageDB.loadPayload === "function") {
+            saved = await StorageDB.loadPayload(getStorageKey(deptCode));
+        } else {
+            const raw = sessionStorage.getItem(getStorageKey(deptCode));
+            if (raw) saved = JSON.parse(raw);
+        }
         if (!saved || !saved.communesData) return false;
 
         AppState.deptCode = deptCode;
@@ -461,18 +488,23 @@ function restoreStateFromSession(deptCode) {
 
         return true;
     } catch (err) {
-        console.warn("Lecture sessionStorage impossible :", err);
+        console.warn("Restauration de l'état impossible :", err);
         return false;
     }
 }
 
 function clearSessionState(deptCode = AppState.deptCode) {
-    if (!deptCode) return;
+    if (!deptCode) return Promise.resolve(false);
+    const key = getStorageKey(deptCode);
+    if (typeof StorageDB !== "undefined" && StorageDB && typeof StorageDB.clearPayload === "function") {
+        return StorageDB.clearPayload(key);
+    }
     try {
-        sessionStorage.removeItem(getStorageKey(deptCode));
+        sessionStorage.removeItem(key);
     } catch (err) {
         console.warn("Suppression sessionStorage impossible :", err);
     }
+    return Promise.resolve(true);
 }
 
 function resetAppState(deptCode = AppState.deptCode) {
@@ -575,7 +607,7 @@ function resetDataState() {
 async function initDepartmentState(depCode, { forceReload = false } = {}) {
     AppState.deptCode = String(depCode);
 
-    if (!forceReload && restoreStateFromSession(AppState.deptCode)) {
+    if (!forceReload && (await restoreStateFromSession(AppState.deptCode))) {
         return {
             source: AppState.geoSource,
             restored: true,
@@ -617,6 +649,8 @@ window.resetDataState = resetDataState;
 window.AppState = AppState;
 window.getCommuneInsee = getCommuneInsee;
 window.getCommuneName = getCommuneName;
+window.isValidGeometry = isValidGeometry;
+window.validateCommunesGeoJSON = validateCommunesGeoJSON;
 window.normalizeCommunesGeoJSON = normalizeCommunesGeoJSON;
 window.saveStateToSession = saveStateToSession;
 window.restoreStateFromSession = restoreStateFromSession;

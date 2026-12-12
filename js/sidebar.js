@@ -159,11 +159,12 @@ function renderBOLegendFilters() {
         const label = document.createElement("label");
         label.className = "filter-item";
 
+        const escHtml = typeof escapeHtml === "function" ? escapeHtml : (v => String(v ?? ""));
         label.innerHTML = `
             <span class="filter-item-left">
-                <input type="checkbox" class="bo-filter-cb" data-bo="${bo}" ${isChecked ? "checked" : ""}>
+                <input type="checkbox" class="bo-filter-cb" data-bo="${escHtml(bo)}" ${isChecked ? "checked" : ""}>
                 <span class="color-swatch is-circle" style="background:${color};"></span>
-                <span>${bo}</span>
+                <span>${escHtml(bo)}</span>
             </span>
         `;
 
@@ -389,9 +390,10 @@ function handleCommuneSearchInput(query) {
 
         const item = document.createElement("div");
         item.className = "search-result-item";
+        const escHtml = typeof escapeHtml === "function" ? escapeHtml : (v => String(v ?? ""));
         item.innerHTML = `
-            <span><b>${nom}</b> <span style="color:var(--text-muted);">(${insee})</span></span>
-            <span style="color:var(--accent-primary);font-size:11px;">${bo}</span>
+            <span><b>${escHtml(nom)}</b> <span style="color:var(--text-muted);">(${escHtml(insee)})</span></span>
+            <span style="color:var(--accent-primary);font-size:11px;">${escHtml(bo)}</span>
         `;
         item.addEventListener("click", () => {
             resultsBox.classList.remove("is-visible");
@@ -709,6 +711,7 @@ function updateStatsPanelAndChart() {
 }
 
 function renderSelectedCommunesList() {
+    const escHtml = typeof escapeHtml === "function" ? escapeHtml : (v => String(v ?? ""));
     const box = document.getElementById("selectedCommunesBox");
     if (!box) return;
 
@@ -737,8 +740,8 @@ function renderSelectedCommunesList() {
                 const insee = getCommuneInsee(p);
                 const name = getCommuneName(p);
                 return `
-                    <button type="button" data-remove-selected-insee="${insee}" style="text-align:left;padding:5px 7px;border:1px solid var(--border-subtle);border-radius:6px;background:var(--bg-tertiary);color:var(--text-primary);cursor:pointer;">
-                        ${name} <span style="color:var(--text-muted);">(${insee})</span>
+                    <button type="button" data-remove-selected-insee="${escHtml(insee)}" style="text-align:left;padding:5px 7px;border:1px solid var(--border-subtle);border-radius:6px;background:var(--bg-tertiary);color:var(--text-primary);cursor:pointer;">
+                        ${escHtml(name)} <span style="color:var(--text-muted);">(${escHtml(insee)})</span>
                     </button>
                 `;
             }).join("")}

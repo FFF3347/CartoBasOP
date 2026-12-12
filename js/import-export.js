@@ -596,6 +596,14 @@ function handleGeoJSONFileImport(file) {
         reader.onload = event => {
             try {
                 const json = JSON.parse(event.target.result);
+                const report = typeof validateCommunesGeoJSON === "function" ? validateCommunesGeoJSON(json) : { ok: true, dropped: 0, errors: [] };
+                if (!report.ok) {
+                    reject(new Error("GeoJSON invalide : " + report.errors.join(" ; ")));
+                    return;
+                }
+                if (report.dropped) {
+                    console.warn(report.dropped + " feature(s) du GeoJSON ignorée(s) (géométrie invalide).");
+                }
                 const normalized = normalizeCommunesGeoJSON(json);
                 AppState.communesData = normalized;
                 AppState.geoSource = "imported";

@@ -20,6 +20,7 @@ const DEPARTMENTS = ["40", "64", "65"];
 
 const JS_ORDER = [
     "js/state.js",
+    "js/storage.js",
     "js/incident-years.js",
     "js/bo-propose.js",
     "js/map.js",
