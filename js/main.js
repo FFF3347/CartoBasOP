@@ -291,6 +291,7 @@ function initPanelSplitters() {
 async function bootstrapCartePage() {
     const depCode = resolveDepartmentCode();
     initMap();
+    if (typeof initOSMPower === "function") initOSMPower();
     bindSidebarAndImportEvents();
     initPanelSplitters();
     renderChantierLegendFilters();

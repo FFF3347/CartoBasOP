@@ -38,6 +38,7 @@ const JS_ORDER = [
     "js/incident-years.js",
     "js/bo-propose.js",
     "js/map.js",
+    "js/osm-power.js",
     "js/bo-spread.js",
     "js/import-export.js",
     "js/sidebar.js",
