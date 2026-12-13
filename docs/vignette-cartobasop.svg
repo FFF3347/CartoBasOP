@@ -1,35 +1,61 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="480" viewBox="0 0 1200 480">
   <defs>
     <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#0b1220"/><stop offset="1" stop-color="#0f172a"/>
+      <stop offset="0" stop-color="#070d1f"/><stop offset="0.55" stop-color="#0b1220"/><stop offset="1" stop-color="#131c3a"/>
     </linearGradient>
-    <radialGradient id="glow" cx="0.25" cy="0.25" r="0.7">
-      <stop offset="0" stop-color="#0ea5e9" stop-opacity="0.28"/><stop offset="1" stop-color="#0ea5e9" stop-opacity="0"/>
+    <radialGradient id="glow" cx="0.22" cy="0.18" r="0.85">
+      <stop offset="0" stop-color="#0ea5e9" stop-opacity="0.38"/><stop offset="0.55" stop-color="#6366f1" stop-opacity="0.16"/><stop offset="1" stop-color="#0ea5e9" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glow2" cx="0.95" cy="0.95" r="0.7">
+      <stop offset="0" stop-color="#f59e0b" stop-opacity="0.20"/><stop offset="1" stop-color="#f59e0b" stop-opacity="0"/>
     </radialGradient>
     <linearGradient id="accent" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0" stop-color="#38bdf8"/><stop offset="1" stop-color="#fbbf24"/>
+      <stop offset="0" stop-color="#38bdf8"/><stop offset="0.6" stop-color="#818cf8"/><stop offset="1" stop-color="#fbbf24"/>
+    </linearGradient>
+    <linearGradient id="titleGrad" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#f8fafc"/><stop offset="1" stop-color="#bae6fd"/>
+    </linearGradient>
+    <linearGradient id="panel" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1e293b"/><stop offset="1" stop-color="#141d33"/>
     </linearGradient>
     <pattern id="dots" width="26" height="26" patternUnits="userSpaceOnUse">
-      <circle cx="2" cy="2" r="1.1" fill="#334155" opacity="0.5"/>
+      <circle cx="2" cy="2" r="1.1" fill="#475569" opacity="0.55"/>
     </pattern>
+    <filter id="soft" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="10" stdDeviation="14" flood-color="#000000" flood-opacity="0.45"/>
+    </filter>
   </defs>
   <rect width="1200" height="480" fill="url(#bg)"/>
   <rect width="1200" height="480" fill="url(#glow)"/>
-  <rect width="1200" height="480" fill="url(#dots)" opacity="0.35"/>
+  <rect width="1200" height="480" fill="url(#glow2)"/>
+  <rect width="1200" height="480" fill="url(#dots)" opacity="0.4"/>
 
-  <rect x="48" y="42" width="72" height="6" rx="3" fill="url(#accent)"/>
-  <text x="48" y="118" font-size="56" font-weight="800" font-family="Segoe UI, Arial, sans-serif"><tspan fill="#f8fafc">Carto</tspan><tspan fill="#38bdf8">BasOp</tspan></text>
-  <text x="48" y="154" font-size="18.5" fill="#7dd3fc" font-family="Segoe UI, Arial, sans-serif">Rééquilibrer les BO par les chantiers, commune par commune</text>
-  <rect x="48" y="185" width="9" height="9" rx="2.5" fill="#38bdf8"/><text x="66" y="196" font-size="15.2" fill="#cbd5e1" font-family="Segoe UI, Arial, sans-serif">Carte chantiers &amp; incidents HTA — un seul fichier HTML, même hors-ligne</text>
-  <rect x="48" y="215" width="9" height="9" rx="2.5" fill="#fbbf24"/><text x="66" y="226" font-size="15.2" fill="#cbd5e1" font-family="Segoe UI, Arial, sans-serif">« Proposer » : bascules auto entre BO (3 périmètres), siège verrouillé</text>
-  <rect x="48" y="245" width="9" height="9" rx="2.5" fill="#34d399"/><text x="66" y="256" font-size="15.2" fill="#cbd5e1" font-family="Segoe UI, Arial, sans-serif">Chaque BO ramenée vers sa moyenne des années précédentes</text>
-  <rect x="48" y="275" width="9" height="9" rx="2.5" fill="#f472b6"/><text x="66" y="286" font-size="15.2" fill="#cbd5e1" font-family="Segoe UI, Arial, sans-serif">Exports CSV / Excel / dossier PDF : cartes, tableaux par BO et AI</text>
-  <text x="48" y="316" font-size="15" fill="#fbbf24" font-family="Segoe UI, Arial, sans-serif">★</text>
-  <text x="66" y="316" font-size="14.0" fill="#94a3b8" font-family="Segoe UI, Arial, sans-serif">communes basculées proposées</text>
-  <text x="48" y="448" font-size="11.7" fill="#64748b" font-family="Segoe UI, Arial, sans-serif">CartoBasOp — cartographie &amp; reventilation des BO · France entière possible (hors-ligne : 40/64/65)</text>
+  <g filter="url(#soft)">
+    <rect x="44" y="38" width="150" height="26" rx="13" fill="#0ea5e9" fill-opacity="0.14" stroke="#38bdf8" stroke-opacity="0.6"/>
+    <circle cx="62" cy="51" r="4" fill="#34d399"/><text x="74" y="55.5" font-size="12.5" font-weight="700" letter-spacing="1.5" fill="#7dd3fc" font-family="Segoe UI, Arial, sans-serif">HORS-LIGNE</text>
+  </g>
+  <text x="48" y="122" font-size="60" font-weight="800" font-family="Segoe UI, Arial, sans-serif" fill="url(#titleGrad)">Carto<tspan fill="#38bdf8">BasOp</tspan></text>
+  <rect x="50" y="140" width="330" height="4" rx="2" fill="url(#accent)"/>
+  <text x="48" y="176" font-size="19" fill="#a5c8e8" font-family="Segoe UI, Arial, sans-serif">Rééquilibrer les BO par les chantiers, commune par commune</text>
+  <g font-family="Segoe UI, Arial, sans-serif" font-size="15.2" fill="#dbe6f3">
+    <rect x="48" y="200" width="26" height="26" rx="8" fill="#38bdf8" fill-opacity="0.18" stroke="#38bdf8"/><text x="55" y="218.5" font-size="14" fill="#38bdf8">■</text><text x="84" y="218" >Carte chantiers &amp; incidents HTA — un seul fichier HTML</text>
+    <rect x="48" y="236" width="26" height="26" rx="8" fill="#fbbf24" fill-opacity="0.16" stroke="#fbbf24"/><text x="55" y="254.5" font-size="14" fill="#fbbf24">★</text><text x="84" y="254">« Proposer » : bascules auto entre BO (3 périmètres)</text>
+    <rect x="48" y="272" width="26" height="26" rx="8" fill="#34d399" fill-opacity="0.16" stroke="#34d399"/><text x="55" y="290.5" font-size="14" fill="#34d399">✓</text><text x="84" y="290">Chaque BO ramenée vers sa moyenne des années passées</text>
+    <rect x="48" y="308" width="26" height="26" rx="8" fill="#f472b6" fill-opacity="0.16" stroke="#f472b6"/><text x="55" y="326.5" font-size="14" fill="#f472b6">⇩</text><text x="84" y="326">Exports CSV / Excel / dossier PDF complet</text>
+  </g>
+  <g filter="url(#soft)">
+    <rect x="48" y="356" width="308" height="34" rx="17" fill="#fbbf24" fill-opacity="0.12" stroke="#fbbf24" stroke-opacity="0.7"/>
+    <text x="66" y="379" font-size="17" fill="#fbbf24">★</text>
+    <text x="88" y="379" font-size="14.5" font-weight="600" fill="#fde68a" font-family="Segoe UI, Arial, sans-serif">communes basculées proposées, étoilées sur la carte</text>
+  </g>
+  <text x="48" y="448" font-size="11.7" fill="#7c8db0" font-family="Segoe UI, Arial, sans-serif">CartoBasOp — cartographie &amp; reventilation des BO · France entière possible (hors-ligne : 40/64/65)</text>
 
-  <rect x="696" y="24" width="480" height="432" rx="14" fill="#1e293b" stroke="#334155" stroke-width="1.5"/>
-  <rect x="696" y="24" width="480" height="3" rx="1.5" fill="#38bdf8" opacity="0.55"/>
+  <g filter="url(#soft)">
+    <rect x="696" y="24" width="480" height="432" rx="14" fill="url(#panel)" stroke="#3b4a6b" stroke-width="1.5"/>
+  </g>
+  <rect x="696" y="24" width="480" height="30" rx="14" fill="#0ea5e9" fill-opacity="0.10"/>
+  <circle cx="714" cy="39" r="4" fill="#f87171"/><circle cx="728" cy="39" r="4" fill="#fbbf24"/><circle cx="742" cy="39" r="4" fill="#34d399"/>
+  <text x="760" y="44" font-size="12.5" font-weight="700" fill="#7dd3fc" font-family="Segoe UI, Arial, sans-serif">CARTE — CHANTIERS PAR BO (65)</text>
   <clipPath id="mapclip"><rect x="712" y="40" width="448" height="264" rx="8"/></clipPath>
   <g clip-path="url(#mapclip)">
     <rect x="712" y="40" width="448" height="264" fill="#0f172a"/>
@@ -37,9 +63,18 @@
     <circle cx="892.7" cy="159.8" r="11" fill="#0f172a" opacity="0.45"/><text x="892.7" y="166.8" font-size="20" text-anchor="middle" fill="#fbbf24" stroke="#0f172a" stroke-width="0.8">★</text><circle cx="917.0" cy="146.7" r="11" fill="#0f172a" opacity="0.45"/><text x="917.0" y="153.7" font-size="20" text-anchor="middle" fill="#fbbf24" stroke="#0f172a" stroke-width="0.8">★</text><circle cx="890.8" cy="184.6" r="11" fill="#0f172a" opacity="0.45"/><text x="890.8" y="191.6" font-size="20" text-anchor="middle" fill="#fbbf24" stroke="#0f172a" stroke-width="0.8">★</text><circle cx="899.1" cy="155.0" r="11" fill="#0f172a" opacity="0.45"/><text x="899.1" y="162.0" font-size="20" text-anchor="middle" fill="#fbbf24" stroke="#0f172a" stroke-width="0.8">★</text>
   </g>
   <rect x="712" y="40" width="448" height="264" rx="8" fill="none" stroke="#334155" stroke-width="1"/>
-  <rect x="712" y="316" width="11" height="11" rx="3" fill="#38bdf8"/><text x="729" y="326" font-size="12" fill="#cbd5e1" font-family="Segoe UI, Arial, sans-serif">ARGELES (90)</text>
-<rect x="940" y="316" width="11" height="11" rx="3" fill="#c084fc"/><text x="957" y="326" font-size="12" fill="#cbd5e1" font-family="Segoe UI, Arial, sans-serif">ARREAU (120)</text>
-<rect x="712" y="336" width="11" height="11" rx="3" fill="#4ade80"/><text x="729" y="346" font-size="12" fill="#cbd5e1" font-family="Segoe UI, Arial, sans-serif">BAGNERES (77)</text>
-<rect x="940" y="336" width="11" height="11" rx="3" fill="#475569"/><text x="957" y="346" font-size="12" fill="#cbd5e1" font-family="Segoe UI, Arial, sans-serif">Hors périmètre BO (47)</text>
-<rect x="712" y="356" width="11" height="11" rx="3" fill="#fb923c"/><text x="729" y="366" font-size="12" fill="#cbd5e1" font-family="Segoe UI, Arial, sans-serif">TARBES (135)</text>
+  <g font-family="Segoe UI, Arial, sans-serif">
+    <g filter="url(#soft)"><rect x="712" y="312" width="212" height="24" rx="12" fill="#0f172a" fill-opacity="0.55" stroke="#334155"/></g>
+    <rect x="722" y="318" width="11" height="11" rx="3" fill="#38bdf8"/><text x="739" y="327.5" font-size="12" fill="#cbd5e1">ARGELÈS (90)</text>
+    <g filter="url(#soft)"><rect x="936" y="312" width="212" height="24" rx="12" fill="#0f172a" fill-opacity="0.55" stroke="#334155"/></g>
+    <rect x="946" y="318" width="11" height="11" rx="3" fill="#c084fc"/><text x="963" y="327.5" font-size="12" fill="#cbd5e1">ARREAU (120)</text>
+    <g filter="url(#soft)"><rect x="712" y="342" width="212" height="24" rx="12" fill="#0f172a" fill-opacity="0.55" stroke="#334155"/></g>
+    <rect x="722" y="348" width="11" height="11" rx="3" fill="#4ade80"/><text x="739" y="357.5" font-size="12" fill="#cbd5e1">BAGNÈRES (77)</text>
+    <g filter="url(#soft)"><rect x="936" y="342" width="212" height="24" rx="12" fill="#0f172a" fill-opacity="0.55" stroke="#334155"/></g>
+    <rect x="946" y="348" width="11" height="11" rx="3" fill="#475569"/><text x="963" y="357.5" font-size="12" fill="#cbd5e1">Hors périmètre BO (47)</text>
+    <g filter="url(#soft)"><rect x="712" y="372" width="212" height="24" rx="12" fill="#0f172a" fill-opacity="0.55" stroke="#334155"/></g>
+    <rect x="722" y="378" width="11" height="11" rx="3" fill="#fb923c"/><text x="739" y="387.5" font-size="12" fill="#cbd5e1">TARBES (135)</text>
+    <g filter="url(#soft)"><rect x="936" y="372" width="212" height="24" rx="12" fill="#fbbf24" fill-opacity="0.12" stroke="#fbbf24"/></g>
+    <text x="946" y="388" font-size="13" fill="#fbbf24">★</text><text x="963" y="387.5" font-size="12" fill="#fde68a">communes basculées</text>
+  </g>
 </svg>

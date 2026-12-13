@@ -12,28 +12,31 @@
     }
     .sheet { width: 188mm; min-height: 279mm; padding: 4mm 3mm; }
     .header { display: flex; gap: 6mm; align-items: center; border-bottom: 2.5pt solid #0369a1; padding-bottom: 3mm; }
-    .header img { width: 74mm; border-radius: 3mm; }
-    .header h1 { margin: 0; font-size: 24pt; color: #0369a1; }
+    .header img { width: 74mm; border-radius: 3mm; box-shadow: 0 2mm 6mm rgba(2, 132, 199, 0.35); border: 0.8pt solid #bae6fd; }
+    .header h1 { margin: 0; font-size: 26pt; background: linear-gradient(90deg, #0369a1, #0ea5e9 55%, #f59e0b); -webkit-background-clip: text; background-clip: text; color: transparent; letter-spacing: 0.2pt; }
     .header .sub { font-size: 10.5pt; color: #4b5563; margin-top: 1mm; }
     .pitch {
-        margin: 4mm 0; padding: 3mm 5mm; background: #0f172a; color: #f8fafc;
-        border-left: 4pt solid #38bdf8; border-radius: 2mm; font-size: 11.5pt; font-weight: 600;
+        margin: 4mm 0; padding: 3.5mm 5mm; color: #f8fafc; font-size: 11.5pt; font-weight: 600;
+        background: linear-gradient(100deg, #0f172a 0%, #0c4a6e 60%, #075985 100%);
+        border-left: 4pt solid #38bdf8; border-radius: 2mm;
+        box-shadow: 0 1.5mm 4mm rgba(2, 132, 199, 0.25);
     }
     .pitch small { display: block; font-weight: 400; color: #7dd3fc; font-size: 8pt; margin-top: 1mm; }
     h2 { font-size: 12pt; color: #0369a1; margin: 4mm 0 1.5mm; border-bottom: 1pt solid #bae6fd; padding-bottom: 0.8mm; }
+    h2::before { content: "\25B8  "; color: #0ea5e9; }
     h3 { font-size: 10pt; color: #075985; margin: 2.5mm 0 1mm; }
     .cols { display: flex; gap: 5mm; }
     .cols > div { flex: 1; }
-    .box { background: #fff1f2; border: 0.8pt solid #fda4af; border-left: 3pt solid #e11d48; border-radius: 2mm; padding: 2.5mm 3.5mm; }
-    .box.ok { background: #f0fdf4; border-color: #86efac; border-left-color: #16a34a; }
+    .box { background: linear-gradient(180deg, #fff5f5, #fff1f2); border: 0.8pt solid #fda4af; border-left: 3pt solid #e11d48; border-radius: 2mm; padding: 2.5mm 3.5mm; box-shadow: 0 1mm 2.5mm rgba(225, 29, 72, 0.08); }
+    .box.ok { background: linear-gradient(180deg, #f2fdf6, #f0fdf4); border-color: #86efac; border-left-color: #16a34a; box-shadow: 0 1mm 2.5mm rgba(22, 163, 74, 0.10); }
     ul { margin: 1mm 0 1.5mm 4.5mm; padding: 0; }
     li { margin-bottom: 1mm; }
     table { width: 100%; border-collapse: collapse; margin: 1mm 0 2mm; }
     th, td { border: 0.5pt solid #9ca3af; padding: 1.2mm 2mm; vertical-align: top; text-align: left; font-size: 8.6pt; }
     th { background: #e0f2fe; color: #075985; }
     .steps { display: flex; gap: 4mm; margin-top: 2mm; }
-    .step { flex: 1; background: #f0f9ff; border: 0.8pt solid #7dd3fc; border-radius: 2mm; padding: 2.5mm; text-align: center; }
-    .step b.num { display: inline-block; background: #0369a1; color: #fff; border-radius: 50%; width: 5.5mm; height: 5.5mm; line-height: 5.5mm; font-size: 10pt; }
+    .step { flex: 1; background: linear-gradient(180deg, #f0f9ff, #e0f2fe); border: 0.8pt solid #7dd3fc; border-radius: 2mm; padding: 2.5mm; text-align: center; box-shadow: 0 1mm 3mm rgba(3, 105, 161, 0.12); }
+    .step b.num { display: inline-block; background: linear-gradient(135deg, #0ea5e9, #0369a1); color: #fff; border-radius: 50%; width: 5.5mm; height: 5.5mm; line-height: 5.5mm; font-size: 10pt; box-shadow: 0 0.8mm 2mm rgba(3, 105, 161, 0.4); }
     .footer { margin-top: 4mm; padding-top: 2mm; border-top: 0.6pt solid #d1d5db; font-size: 7.6pt; color: #6b7280; display: flex; justify-content: space-between; }
     code { font-family: Consolas, monospace; font-size: 8.4pt; background: #f3f4f6; padding: 0 1.5pt; border-radius: 1mm; }
 </style>
