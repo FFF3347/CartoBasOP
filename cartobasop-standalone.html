@@ -9891,6 +9891,16 @@ const importDialogs = [];
     }
 
     function addTable(doc, title, head, body, startY) {
+        // Titre solidaire du tableau : si le bloc titre+tableau ne tient pas dans la page,
+        // on saute une page AVANT d'imprimer le titre (sinon le titre resterait seul en bas de page).
+        const pageH = doc.internal.pageSize.getHeight();
+        const margin = 12;
+        const rowH = 5.2; // fontSize 8 + cellPadding 1.5 (mm)
+        const estH = 7 + 6 + body.length * rowH + 4; // titre + en-tête + lignes + marge
+        if (startY > margin + 8 && startY + estH > pageH - margin) {
+            doc.addPage();
+            startY = margin + 4;
+        }
         doc.setFontSize(12);
         doc.text(title, 12, startY);
         doc.autoTable({
