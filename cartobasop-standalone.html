@@ -7595,6 +7595,13 @@ async function handleBOFileImport(file) {
     AppState.boStaff = staff;
     rebuildBOListFromData();
     mergeBOsIntoCommunes();
+    // Diagnostic périmètre : communes du périmètre chargées mais absentes du fichier BO (dept filtré).
+    const horsBO = AppState.communesData && Array.isArray(AppState.communesData.features)
+        ? AppState.communesData.features.filter(f => ((f.properties || {}).bo || DEFAULT_BO) === DEFAULT_BO).length
+        : 0;
+    if (horsBO > 0 && typeof window.showSidebarToast === "function") {
+        window.showSidebarToast(`Périmètre : ${horsBO} commune(s) sans BO dans le fichier pour le département ${AppState.deptCode} -> « ${DEFAULT_BO} » (chantiers/incidents rattachés à cette ligne).`, 8000);
+    }
     saveStateToSession();
     return rows;
 }
