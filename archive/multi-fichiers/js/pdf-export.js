@@ -120,8 +120,20 @@
 
             if (boBefore !== boAfter && beforeVisible && afterVisible) {
                 const fc = featureCenter(featureByInsee.get(insee));
-                const driveBefore = (fc && seatCoordsByBO[boBefore]) ? estimateDriveMinutes(fc, seatCoordsByBO[boBefore]) : null;
-                const driveAfter = (fc && seatCoordsByBO[boAfter]) ? estimateDriveMinutes(fc, seatCoordsByBO[boAfter]) : null;
+                const V = window.Vallees;
+                const deptKey = String(AppState.deptCode || "").split(",")[0].trim();
+                const seatBefore = seatCoordsByBO[boBefore] || null;
+                const seatAfter = seatCoordsByBO[boAfter] || null;
+                const valleyInsee = V ? V.valleyOf(fc[1], fc[0], deptKey) : null;
+                const valleyBefore = seatBefore && V ? V.valleyOf(seatBefore[1], seatBefore[0], deptKey) : null;
+                const valleyAfter = seatAfter && V ? V.valleyOf(seatAfter[1], seatAfter[0], deptKey) : null;
+                const ivBefore = !!(V && fc && seatBefore && V.interValley(fc, seatBefore, deptKey));
+                const ivAfter = !!(V && fc && seatAfter && V.interValley(fc, seatAfter, deptKey));
+                const penalty = V ? V.colPenaltyMin() : 0;
+                let driveBefore = (fc && seatBefore) ? estimateDriveMinutes(fc, seatBefore) : null;
+                let driveAfter = (fc && seatAfter) ? estimateDriveMinutes(fc, seatAfter) : null;
+                if (ivBefore && driveBefore != null) driveBefore += penalty; // estimation : +X min par trajet inter-vallées
+                if (ivAfter && driveAfter != null) driveAfter += penalty;
                 moves.push({
                     insee,
                     commune: getCommuneName(p),
@@ -134,7 +146,13 @@
                     driveAfter,
                     driveSourceBefore: "est",
                     driveSourceAfter: "est",
-                    center: fc
+                    center: fc,
+                    valleyInsee,
+                    valleyBefore,
+                    valleyAfter,
+                    interValleyBefore: ivBefore,
+                    interValleyAfter: ivAfter,
+                    colAfter: (ivAfter && V) ? V.colNear(fc, seatAfter, deptKey) : null
                 });
                 if (!moveMatrix[boBefore]) moveMatrix[boBefore] = {};
                 moveMatrix[boBefore][boAfter] = (moveMatrix[boBefore][boAfter] || 0) + 1;
@@ -540,9 +558,16 @@
             `Communes basculées (${data.moves.length})`,
             ["INSEE", "Commune", "Ancienne BO", "Nouvelle BO", "Ancienne AI", "Nouvelle AI", "Enclave", "Délai route (min)"],
             data.moves.map(m => [m.insee, m.commune, m.boBefore, m.boAfter, m.aiBefore, m.aiAfter, m.enclave,
-                m.driveAfter == null ? "—" : "~" + m.driveAfter + (m.driveSourceAfter === "osrm" ? " (OSRM)" : " (est.)")]),
+                m.driveAfter == null ? "—" : "~" + m.driveAfter + (m.driveSourceAfter === "osrm" ? " (OSRM)" : " (est.)") + (m.interValleyAfter ? " (vallée" + (m.colAfter ? " via " + m.colAfter : "") + ")" : "")]),
             20
         );
+        // Info « passage des vallées » : part des bascules inter-vallées (franchissement de col).
+        const ivCount = data.moves.filter(m => m.interValleyAfter).length;
+        if (data.moves.length) {
+            doc.setFontSize(9);
+            doc.text(`Bascules inter-vallées (franchissement de col) : ${ivCount}/${data.moves.length} (${Math.round(100 * ivCount / data.moves.length)} %) — pénalité estimation +${window.Vallees ? window.Vallees.colPenaltyMin() : 20} min par trajet.`, margin, cursor + 4, { maxWidth: contentW });
+            cursor += 8;
+        }
         // Note méthodologique : délais calculés entre points géographiques représentatifs
         // (centre de la commune, commune-siège de la BO), pas entre les adresses exactes des BO.
         doc.setFontSize(8);
@@ -730,7 +755,9 @@
             const stats = `(${s.chantiers} ch., ${s.incidents} inc.)`;
             const delay = dir === "out" ? m.driveBefore : m.driveAfter;
             const src = dir === "out" ? m.driveSourceBefore : m.driveSourceAfter;
-            const delayTxt = delay == null ? "" : ` · ~${delay} min (${src === "osrm" ? "OSRM" : "est."})`;
+            const iv = dir === "out" ? m.interValleyBefore : m.interValleyAfter;
+            const col = dir === "out" ? null : m.colAfter;
+            const delayTxt = delay == null ? "" : ` · ~${delay} min (${src === "osrm" ? "OSRM" : "est."})${iv ? " (vallée" + (col ? " via " + col : "") + ")" : ""}`;
             return dir === "out" ? `${m.commune} ${stats} -> ${m.boAfter}${delayTxt}` : `${m.boBefore} -> ${m.commune} ${stats}${delayTxt}`;
         };
         let yMap = 0;

@@ -1,0 +1,22 @@
+{
+  "dept": "65",
+  "note": "Heuristique : chaque commune est rattachée à la vallée dont l'ancre est la plus proche (haversine). Un trajet commune<->siège est « inter-vallées » si les deux vallées diffèrent ; le col franchi est le col le plus proche du segment.",
+  "vallees": [
+    { "nom": "Gave de Pau (Lourdes)", "lat": 43.097, "lon": -0.046 },
+    { "nom": "Plaine de Tarbes", "lat": 43.233, "lon": 0.074 },
+    { "nom": "Vallée de Bagnères", "lat": 43.065, "lon": 0.170 },
+    { "nom": "Vallée de Campan", "lat": 43.010, "lon": 0.190 },
+    { "nom": "Vallée des Gaves (Argelès)", "lat": 42.970, "lon": -0.100 },
+    { "nom": "Vallée de Luz (Luz)", "lat": 42.870, "lon": -0.010 },
+    { "nom": "Vallée d'Aure (Arreau)", "lat": 42.905, "lon": 0.370 },
+    { "nom": "Vallée de Louron", "lat": 42.870, "lon": 0.400 }
+  ],
+  "cols": [
+    { "nom": "Col du Tourmalet", "lat": 42.908, "lon": -0.040, "vallées": ["Vallée de Luz (Luz)", "Vallée de Bagnères"] },
+    { "nom": "Col d'Aubisque", "lat": 42.972, "lon": -0.368, "vallées": ["Vallée des Gaves (Argelès)", "Gave de Pau (Lourdes)"] },
+    { "nom": "Col de Peyresourde", "lat": 42.934, "lon": -0.330, "vallées": ["Vallée des Gaves (Argelès)", "Vallée de Louron"] },
+    { "nom": "Col d'Aspin", "lat": 42.932, "lon": 0.262, "vallées": ["Vallée d'Aure (Arreau)", "Vallée de Campan"] },
+    { "nom": "Hourquette d'Ancizan", "lat": 42.872, "lon": 0.298, "vallées": ["Vallée d'Aure (Arreau)", "Vallée de Campan"] },
+    { "nom": "Col de Beyrède", "lat": 42.862, "lon": 0.287, "vallées": ["Vallée d'Aure (Arreau)", "Vallée de Louron"] }
+  ]
+}

@@ -451,6 +451,7 @@ function updateStatsPanelAndChart() {
                 <div class="badge" title="Cumul de toutes les années importées, indépendamment du filtre d'affichage">Incidents (cumul) : ${totalIncidentsVisible}</div>
                 <div class="badge">${activeMetric ? `${activeMetric} : ${Math.round(totalActiveMetric)}` : "Indicateur : —"}</div>
                 <div class="badge">Communes modifiées : ${modifiedCount}</div>
+                ${window.Vallees && typeof window.Vallees.countInterValleyMoves === "function" && Object.keys(AppState.proposalMoves || {}).length ? `<div class="badge" title="Bascules inter-vallées (franchissement de col) : pénalité +${window.Vallees.colPenaltyMin()} min en estimation">Inter-vallées : ${window.Vallees.countInterValleyMoves(AppState.proposalMoves, AppState.communesData, AppState.boData)}/${Object.keys(AppState.proposalMoves).length}</div>` : ""}
             </div>
         `;
     }
