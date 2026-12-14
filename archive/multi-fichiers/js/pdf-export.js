@@ -705,6 +705,7 @@
         // Cartes globales avant / après (rendu vectoriel, JPEG), à la fin du dossier
         doc.addPage();
         doc.setFontSize(14);
+        const firstMapPage = doc.getNumberOfPages(); // addPage() vient d'ajouter la 1ère page carte
         doc.text("Carte globale", margin, 18);
         const globalBounds = allCommunesBounds();
         const imgAfter = globalBounds ? captureMap(false, globalBounds) : null;
@@ -795,8 +796,6 @@
             doc.setFontSize(7);
             doc.text(outLines.length ? outLines.join("\n") : "—", margin, listY + 4, { maxWidth: half - 4 });
             doc.text(inLines.length ? inLines.join("\n") : "—", margin + half + 6, listY + 4, { maxWidth: half - 10 });
-            doc.setFontSize(6);
-            doc.text("~min = délai de route vers le siège de cette BO : (OSRM) = temps de conduite réel en ligne, (est.) = estimation hors ligne (vol d'oiseau x1,35 / 55 km/h)", margin, listY + 4 + Math.max(outLines.length, inLines.length, 1) * 3 + 1, { maxWidth: contentW });
             yMap = y + blockH;
             // Trait de séparation entre les BO (laissé à l'écart du titre du bloc suivant).
             doc.setDrawColor(203, 213, 225);
@@ -804,6 +803,15 @@
             doc.line(margin, yMap - 2, pageW - margin, yMap - 2);
             yMap += 4;
         }
+
+        // Pied de page unique sur chaque page contenant une carte : légende des délais de route.
+        const noteDelai = "~min = délai de route vers le siège de cette BO : (OSRM) = temps de conduite réel en ligne, (est.) = estimation hors ligne (vol d'oiseau x1,35 / 55 km/h)";
+        for (let pge = firstMapPage; pge <= doc.getNumberOfPages(); pge += 1) {
+            doc.setPage(pge);
+            doc.setFontSize(6);
+            doc.text(noteDelai, margin, pageH - 6, { maxWidth: contentW });
+        }
+        doc.setPage(doc.getNumberOfPages());
 
         const depSuffix = AppState.deptCode ? `_${AppState.deptCode}` : "";
         const filename = `dossier_cartobasop${depSuffix}.pdf`;
