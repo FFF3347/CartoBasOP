@@ -564,7 +564,7 @@
         const ivCount = data.moves.filter(m => m.interValleyAfter).length;
         if (data.moves.length) {
             doc.setFontSize(9);
-            doc.text(`Bascules inter-vallées (franchissement de col) : ${ivCount}/${data.moves.length} (${Math.round(100 * ivCount / data.moves.length)} %) — pénalité estimation +${window.Vallees ? window.Vallees.colPenaltyMin() : 20} min par trajet.`, margin, cursor + 4, { maxWidth: contentW });
+            doc.text(`Bascules inter-vallées (franchissement de col) : ${ivCount}/${data.moves.length} (${Math.round(100 * ivCount / data.moves.length)} %) — pénalité +${window.Vallees ? window.Vallees.colPenaltyMin() : 20} min par trajet (aussi sur le temps OSRM).`, margin, cursor + 4, { maxWidth: contentW });
             cursor += 8;
         }
         // Note méthodologique : délais calculés entre points géographiques représentatifs
