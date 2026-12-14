@@ -9866,6 +9866,46 @@ const importDialogs = [];
         return div;
     }
 
+    // URL du blob PDF courant (pour révoquer l'ancien quand un nouveau dossier est prêt).
+    let currentPdfUrl = null;
+
+    // Panneau « dossier prêt » avec un lien <a download> cliquable par l'utilisateur :
+    // le clic est un vrai geste utilisateur, donc le navigateur ne bloque pas le
+    // téléchargement et n'affiche pas l'invite « télécharger plusieurs fichiers ».
+    function showDownloadPanel(url, filename, sizeBytes) {
+        if (currentPdfUrl && currentPdfUrl !== url) {
+            try { URL.revokeObjectURL(currentPdfUrl); } catch (err) { /* ignore */ }
+        }
+        currentPdfUrl = url;
+        const old = document.getElementById("pdfDownloadPanel");
+        if (old) old.remove();
+        const ko = Math.max(1, Math.round((sizeBytes || 0) / 1024));
+        const safeName = escapeHtml(filename);
+        const panel = document.createElement("div");
+        panel.id = "pdfDownloadPanel";
+        panel.style.cssText = "position:fixed;top:16px;left:50%;transform:translateX(-50%);z-index:6000;display:flex;align-items:center;gap:12px;background:#0f172a;border:1.5px solid #38bdf8;border-radius:12px;padding:10px 16px;color:#e2e8f0;font-size:14px;box-shadow:0 16px 50px rgba(0,0,0,0.5);max-width:92vw;";
+        panel.innerHTML = '<span style="white-space:nowrap;">Dossier PDF prêt (' + ko + ' Ko)</span>' +
+            '<a id="pdfDownloadLink" href="' + url + '" download="' + safeName + '" style="background:#0369a1;color:#fff;text-decoration:none;font-weight:600;padding:7px 14px;border-radius:8px;white-space:nowrap;">Enregistrer ' + safeName + '</a>' +
+            '<button id="pdfDownloadClose" type="button" title="Fermer" style="background:none;border:none;color:#94a3b8;font-size:18px;cursor:pointer;padding:2px 6px;">✕</button>';
+        document.body.appendChild(panel);
+        const release = () => {
+            if (panel.parentNode) panel.parentNode.removeChild(panel);
+            if (currentPdfUrl === url) {
+                try { URL.revokeObjectURL(url); } catch (err) { /* ignore */ }
+                currentPdfUrl = null;
+            }
+        };
+        panel.querySelector("#pdfDownloadLink").addEventListener("click", () => {
+            console.log("[PDF] téléchargement lancé par clic utilisateur -> " + filename);
+            // Laisse le temps au téléchargement de démarrer, puis nettoie.
+            setTimeout(release, 20000);
+        });
+        panel.querySelector("#pdfDownloadClose").addEventListener("click", release);
+        // Le panneau disparaît de lui-même au bout de 5 min s'il n'est pas utilisé.
+        setTimeout(() => { if (panel.parentNode) release(); }, 300000);
+        return panel;
+    }
+
     // Image d'un graphique de l'outil : fond sombre identique au panneau (le texte clair reste lisible sur le PDF).
     function chartDataUrl(canvas) {
         const tmp = document.createElement("canvas");
@@ -10302,30 +10342,28 @@ const importDialogs = [];
 
         const depSuffix = AppState.deptCode ? `_${AppState.deptCode}` : "";
         const filename = `dossier_cartobasop${depSuffix}.pdf`;
-        // UN SEUL chemin de téléchargement (blob + ancre) : doc.save() pouvait déclencher le
-        // téléchargement ET lever une exception, ce qui provoquait deux invites d'enregistrement.
+        // Le téléchargement n'est PAS lancé par un clic programmatique sur l'ancre : après les attentes
+        // réseau (OSRM), l'activation utilisateur a expiré et Chrome affiche alors l'invite
+        // « fff3347.github.io souhaite télécharger plusieurs fichiers » à chaque nouvel export.
+        // À la place, on affiche un panneau avec un VRAI lien <a download> cliquable : le clic
+        // est un geste utilisateur -> téléchargement normal, aucun prompt de permission.
+        let blob;
         try {
-            const blob = doc.output("blob");
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement("a");
-            a.href = url;
-            a.download = filename;
-            document.body.appendChild(a);
-            a.click();
-            a.remove();
-            setTimeout(() => URL.revokeObjectURL(url), 10000);
-            console.log(`[PDF] téléchargement lancé -> ${filename}`);
+            blob = doc.output("blob");
         } catch (saveErr) {
-            console.error("[PDF] téléchargement impossible :", saveErr);
-            throw new Error("Téléchargement bloqué par le navigateur : réessayez, ou autorisez les téléchargements pour ce site.");
+            console.error("[PDF] génération du blob impossible :", saveErr);
+            throw new Error("Génération du PDF impossible : réessayez.");
         }
+        const url = URL.createObjectURL(blob);
+        console.log(`[PDF] dossier prêt -> ${filename} (${Math.max(1, Math.round(blob.size / 1024))} Ko)`);
+        showDownloadPanel(url, filename, blob.size);
         return data.moves.length;
         } finally {
             if (overlay && overlay.parentNode) overlay.parentNode.removeChild(overlay);
         }
     }
 
-    window.PDFExport = { exportDossier, computeDossierData, enrichDriveTimes, summarizeTotals };
+    window.PDFExport = { exportDossier, computeDossierData, enrichDriveTimes, summarizeTotals, showDownloadPanel };
 })();
 
 </script>
@@ -11222,7 +11260,7 @@ function bindSidebarAndImportEvents() {
         exportPdfBtn.disabled = true;
         try {
             const count = await window.PDFExport.exportDossier();
-            showSidebarToast(`Dossier PDF téléchargé (${count} bascule(s)).`, 5200);
+            showSidebarToast(`Dossier PDF prêt (${count} bascule(s)) : cliquez sur « Enregistrer » dans le bandeau en haut de page.`, 6000);
         } catch (err) {
             console.error("Export PDF :", err);
             showSidebarToast(err.message || "Export PDF impossible.");

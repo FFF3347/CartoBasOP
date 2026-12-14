@@ -216,3 +216,13 @@ await testName("enrichDriveTimes : pénalité col +20 min aussi sur le temps OSR
     assert.strictEqual(data2.moves[0].driveAfter, 15, "pas de col -> 15 min sans pénalité");
 });
 })();
+
+(async () => {
+await testName("téléchargement PDF : panneau avec lien cliquable par l'utilisateur, aucun a.click() programmatique (évite l'invite « télécharger plusieurs fichiers » du navigateur)", async () => {
+    const src = fs.readFileSync(path.join(__dirname, "../js/pdf-export.js"), "utf8");
+    assert.ok(!/\ba\.click\(\)/.test(src), "aucun a.click() programmatique ne doit rester dans pdf-export.js");
+    assert.ok(src.includes("showDownloadPanel"), "le panneau de téléchargement cliquable doit exister");
+    assert.ok(/<a id="pdfDownloadLink"[^>]*download=/.test(src.replace(/\s+/g, " ")) || src.includes('download="'), "le lien doit porter l'attribut download");
+    assert.strictEqual(typeof PDFExport.showDownloadPanel, "function", "showDownloadPanel doit être exporté sur window.PDFExport");
+});
+})();
