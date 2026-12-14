@@ -3451,7 +3451,7 @@ body.col-resizing * {
     <ul>
         <li><b>📄 Bascules (CSV)</b> : communes basculées <b>triées par Ancienne BO</b>, avec BO origine/cible, AI origine/cible, dérive et indicateur d'enclave.</li>
         <li><b>💾 Nouvelles BO (Excel)</b> : <b>uniquement les communes basculées</b>, triées par Ancienne BO, avec <i>Ancienne BO / Nouvelle BO / Ancienne AI / Nouvelle AI</i>. Les colonnes Concession, Couleur, EPCI, Unité Urbaine, Base Opérationnelle et Agence Intervention ne sont pas exportées (évite les doublons).</li>
-        <li><b>📑 Dossier (PDF)</b> — génération ~30 s (pop-up d'attente) :
+        <li><b>📑 Dossier (PDF)</b> — génération ~30 s (pop-up d'attente), puis un <b>bandeau « Dossier PDF prêt »</b> en haut de page : cliquez sur <b>« Enregistrer »</b> pour sauvegarder le fichier (ce clic évite l'invite du navigateur « télécharger plusieurs fichiers ») :
             <ul>
                 <li><b>Page 1</b> : 3 histogrammes pleine largeur, même taille, haute résolution : état initial, état modifié (même échelle), variation par BO (après − avant).</li>
                 <li><b>Page 2+ (synthèse)</b> : liste des communes basculées (tri Ancienne BO) avec <b>délai de route</b> vers le siège de la nouvelle BO — <b>(OSRM)</b> = temps réel en ligne, <b>(est.)</b> = estimation hors ligne (points géographiques représentatifs, pas les adresses exactes) ; nb de communes et de chantiers par BO avant/après, incidents HTA par BO par année (variation %), indicateurs par <b>AI</b>, enclaves par BO (communes isolées), top 5 <b>sièges</b>/<b>causes</b> par année, parts relatives (%) de chaque BO. <b>Passage des cols (France entière)</b> : délai tagué <b>(vallée via col X)</b> quand le trajet commune–siège franchit un col (< 5 km du segment), pénalité <b>+20 min</b> dès qu'un col est franchi (même sur le temps OSRM calculé en ligne), ligne de synthèse « % de bascules inter-vallées » et badge « Inter-vallées » dans le panneau Analyse.</li>
@@ -3477,7 +3477,7 @@ body.col-resizing * {
         </tr>
         <tr>
             <td><b>Frontières des BO</b><br>(rattachements BO / AI / INSEE)</td>
-            <td><b>Fichier APOR joint</b> : lecture automatique des rattachements par code INSEE, sans retraitement manuel.<br>Colonnes : <code>Département</code>, <code>INSEE</code>, <code>Base Opérationnelle</code> (+ <code>Agence</code> facultative pour les propositions « même agence »)<br>Si le classeur contient aussi un onglet <code>EFFECTIFS</code> (<code>Base Opérationnelle</code> + <code>Nb de techniciens</code>), les effectifs sont lus automatiquement : colonne « Eff. » dans le tableau par BO et colonnes « Effectif » / « Ch./agent » dans le dossier PDF.</td>
+            <td><b>Fichier APOR joint</b> : lecture automatique des rattachements par code INSEE, sans retraitement manuel.<br>Colonnes : <code>Département</code>, <code>INSEE</code>, <code>Base Opérationnelle</code> (+ <code>Agence</code> facultative pour les propositions « même agence »)<br>Si le classeur contient aussi un onglet <code>EFFECTIFS</code> (<code>Base Opérationnelle</code> + <code>Nb de techniciens</code>), les effectifs sont lus automatiquement : colonne « Eff. » dans le tableau par BO et colonnes « Effectif » / « Ch./agent » dans le dossier PDF (colonne « Ch./agent » colorée en dégradé : vert = minimum, orange = maximum).</td>
             <td><code>Liste Communes par AO et BO.xlsx</code></td>
         </tr>
         <tr>
@@ -9930,7 +9930,19 @@ const importDialogs = [];
         return h;
     }
 
-    function addTable(doc, title, head, body, startY) {
+    // Couleur d'une cellule « Ch./agent » : dégradé vert (minimum) -> orange (maximum).
+    // Retourne [r,g,b] pour jsPDF, ou null si la valeur n'est pas numérique.
+    function chantierAgentColor(value, min, max) {
+        if (value == null || !Number.isFinite(Number(value))) return null;
+        const v = Number(value);
+        const lo = [22, 163, 74];   // vert #16a34a (minimum)
+        const hi = [249, 115, 22];  // orange #f97316 (maximum)
+        const range = max - min;
+        const t = range > 0 ? Math.min(1, Math.max(0, (v - min) / range)) : 0;
+        return lo.map((c, i) => Math.round(c + (hi[i] - c) * t));
+    }
+
+    function addTable(doc, title, head, body, startY, extra) {
         // Titre solidaire du tableau : si le bloc titre+tableau ne tient pas dans la page,
         // on saute une page AVANT d'imprimer le titre (sinon le titre resterait seul en bas de page).
         const pageH = doc.internal.pageSize.getHeight();
@@ -9951,7 +9963,8 @@ const importDialogs = [];
             pageBreak: "avoid",
             rowPageBreak: "avoid",
             styles: { fontSize: 8, cellPadding: 1.5 },
-            headStyles: { fillColor: [3, 105, 161] }
+            headStyles: { fillColor: [3, 105, 161] },
+            ...(extra || {})
         });
         return doc.lastAutoTable.finalY;
     }
@@ -10116,16 +10129,33 @@ const importDialogs = [];
         // Nb de chantiers par BO avant/après
         if (data.metric) {
             const allBOs2 = Array.from(new Set([...Object.keys(data.chantiersBefore), ...Object.keys(data.chantiersAfter)])).sort((a, b) => a.localeCompare(b, "fr"));
+            // Valeurs « Ch./agent » par ligne (pour le dégradé de couleur vert -> orange).
+            const caByRow = allBOs2.map(bo => {
+                const eff = (typeof getBOEffectif === "function") ? getBOEffectif(bo) : null;
+                return eff ? Math.round((data.chantiersAfter[bo] || 0) / eff * 10) / 10 : null;
+            });
+            const caVals = caByRow.filter(v => v != null);
+            const caMin = caVals.length ? Math.min(...caVals) : 0;
+            const caMax = caVals.length ? Math.max(...caVals) : 0;
             cursor = addTable(
                 doc,
                 `Nombre de chantiers (${data.metric}) par BO — avant / après`,
                 ["BO", "Avant", "Après", "Effectif", "Ch./agent"],
-                allBOs2.map(bo => {
+                allBOs2.map((bo, i) => {
                     const eff = (typeof getBOEffectif === "function") ? getBOEffectif(bo) : null;
-                    const ca = eff ? Math.round((data.chantiersAfter[bo] || 0) / eff * 10) / 10 : null;
+                    const ca = caByRow[i];
                     return [bo, String(Math.round(data.chantiersBefore[bo] || 0)), String(Math.round(data.chantiersAfter[bo] || 0)), eff == null ? "—" : String(eff), ca == null ? "—" : String(ca)];
                 }),
-                cursor + 10
+                cursor + 10,
+                {
+                    // Colonne « Ch./agent » (index 4) : vert au minimum, orange au maximum.
+                    didParseCell: hookData => {
+                        if (hookData.section === "body" && hookData.column.index === 4) {
+                            const color = chantierAgentColor(caByRow[hookData.row.index], caMin, caMax);
+                            if (color) hookData.cell.styles.textColor = color;
+                        }
+                    }
+                }
             );
         }
 
@@ -10363,7 +10393,7 @@ const importDialogs = [];
         }
     }
 
-    window.PDFExport = { exportDossier, computeDossierData, enrichDriveTimes, summarizeTotals, showDownloadPanel };
+    window.PDFExport = { exportDossier, computeDossierData, enrichDriveTimes, summarizeTotals, showDownloadPanel, chantierAgentColor };
 })();
 
 </script>

@@ -458,7 +458,19 @@
         return h;
     }
 
-    function addTable(doc, title, head, body, startY) {
+    // Couleur d'une cellule « Ch./agent » : dégradé vert (minimum) -> orange (maximum).
+    // Retourne [r,g,b] pour jsPDF, ou null si la valeur n'est pas numérique.
+    function chantierAgentColor(value, min, max) {
+        if (value == null || !Number.isFinite(Number(value))) return null;
+        const v = Number(value);
+        const lo = [22, 163, 74];   // vert #16a34a (minimum)
+        const hi = [249, 115, 22];  // orange #f97316 (maximum)
+        const range = max - min;
+        const t = range > 0 ? Math.min(1, Math.max(0, (v - min) / range)) : 0;
+        return lo.map((c, i) => Math.round(c + (hi[i] - c) * t));
+    }
+
+    function addTable(doc, title, head, body, startY, extra) {
         // Titre solidaire du tableau : si le bloc titre+tableau ne tient pas dans la page,
         // on saute une page AVANT d'imprimer le titre (sinon le titre resterait seul en bas de page).
         const pageH = doc.internal.pageSize.getHeight();
@@ -479,7 +491,8 @@
             pageBreak: "avoid",
             rowPageBreak: "avoid",
             styles: { fontSize: 8, cellPadding: 1.5 },
-            headStyles: { fillColor: [3, 105, 161] }
+            headStyles: { fillColor: [3, 105, 161] },
+            ...(extra || {})
         });
         return doc.lastAutoTable.finalY;
     }
@@ -644,16 +657,33 @@
         // Nb de chantiers par BO avant/après
         if (data.metric) {
             const allBOs2 = Array.from(new Set([...Object.keys(data.chantiersBefore), ...Object.keys(data.chantiersAfter)])).sort((a, b) => a.localeCompare(b, "fr"));
+            // Valeurs « Ch./agent » par ligne (pour le dégradé de couleur vert -> orange).
+            const caByRow = allBOs2.map(bo => {
+                const eff = (typeof getBOEffectif === "function") ? getBOEffectif(bo) : null;
+                return eff ? Math.round((data.chantiersAfter[bo] || 0) / eff * 10) / 10 : null;
+            });
+            const caVals = caByRow.filter(v => v != null);
+            const caMin = caVals.length ? Math.min(...caVals) : 0;
+            const caMax = caVals.length ? Math.max(...caVals) : 0;
             cursor = addTable(
                 doc,
                 `Nombre de chantiers (${data.metric}) par BO — avant / après`,
                 ["BO", "Avant", "Après", "Effectif", "Ch./agent"],
-                allBOs2.map(bo => {
+                allBOs2.map((bo, i) => {
                     const eff = (typeof getBOEffectif === "function") ? getBOEffectif(bo) : null;
-                    const ca = eff ? Math.round((data.chantiersAfter[bo] || 0) / eff * 10) / 10 : null;
+                    const ca = caByRow[i];
                     return [bo, String(Math.round(data.chantiersBefore[bo] || 0)), String(Math.round(data.chantiersAfter[bo] || 0)), eff == null ? "—" : String(eff), ca == null ? "—" : String(ca)];
                 }),
-                cursor + 10
+                cursor + 10,
+                {
+                    // Colonne « Ch./agent » (index 4) : vert au minimum, orange au maximum.
+                    didParseCell: hookData => {
+                        if (hookData.section === "body" && hookData.column.index === 4) {
+                            const color = chantierAgentColor(caByRow[hookData.row.index], caMin, caMax);
+                            if (color) hookData.cell.styles.textColor = color;
+                        }
+                    }
+                }
             );
         }
 
@@ -891,5 +921,5 @@
         }
     }
 
-    window.PDFExport = { exportDossier, computeDossierData, enrichDriveTimes, summarizeTotals, showDownloadPanel };
+    window.PDFExport = { exportDossier, computeDossierData, enrichDriveTimes, summarizeTotals, showDownloadPanel, chantierAgentColor };
 })();

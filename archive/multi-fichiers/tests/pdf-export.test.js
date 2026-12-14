@@ -226,3 +226,18 @@ await testName("téléchargement PDF : panneau avec lien cliquable par l'utilisa
     assert.strictEqual(typeof PDFExport.showDownloadPanel, "function", "showDownloadPanel doit être exporté sur window.PDFExport");
 });
 })();
+
+(async () => {
+await testName("chantierAgentColor : dégradé vert (min) -> orange (max) pour la colonne Ch./agent", async () => {
+    const f = PDFExport.chantierAgentColor;
+    assert.strictEqual(typeof f, "function", "chantierAgentColor exporté");
+    assert.deepStrictEqual(f(1, 1, 5), [22, 163, 74], "minimum = vert #16a34a");
+    assert.deepStrictEqual(f(5, 1, 5), [249, 115, 22], "maximum = orange #f97316");
+    assert.deepStrictEqual(f(3, 1, 5), [136, 139, 48], "milieu = interpolation à mi-chemin");
+    assert.deepStrictEqual(f(99, 1, 5), [249, 115, 22], "valeur au-dessus du max -> orange (borné)");
+    assert.deepStrictEqual(f(-3, 1, 5), [22, 163, 74], "valeur sous le min -> vert (borné)");
+    assert.deepStrictEqual(f(2, 2, 2), [22, 163, 74], "plage nulle (min == max) -> vert");
+    assert.strictEqual(f(null, 1, 5), null, "valeur nulle -> pas de couleur");
+    assert.strictEqual(f("—", 1, 5), null, "valeur non numérique -> pas de couleur");
+});
+})();
