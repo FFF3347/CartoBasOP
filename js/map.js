@@ -35,6 +35,19 @@ const BASEMAPS = {
         url: "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}",
         attribution: "Esri, HERE, Garmin, FAO, NOAA, USGS"
     },
+    contour: {
+        label: "Courbes de niveau (OpenTopoMap)",
+        // OpenTopoMap : carte topographique AVEC courbes de niveau. Ordre des tuiles {z}/{x}/{y}.
+        // Peut être bloqué en file:// (politique tuiles comme OSM) -> secours : "Altitude (Esri)".
+        url: "https://tile.opentopomap.org/{z}/{x}/{y}.png",
+        attribution: "OpenTopoMap (CC-BY-SA), OpenStreetMap"
+    },
+    hillshade: {
+        label: "Altitude (Esri hillshade)",
+        // Hillshade Esri : relief en ombré, même infra MapServer ({z}/{y}/{x}), OK en file:// et HTTPS.
+        url: "https://server.arcgisonline.com/ArcGIS/rest/services/Elevation/World_Hillshade/MapServer/tile/{z}/{y}/{x}",
+        attribution: "Esri, HERE, Garmin, FAO, NOAA, USGS"
+    },
     satellite: {
         label: "🛰️ Satellite (Esri)",
         // MapServer Esri : l'ordre des tuiles est {z}/{y}/{x}
