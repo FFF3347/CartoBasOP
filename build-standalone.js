@@ -252,7 +252,10 @@ function selfVerify(html, options = {}) {
         const markupOnly = html
             .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, "")
             .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, "");
-        const external = [...markupOnly.matchAll(/\b(?:src|href)\s*=\s*"https?:\/\/[^"]+"/gi)];
+        // Liens externes de NAVIGATION autorisés (<a href="https://...">) : la page ne charge rien.
+        // Toute autre référence externe (src=..., href sur <link>/<img>/...) reste interdite.
+        const withoutAnchors = markupOnly.replace(/<a\b[^>]*\bhref\s*=\s*"https?:\/\/[^"]+"[^>]*>/gi, "");
+        const external = [...withoutAnchors.matchAll(/\b(?:src|href)\s*=\s*"https?:\/\/[^"]+"/gi)];
         if (external.length) errors.push(`${external.length} référence(s) externe(s) restante(s) : ${external.slice(0, 3).map(m => m[0]).join(", ")}...`);
     }
     for (const rel of JS_ORDER) {
