@@ -18,9 +18,10 @@ jobs:
         with:
           node-version: 20
 
-      - name: Tests unitaires (node tests/*.test.js)
+      - name: Tests unitaires (sources archivées dans archive/multi-fichiers)
         run: |
           fail=0
+          cd archive/multi-fichiers
           for t in tests/*.test.js; do
             echo "== $t"
             node "$t" || fail=1

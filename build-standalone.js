@@ -26,6 +26,9 @@ const path = require("path");
 const crypto = require("crypto");
 
 const ROOT = __dirname;
+// Sources multi-fichiers ARCHIVÉES : la distribution officielle est le standalone à la racine.
+// Le build lit les sources dans archive/multi-fichiers et écrit le standalone à la racine.
+const SRC = path.join(ROOT, "archive", "multi-fichiers");
 const DIST_DIR = path.join(ROOT, "dist");
 const OUTPUT = path.join(DIST_DIR, "cartobasop.html");
 const CANONICAL_OUTPUT = path.join(ROOT, "cartobasop-standalone.html");
@@ -99,7 +102,7 @@ const SPA_GLUE = `
 `;
 
 function readFile(rel) {
-    return fs.readFileSync(path.join(ROOT, rel), "utf8");
+    return fs.readFileSync(path.join(SRC, rel), "utf8");
 }
 
 function extractBody(html) {
@@ -225,7 +228,7 @@ function verifySourceConsistency() {
     }
     for (const rel of JS_ORDER) {
         if (!localScripts.has(rel)) errors.push(`JS_ORDER contient ${rel} mais aucune page ne le charge`);
-        if (!fs.existsSync(path.join(ROOT, rel))) errors.push(`${rel} listé dans JS_ORDER mais absent du disque`);
+        if (!fs.existsSync(path.join(SRC, rel))) errors.push(`${rel} listé dans JS_ORDER mais absent du disque`);
     }
     for (const rel of localScripts) {
         if (!JS_ORDER.includes(rel)) errors.push(`${rel} chargé par une page HTML mais absent de JS_ORDER (non inliné !)`);
@@ -277,7 +280,7 @@ async function buildHtml(options = {}) {
 
     const indexHtml = readFile("index.html");
     const carteHtml = readFile("carte.html");
-    const guideHtml = readFile("docs/guide-express-cartobasop.html");
+    const guideHtml = fs.readFileSync(path.join(ROOT, "docs/guide-express-cartobasop.html"), "utf8");
     const embeddedByDept = DEPARTMENTS.map(dep => {
         const raw = readFile(`data/communes-${dep}.geojson`).trim();
         return `"${dep}": ${JSON.stringify(raw).replace(/</g, "\\\\u003c")}`;

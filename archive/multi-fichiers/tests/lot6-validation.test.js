@@ -134,13 +134,13 @@ testName("LOT6 interaction LOT1 : buildAdjacency - vraies limitrophes détectée
 });
 
 testName("LOT6 synchro web/standalone : le fichier racine est à jour (build-standalone --check)", () => {
-    const root = path.join(__dirname, "../cartobasop-standalone.html");
+    const root = path.join(__dirname, "../../../cartobasop-standalone.html");
     assert.ok(fs.existsSync(root), "cartobasop-standalone.html existe à la racine");
     assert.ok(fs.statSync(root).size > 1000000, "fichier autonome non vide");
     // --check régénère en mémoire et compare au fichier canonique (dist/ est gitignoré :
     // on ne s'y appuie pas ici pour rester valable en CI avant le build).
     const { spawnSync } = require("child_process");
-    const res = spawnSync(process.execPath, [path.join(__dirname, "../build-standalone.js"), "--check"], { encoding: "utf8" });
+    const res = spawnSync(process.execPath, [path.join(__dirname, "../../../build-standalone.js"), "--check"], { encoding: "utf8" });
     assert.strictEqual(res.status, 0, "standalone à jour avec les sources web : " + (res.stdout || "") + (res.stderr || ""));
 });
 

@@ -7,7 +7,7 @@ const assert = require("assert");
 const fs = require("fs");
 const path = require("path");
 
-const build = require("../build-standalone.js");
+const build = require("../../../build-standalone.js");
 
 function testName(name, fn) {
     return Promise.resolve()
