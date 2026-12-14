@@ -18,7 +18,7 @@ Cochez chaque étape. En cas d'échec, notez le symptôme exact + capture d'écr
 
 ## 3. Import de fichiers (zone de dépôt unique, détection auto)
 - [ ] Déposer le fichier **Chantiers** (.xlsx) → pastille « Chantiers : chargés », communes colorées selon l'indicateur.
-- [ ] Déposer le fichier **Frontières AI / BO** (.xlsx) → pastille « Bases Op. : chargées », légende BO mise à jour.
+- [ ] Déposer le fichier **Frontières AI / BO** (.xlsx) → pastille « Bases Op. : chargées », légende BO mise à jour. Si le classeur contient aussi un onglet **EFFECTIFS** (Base Opérationnelle + Nb de techniciens) : colonne « Eff. » renseignée dans le tableau par BO.
 - [ ] Déposer le fichier **Incidents HTA** (.xlsx) → pastille « Incidents : chargés », éclairs sur la carte.
 - [ ] Déposer un **GeoJSON** de scénario → import pris en compte.
 - [ ] Déposer un fichier **inconnu** → message clair « Type de fichier non reconnu… », rien ne casse.
@@ -39,7 +39,7 @@ Cochez chaque étape. En cas d'échec, notez le symptôme exact + capture d'écr
 ## 6. Exports
 - [ ] **Bascules (CSV)** → fichier téléchargé, trié par « Ancienne BO ».
 - [ ] **Nouvelles BO (Excel)** → 4 colonnes Ancienne/Nouvelle BO + AI, communes basculées uniquement.
-- [ ] **Dossier (PDF)** → génération (~30 s, popup d'attente), PDF lisible : histogrammes page 1, tableaux, cartes par BO avec communes entrantes/sortantes.
+- [ ] **Dossier (PDF)** → génération (~30 s, popup d'attente), puis bandeau « Dossier PDF prêt » en haut de page : cliquer sur **« Enregistrer »** télécharge le fichier **sans aucune invite du navigateur** (« télécharger plusieurs fichiers » ne doit jamais apparaître, même après plusieurs exports successifs). PDF lisible : histogrammes page 1, tableaux (colonne « Ch./agent » en dégradé vert = min → orange = max), cartes par BO avec communes entrantes/sortantes.
 
 ## 7. Rechargement de la page
 - [ ] Recharger (F5) → l'état est restauré (communes, filtres, propositions, incidents rattachés).

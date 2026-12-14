@@ -8,6 +8,15 @@ simulez des rééquilibrages entre BO (« Proposer »), exportez le résultat
 **Un seul fichier HTML autonome** (`cartobasop-standalone.html`), utilisable **hors-ligne**
 (fond GeoJSON local de secours pour les départements 40 / 64 / 65).
 
+## ✨ Fonctionnalités
+
+- **6 fonds de carte** (sélecteur déplaçable en bas à droite) : sans fond (sombre, défaut, hors-ligne), plan, plan sombre, courbes de niveau, altitude (hillshade), 🛰️ satellite.
+- **Étude automatique** (« Proposer ») avec mode **limitrophe** (pas de trou interne) ; communes basculées marquées ★.
+- **Passage des vallées** (France entière) : un trajet commune↔siège qui franchit un col (< 5 km du segment) est tagué « vallée via col X » avec **pénalité +20 min** (aussi sur les temps OSRM).
+- **Effectifs par BO** (onglet EFFECTIFS du fichier BO) : colonne « Eff. » et « Ch./agent » (dégradé vert→orange dans le PDF).
+- **Dossier PDF** : histogrammes, tableaux avant/après par BO/AI, délais de route (OSRM en ligne, estimation hors ligne), cartes par BO — téléchargé via le bandeau **« Enregistrer »** (aucune invite du navigateur).
+- **Incidents HTA** géolocalisés, rattachés par périmètre puis par proximité (< 2 km), cumul toutes années affiché quel que soit le filtre.
+
 ## 🔗 Liens
 
 - ▶️ **Application en ligne** (GitHub Pages) : https://fff3347.github.io/CartoBasOP/cartobasop-standalone.html
@@ -35,7 +44,7 @@ Vanilla JS + Leaflet (CDN épinglées, inline dans le standalone). Aucune dépen
 
 ```bash
 # tests (Node, sans dépendances ; sources archivées)
-cd archive/multi-fichiers && for t in tests/*.test.js; do node "$t"; done   # 108 PASS / 0 FAIL
+cd archive/multi-fichiers && for t in tests/*.test.js; do node "$t"; done   # 121 PASS / 0 FAIL
 
 # régénérer + vérifier le fichier autonome (depuis la racine)
 node build-standalone.js
