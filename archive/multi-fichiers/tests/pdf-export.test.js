@@ -194,3 +194,25 @@ console.log("Tous les tests PDF (LOT 5) passent.");
 }
 
 main().catch(err => { console.error(err); process.exit(1); });
+
+(async () => {
+await testName("enrichDriveTimes : pénalité col +20 min aussi sur le temps OSRM quand inter-vallées", async () => {
+    // charger le module vallées avec un col fictif posé sur le trajet du move de test
+    eval(fs.readFileSync(path.join(__dirname, "../js/vallees.js"), "utf8"));
+    global.EMBEDDED_COLS_FR = { proximite_km: 5, cols: [{ nom: "Col Test", lat: 43.2, lon: 0.1 }] };
+    resetState(null);
+    const data = PDFExport.computeDossierData();
+    data.moves[0].interValleyAfter = true; // simule un franchissement de col
+    data.moves[0].colAfter = "Col Test";
+    const okFetch = async () => ({ ok: true, json: async () => ({ code: "Ok", routes: [{ duration: 900 }] }) });
+    await PDFExport.enrichDriveTimes(data, { fetchImpl: okFetch });
+    assert.strictEqual(data.moves[0].driveAfter, 35, "900 s OSRM = 15 min + 20 min pénalité col = 35");
+    assert.strictEqual(data.moves[0].driveSourceAfter, "osrm");
+    // sans col : pas de pénalité
+    resetState(null);
+    const data2 = PDFExport.computeDossierData();
+    data2.moves[0].interValleyAfter = false;
+    await PDFExport.enrichDriveTimes(data2, { fetchImpl: okFetch });
+    assert.strictEqual(data2.moves[0].driveAfter, 15, "pas de col -> 15 min sans pénalité");
+});
+})();

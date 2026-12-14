@@ -3454,7 +3454,7 @@ body.col-resizing * {
         <li><b>📑 Dossier (PDF)</b> — génération ~30 s (pop-up d'attente) :
             <ul>
                 <li><b>Page 1</b> : 3 histogrammes pleine largeur, même taille, haute résolution : état initial, état modifié (même échelle), variation par BO (après − avant).</li>
-                <li><b>Page 2+ (synthèse)</b> : liste des communes basculées (tri Ancienne BO) avec <b>délai de route</b> vers le siège de la nouvelle BO — <b>(OSRM)</b> = temps réel en ligne, <b>(est.)</b> = estimation hors ligne (points géographiques représentatifs, pas les adresses exactes) ; nb de communes et de chantiers par BO avant/après, incidents HTA par BO par année (variation %), indicateurs par <b>AI</b>, enclaves par BO (communes isolées), top 5 <b>sièges</b>/<b>causes</b> par année, parts relatives (%) de chaque BO. <b>Passage des cols (France entière)</b> : délai tagué <b>(vallée via col X)</b> quand le trajet commune–siège franchit un col (< 5 km du segment), pénalité <b>+20 min</b> en estimation hors-ligne, ligne de synthèse « % de bascules inter-vallées » et badge « Inter-vallées » dans le panneau Analyse.</li>
+                <li><b>Page 2+ (synthèse)</b> : liste des communes basculées (tri Ancienne BO) avec <b>délai de route</b> vers le siège de la nouvelle BO — <b>(OSRM)</b> = temps réel en ligne, <b>(est.)</b> = estimation hors ligne (points géographiques représentatifs, pas les adresses exactes) ; nb de communes et de chantiers par BO avant/après, incidents HTA par BO par année (variation %), indicateurs par <b>AI</b>, enclaves par BO (communes isolées), top 5 <b>sièges</b>/<b>causes</b> par année, parts relatives (%) de chaque BO. <b>Passage des cols (France entière)</b> : délai tagué <b>(vallée via col X)</b> quand le trajet commune–siège franchit un col (< 5 km du segment), pénalité <b>+20 min</b> dès qu'un col est franchi (même sur le temps OSRM calculé en ligne), ligne de synthèse « % de bascules inter-vallées » et badge « Inter-vallées » dans le panneau Analyse.</li>
                 <li><b>Fin (cartes)</b> : carte globale avant/après, carte des <b>communes basculées seules (★)</b>, puis cartes par BO (2 par page, <b>uniquement la BO concernée</b>) avec sous chaque carte les <b>communes sortantes / entrantes</b> et leurs stats (chantiers, incidents).</li>
             </ul>
         </li>
@@ -9819,11 +9819,15 @@ const importDialogs = [];
                 if (!m.center) return;
                 const before = seats[m.boBefore];
                 const after = seats[m.boAfter];
+                const V = window.Vallees;
+                const penalty = V ? V.colPenaltyMin() : 0;
                 if (before) {
                     try {
                         const real = await osrmDriveMinutes(m.center, before, options.fetchImpl);
                         if (real !== null) {
-                            m.driveBefore = real;
+                            // Pénalité col aussi sur le temps OSRM : un col franchi ajoute du temps,
+                            // même quand le temps est calculé en ligne.
+                            m.driveBefore = real + (m.interValleyBefore ? penalty : 0);
                             m.driveSourceBefore = "osrm";
                         }
                     } catch (err) { /* estimation conservée si OSRM indisponible */ }
@@ -9832,7 +9836,7 @@ const importDialogs = [];
                     try {
                         const real = await osrmDriveMinutes(m.center, after, options.fetchImpl);
                         if (real !== null) {
-                            m.driveAfter = real;
+                            m.driveAfter = real + (m.interValleyAfter ? penalty : 0);
                             m.driveSourceAfter = "osrm";
                         }
                     } catch (err) { /* estimation conservée si OSRM indisponible */ }

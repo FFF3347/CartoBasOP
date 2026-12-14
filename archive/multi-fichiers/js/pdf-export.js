@@ -442,11 +442,15 @@
                 if (!m.center) return;
                 const before = seats[m.boBefore];
                 const after = seats[m.boAfter];
+                const V = window.Vallees;
+                const penalty = V ? V.colPenaltyMin() : 0;
                 if (before) {
                     try {
                         const real = await osrmDriveMinutes(m.center, before, options.fetchImpl);
                         if (real !== null) {
-                            m.driveBefore = real;
+                            // Pénalité col aussi sur le temps OSRM : un col franchi ajoute du temps,
+                            // même quand le temps est calculé en ligne.
+                            m.driveBefore = real + (m.interValleyBefore ? penalty : 0);
                             m.driveSourceBefore = "osrm";
                         }
                     } catch (err) { /* estimation conservée si OSRM indisponible */ }
@@ -455,7 +459,7 @@
                     try {
                         const real = await osrmDriveMinutes(m.center, after, options.fetchImpl);
                         if (real !== null) {
-                            m.driveAfter = real;
+                            m.driveAfter = real + (m.interValleyAfter ? penalty : 0);
                             m.driveSourceAfter = "osrm";
                         }
                     } catch (err) { /* estimation conservée si OSRM indisponible */ }
