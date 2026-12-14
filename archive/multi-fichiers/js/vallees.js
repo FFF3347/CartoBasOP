@@ -1,32 +1,34 @@
 /* ==========================================================================
-   CartoBasOp - Vallées & cols (js/vallees.js)
+   CartoBasOp - Passages de cols / vallées (js/vallees.js) - FRANCE ENTIÈRE
    --------------------------------------------------------------------------
-   Passage des vallées (départements montagneux, ex. 65) :
-   - chaque commune / siège est rattaché à la vallée dont l'ancre est la plus
-     proche (haversine) -> valleyOf(lat, lon, dept) ;
-   - un trajet est « inter-vallées » si les deux vallées diffèrent
-     -> interValley(a, b, dept), a/b = [lon, lat] ;
-   - pénalité forfaitaire en minutes par trajet inter-vallées (estimation
-     hors-ligne) : +20 min par défaut, ajustable (AppState.colPenaltyMin) ;
-   - avec OSRM, on garde le temps réel et on tague juste « (vallée) ».
+   Règle (approche « cols ») : un trajet commune <-> siège est « inter-vallées »
+   si un col (mountain_pass) se trouve à moins de COL_PROXIMITY_KM (5 km) du
+   segment. Le col affiché est le plus proche du segment.
+   Données : data/cols-fr.json embarqué (window.EMBEDDED_COLS_FR).
+   Pénalité : +20 min par trajet inter-vallées en estimation hors-ligne
+   (ajustable via AppState.colPenaltyMin) ; avec OSRM, temps réel + tag.
    ========================================================================== */
 (function () {
     "use strict";
 
-    // Pénalité par défaut (minutes) pour un trajet inter-vallées en estimation.
     const DEFAULT_COL_PENALTY_MIN = 20;
+    const DEFAULT_PROXIMITY_KM = 5;
 
     function colPenaltyMin() {
         const v = Number(AppState && AppState.colPenaltyMin);
         return Number.isFinite(v) && v >= 0 ? v : DEFAULT_COL_PENALTY_MIN;
     }
 
-    function valleyData(dept) {
-        const byDept = (typeof window !== "undefined" && window.EMBEDDED_COLS_BY_DEPT) || {};
-        const key = String(dept || (AppState && AppState.deptCode) || "").split(",")[0].trim();
-        let data = byDept[key] || null;
+    function colsData() {
+        let data = (typeof window !== "undefined" && window.EMBEDDED_COLS_FR) || null;
         if (typeof data === "string") { try { data = JSON.parse(data); } catch (e) { data = null; } }
-        return data;
+        return data && Array.isArray(data.cols) ? data : null;
+    }
+
+    function proximityKm() {
+        const d = colsData();
+        const v = d && Number(d.proximite_km);
+        return Number.isFinite(v) && v > 0 ? v : DEFAULT_PROXIMITY_KM;
     }
 
     function haversineKm(lon1, lat1, lon2, lat2) {
@@ -37,41 +39,38 @@
         return 2 * R * Math.asin(Math.sqrt(a));
     }
 
-    // Vallée la plus proche d'un point (ancres de data/cols-<dept>.json).
-    function valleyOf(lat, lon, dept) {
-        const data = valleyData(dept);
-        if (!data || !Array.isArray(data.vallees) || !data.vallees.length) return null;
-        let best = null;
-        let bestD = Infinity;
-        data.vallees.forEach(v => {
-            const d = haversineKm(lon, lat, v.lon, v.lat);
-            if (d < bestD) { bestD = d; best = v.nom; }
-        });
-        return best;
+    // Distance point -> segment en km (projection equirectangulaire locale, suffisante à cette échelle).
+    function pointSegmentKm(p, a, b) {
+        const lat0 = (a[1] + b[1]) / 2 * Math.PI / 180;
+        const kx = 111.32 * Math.cos(lat0);
+        const ky = 110.57;
+        const ax = a[0] * kx, ay = a[1] * ky;
+        const bx = b[0] * kx, by = b[1] * ky;
+        const px = p[0] * kx, py = p[1] * ky;
+        const dx = bx - ax, dy = by - ay;
+        const len2 = dx * dx + dy * dy;
+        let t = len2 > 0 ? ((px - ax) * dx + (py - ay) * dy) / len2 : 0;
+        t = Math.max(0, Math.min(1, t));
+        return Math.hypot(px - (ax + t * dx), py - (ay + t * dy));
     }
 
-    // Le trajet a->b ([lon, lat]) franchit-il une vallée ?
-    function interValley(a, b, dept) {
-        if (!Array.isArray(a) || !Array.isArray(b)) return false;
-        const va = valleyOf(a[1], a[0], dept);
-        const vb = valleyOf(b[1], b[0], dept);
-        if (!va || !vb) return false;
-        return va !== vb;
-    }
-
-    // Nom du col le plus proche du milieu du segment (pour l'affichage).
-    function colNear(a, b, dept) {
-        const data = valleyData(dept);
-        if (!data || !Array.isArray(data.cols) || !data.cols.length) return null;
-        if (!Array.isArray(a) || !Array.isArray(b)) return null;
-        const mid = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+    // Col le plus proche du segment a->b ([lon, lat]) ; null si au-delà de proximite_km.
+    function colOnSegment(a, b) {
+        const data = colsData();
+        if (!data || !Array.isArray(a) || !Array.isArray(b)) return null;
+        const maxKm = proximityKm();
         let best = null;
         let bestD = Infinity;
         data.cols.forEach(c => {
-            const d = haversineKm(mid[0], mid[1], c.lon, c.lat);
-            if (d < bestD) { bestD = d; best = c.nom; }
+            const d = pointSegmentKm([c.lon, c.lat], a, b);
+            if (d < bestD) { bestD = d; best = c; }
         });
-        return best;
+        return (best && bestD <= maxKm) ? { nom: best.nom, distKm: bestD } : null;
+    }
+
+    // Le trajet a->b franchit-il un col (passage de vallée) ?
+    function interValley(a, b) {
+        return colOnSegment(a, b) !== null;
     }
 
     // Centre (bbox) d'une feature, sans dépendance turf.
@@ -91,7 +90,6 @@
     // Nombre de bascules inter-vallées parmi proposalMoves ({insee: nouvelleBO}).
     // Proxy siège = première commune de la BO cible (même convention que le PDF).
     function countInterValleyMoves(proposalMoves, communesData, boData) {
-        const deptKey = String((typeof AppState !== "undefined" && AppState.deptCode) || "").split(",")[0].trim();
         const feats = (communesData && communesData.features) || [];
         const byBo = new Map();
         feats.forEach(f => {
@@ -105,21 +103,23 @@
             if (!f || !seatF) return;
             const ca = centerOf(f);
             const cb = centerOf(seatF);
-            if (ca && cb && interValley(ca, cb, deptKey)) iv += 1;
+            if (ca && cb && interValley(ca, cb)) iv += 1;
         });
         return iv;
     }
 
     const api = {
         DEFAULT_COL_PENALTY_MIN,
+        DEFAULT_PROXIMITY_KM,
         colPenaltyMin,
-        valleyData,
-        valleyOf,
+        proximityKm,
+        colsData,
+        haversineKm,
+        pointSegmentKm,
+        colOnSegment,
         interValley,
-        colNear,
         centerOf,
-        countInterValleyMoves,
-        haversineKm
+        countInterValleyMoves
     };
     if (typeof window !== "undefined") window.Vallees = api;
     if (typeof module === "object" && module.exports) module.exports = api;

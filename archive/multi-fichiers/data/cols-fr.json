@@ -1,0 +1,422 @@
+{
+ "source": "Liste curated des principaux cols de France (métropole + Corse), coordonnées WGS84 approx., 2026-12",
+ "proximite_km": 5,
+ "note": "Un trajet commune<->siège est inter-vallées si un col se trouve à moins de proximite_km du segment.",
+ "cols": [
+  {
+   "nom": "Col Bayard",
+   "lat": 44.85,
+   "lon": 5.9
+  },
+  {
+   "nom": "Col d'Agnel",
+   "lat": 44.71,
+   "lon": 6.98
+  },
+  {
+   "nom": "Col d'Allos",
+   "lat": 44.25,
+   "lon": 6.62
+  },
+  {
+   "nom": "Col d'Altiani",
+   "lat": 42.27,
+   "lon": 9.28
+  },
+  {
+   "nom": "Col d'Aspin",
+   "lat": 42.932,
+   "lon": 0.262
+  },
+  {
+   "nom": "Col d'Aubisque",
+   "lat": 42.972,
+   "lon": -0.368
+  },
+  {
+   "nom": "Col d'Ibañeta",
+   "lat": 43.03,
+   "lon": -1.02
+  },
+  {
+   "nom": "Col d'Ornon",
+   "lat": 44.91,
+   "lon": 5.95
+  },
+  {
+   "nom": "Col d'Osquich",
+   "lat": 43.068,
+   "lon": -0.752
+  },
+  {
+   "nom": "Col de Bavella",
+   "lat": 41.803,
+   "lon": 9.23
+  },
+  {
+   "nom": "Col de Beyrède",
+   "lat": 42.862,
+   "lon": 0.287
+  },
+  {
+   "nom": "Col de Burdin",
+   "lat": 43.032,
+   "lon": -0.196
+  },
+  {
+   "nom": "Col de Cabre",
+   "lat": 44.68,
+   "lon": 5.78
+  },
+  {
+   "nom": "Col de Fauniera",
+   "lat": 44.52,
+   "lon": 7.02
+  },
+  {
+   "nom": "Col de Font Vive",
+   "lat": 42.57,
+   "lon": 2.07
+  },
+  {
+   "nom": "Col de Grosse Pierre",
+   "lat": 48.05,
+   "lon": 7.05
+  },
+  {
+   "nom": "Col de Jau",
+   "lat": 42.79,
+   "lon": 1.9
+  },
+  {
+   "nom": "Col de Jentes",
+   "lat": 42.68,
+   "lon": 0.2
+  },
+  {
+   "nom": "Col de Jentes (Aure)",
+   "lat": 42.69,
+   "lon": 0.22
+  },
+  {
+   "nom": "Col de Larrau",
+   "lat": 43.03,
+   "lon": -0.79
+  },
+  {
+   "nom": "Col de Marie-Blanque",
+   "lat": 43.052,
+   "lon": -0.604
+  },
+  {
+   "nom": "Col de Menté",
+   "lat": 42.878,
+   "lon": -0.208
+  },
+  {
+   "nom": "Col de Meyrand",
+   "lat": 44.67,
+   "lon": -3.85
+  },
+  {
+   "nom": "Col de Montgenèvre",
+   "lat": 44.928,
+   "lon": 6.726
+  },
+  {
+   "nom": "Col de Néronne",
+   "lat": 45.33,
+   "lon": -2.56
+  },
+  {
+   "nom": "Col de Pailhères",
+   "lat": 42.8,
+   "lon": 1.958
+  },
+  {
+   "nom": "Col de Peyresourde",
+   "lat": 42.934,
+   "lon": -0.33
+  },
+  {
+   "nom": "Col de Porte",
+   "lat": 45.28,
+   "lon": 6.38
+  },
+  {
+   "nom": "Col de Portet",
+   "lat": 42.867,
+   "lon": -0.068
+  },
+  {
+   "nom": "Col de Portet-d'Aspet",
+   "lat": 42.93,
+   "lon": 0.62
+  },
+  {
+   "nom": "Col de Prat de Bouc",
+   "lat": 45.1,
+   "lon": -2.73
+  },
+  {
+   "nom": "Col de Puymorens",
+   "lat": 42.647,
+   "lon": 1.975
+  },
+  {
+   "nom": "Col de Restefond",
+   "lat": 44.37,
+   "lon": 6.8
+  },
+  {
+   "nom": "Col de Sampeyre",
+   "lat": 44.58,
+   "lon": 7.18
+  },
+  {
+   "nom": "Col de Sarenne",
+   "lat": 45.09,
+   "lon": 6.17
+  },
+  {
+   "nom": "Col de Saverne",
+   "lat": 48.74,
+   "lon": 7.36
+  },
+  {
+   "nom": "Col de Sorba",
+   "lat": 42.37,
+   "lon": 9.28
+  },
+  {
+   "nom": "Col de Soulor",
+   "lat": 42.858,
+   "lon": -0.062
+  },
+  {
+   "nom": "Col de Super-Lioran",
+   "lat": 44.92,
+   "lon": -2.75
+  },
+  {
+   "nom": "Col de Teghime",
+   "lat": 42.68,
+   "lon": 9.45
+  },
+  {
+   "nom": "Col de Vars",
+   "lat": 44.17,
+   "lon": 6.78
+  },
+  {
+   "nom": "Col de Vizzavona",
+   "lat": 42.13,
+   "lon": 9.11
+  },
+  {
+   "nom": "Col de l'Iseran",
+   "lat": 45.47,
+   "lon": 6.98
+  },
+  {
+   "nom": "Col de l'Izoard",
+   "lat": 44.82,
+   "lon": 6.72
+  },
+  {
+   "nom": "Col de la Bonette",
+   "lat": 44.1,
+   "lon": 6.75
+  },
+  {
+   "nom": "Col de la Cayolle",
+   "lat": 44.217,
+   "lon": 6.73
+  },
+  {
+   "nom": "Col de la Chabanne",
+   "lat": 45.48,
+   "lon": -3.4
+  },
+  {
+   "nom": "Col de la Croix de Fer",
+   "lat": 45.13,
+   "lon": 6.24
+  },
+  {
+   "nom": "Col de la Croix-Haute",
+   "lat": 44.66,
+   "lon": 6.64
+  },
+  {
+   "nom": "Col de la Croix-Morand",
+   "lat": 45.68,
+   "lon": -2.79
+  },
+  {
+   "nom": "Col de la Faucille",
+   "lat": 46.38,
+   "lon": 6.02
+  },
+  {
+   "nom": "Col de la Geneste",
+   "lat": 44.78,
+   "lon": -3.05
+  },
+  {
+   "nom": "Col de la Givrine",
+   "lat": 46.45,
+   "lon": 6.1
+  },
+  {
+   "nom": "Col de la Lombarde",
+   "lat": 44.78,
+   "lon": 7.03
+  },
+  {
+   "nom": "Col de la Machine",
+   "lat": 45.7,
+   "lon": 5.9
+  },
+  {
+   "nom": "Col de la Maddalena",
+   "lat": 44.62,
+   "lon": 7.24
+  },
+  {
+   "nom": "Col de la Perche",
+   "lat": 42.46,
+   "lon": 1.83
+  },
+  {
+   "nom": "Col de la Peyre",
+   "lat": 44.85,
+   "lon": -3.3
+  },
+  {
+   "nom": "Col de la Pierre Saint-Martin",
+   "lat": 42.983,
+   "lon": -0.71
+  },
+  {
+   "nom": "Col de la Quillane",
+   "lat": 42.632,
+   "lon": 2.08
+  },
+  {
+   "nom": "Col de la République (Croix de Bauzon)",
+   "lat": 44.72,
+   "lon": -4.05
+  },
+  {
+   "nom": "Col de la Schlucht",
+   "lat": 48.068,
+   "lon": 7.128
+  },
+  {
+   "nom": "Col des Etroits",
+   "lat": 46.65,
+   "lon": 6.2
+  },
+  {
+   "nom": "Col des Supeyres",
+   "lat": 45.65,
+   "lon": -3.02
+  },
+  {
+   "nom": "Col du Ballon d'Alsace",
+   "lat": 47.83,
+   "lon": 6.84
+  },
+  {
+   "nom": "Col du Bonhomme",
+   "lat": 48.018,
+   "lon": 7.12
+  },
+  {
+   "nom": "Col du Buisson",
+   "lat": 44.6,
+   "lon": -3.6
+  },
+  {
+   "nom": "Col du Fréjus",
+   "lat": 44.7,
+   "lon": 6.99
+  },
+  {
+   "nom": "Col du Galibier",
+   "lat": 45.075,
+   "lon": 6.407
+  },
+  {
+   "nom": "Col du Grand-Saint-Bernard",
+   "lat": 45.868,
+   "lon": 7.17
+  },
+  {
+   "nom": "Col du Lautaret",
+   "lat": 45.04,
+   "lon": 6.4
+  },
+  {
+   "nom": "Col du Mont-Cenis",
+   "lat": 45.22,
+   "lon": 6.82
+  },
+  {
+   "nom": "Col du Noyer",
+   "lat": 44.75,
+   "lon": 6.08
+  },
+  {
+   "nom": "Col du Petit-Saint-Bernard",
+   "lat": 45.682,
+   "lon": 6.89
+  },
+  {
+   "nom": "Col du Pigeon",
+   "lat": 48.02,
+   "lon": 7.2
+  },
+  {
+   "nom": "Col du Pourtalet",
+   "lat": 42.978,
+   "lon": -0.682
+  },
+  {
+   "nom": "Col du Puymorens",
+   "lat": 42.647,
+   "lon": 1.975
+  },
+  {
+   "nom": "Col du Somport",
+   "lat": 42.987,
+   "lon": -0.685
+  },
+  {
+   "nom": "Col du Tourmalet",
+   "lat": 42.908,
+   "lon": -0.04
+  },
+  {
+   "nom": "Col du Télégraphe",
+   "lat": 45.21,
+   "lon": 6.45
+  },
+  {
+   "nom": "Hourquette d'Ancizan",
+   "lat": 42.872,
+   "lon": 0.298
+  },
+  {
+   "nom": "Port d'Envalira",
+   "lat": 42.507,
+   "lon": 1.732
+  },
+  {
+   "nom": "Port de Balès",
+   "lat": 42.97,
+   "lon": 0.56
+  }
+ ]
+}

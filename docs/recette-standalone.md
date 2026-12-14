@@ -59,4 +59,4 @@ Cochez chaque étape. En cas d'échec, notez le symptôme exact + capture d'écr
 
 **Verdict** : [ ] OK pour diffusion   [ ] OK avec réserves   [ ] KO (bloquant)
 
-- [ ] Vallées (65) : après une étude avec bascules, le PDF tague les délais inter-vallées « (vallée via col X) » et affiche la ligne « % de bascules inter-vallées » ; le panneau Analyse montre le badge « Inter-vallées » ; hors ligne, l'estimation ajoute +20 min par trajet inter-vallées.
+- [ ] Passage des cols (France entière) : après une étude avec bascules, le PDF tague les délais inter-vallées « (vallée via col X) » et affiche la ligne « % de bascules inter-vallées » ; le panneau Analyse montre le badge « Inter-vallées » ; hors ligne, l'estimation ajoute +20 min par trajet inter-vallées.

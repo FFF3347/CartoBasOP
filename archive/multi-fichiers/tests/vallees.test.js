@@ -1,5 +1,5 @@
-/* Tests du module vallées (js/vallees.js) : rattachement vallée, inter-vallées,
-   col le plus proche, pénalité +20 min ajustable, comptage des bascules inter-vallées. */
+/* Tests du module vallées/cols (js/vallees.js) - règle France entière :
+   un trajet est inter-vallées si un col (data/cols-fr.json) est à < 5 km du segment. */
 const assert = require("assert");
 const fs = require("fs");
 const path = require("path");
@@ -8,9 +8,7 @@ global.window = global;
 eval(fs.readFileSync(path.join(__dirname, "../js/state.js"), "utf8"));
 eval(fs.readFileSync(path.join(__dirname, "../js/vallees.js"), "utf8"));
 
-// Données cols embarquées (même source que le standalone).
-const cols65 = JSON.parse(fs.readFileSync(path.join(__dirname, "../data/cols-65.json"), "utf8"));
-global.EMBEDDED_COLS_BY_DEPT = { "65": JSON.stringify(cols65) };
+global.EMBEDDED_COLS_FR = JSON.parse(fs.readFileSync(path.join(__dirname, "../data/cols-fr.json"), "utf8"));
 AppState.deptCode = "65";
 
 function testName(name, fn) {
@@ -23,31 +21,35 @@ function testName(name, fn) {
     }
 }
 
-testName("valleyOf : rattachement à la vallée la plus proche", () => {
-    assert.strictEqual(window.Vallees.valleyOf(43.233, 0.074, "65"), "Bassin de Tarbes (plaine, Campan, Bagnères)");
-    assert.strictEqual(window.Vallees.valleyOf(42.870, -0.010, "65"), "Vallée de Luz (Luz)");
-    assert.strictEqual(window.Vallees.valleyOf(42.905, 0.370, "65"), "Vallée d'Aure (Arreau)");
-    assert.strictEqual(window.Vallees.valleyOf(43.1, -0.05, "40"), null, "pas de données cols pour le 40 -> null");
+testName("cols France : données embarquées présentes (Pyrénées, Alpes, Corse...)", () => {
+    const d = window.Vallees.colsData();
+    assert.ok(d && d.cols.length >= 60, `au moins 60 cols (reçu ${d && d.cols.length})`);
+    assert.ok(d.cols.some(c => /Tourmalet/i.test(c.nom)), "Tourmalet présent");
+    assert.ok(d.cols.some(c => /Galibier/i.test(c.nom)), "Galibier présent");
+    assert.ok(d.cols.some(c => /Bavella/i.test(c.nom)), "Bavella (Corse) présent");
 });
 
-testName("interValley : vrai seulement si vallées différentes (bassin de Tarbes = 1 vallée)", () => {
-    const tarbes = [0.074, 43.233];
-    const bagneres = [0.170, 43.065];   // même bassin : pas de col entre plaine et Bagnères
-    const campan = [0.190, 43.010];
-    const arreau = [0.370, 42.905];
-    const luz = [-0.010, 42.870];
-    assert.strictEqual(window.Vallees.interValley(tarbes, bagneres, "65"), false, "Tarbes -> Bagnères : même bassin, PAS inter-vallées");
-    assert.strictEqual(window.Vallees.interValley(tarbes, campan, "65"), false);
-    assert.strictEqual(window.Vallees.interValley(tarbes, arreau, "65"), true, "Tarbes -> Arreau = franchissement (Aspin/Ancizan)");
-    assert.strictEqual(window.Vallees.interValley(tarbes, luz, "65"), true);
-    assert.strictEqual(window.Vallees.interValley(tarbes, luz, "64"), false, "sans données 64 -> false");
+testName("colOnSegment / interValley : franchissement détecté seulement près d'un col", () => {
+    const V = window.Vallees;
+    // Tarbes (plaine) -> Arreau (vallée d'Aure) : le segment passe près du col d'Aspin
+    const tarbes = [0.074, 43.233], arreau = [0.333, 42.914];
+    const col = V.colOnSegment(tarbes, arreau);
+    assert.ok(col, "un col est proche du segment Tarbes->Arreau");
+    assert.ok(/Aspin|Ancizan/i.test(col.nom), "col attendu Aspin/Ancizan, reçu " + (col && col.nom));
+    assert.strictEqual(V.interValley(tarbes, arreau), true);
+    // Tarbes -> Bagnères : même bassin, aucun col sur le segment
+    const bagneres = [0.134, 42.979];
+    assert.strictEqual(V.colOnSegment(tarbes, bagneres), null, "pas de col entre Tarbes et Bagnères");
+    assert.strictEqual(V.interValley(tarbes, bagneres), false);
+    // Tarbes -> Lourdes : pas de col
+    assert.strictEqual(V.interValley(tarbes, [-0.046, 43.097]), false);
 });
 
-testName("colNear : col le plus proche du segment", () => {
-    const col = window.Vallees.colNear([0.170, 43.065], [-0.010, 42.870], "65");
-    assert.strictEqual(col, "Col du Tourmalet", "Bagnères -> Luz passe par le Tourmalet");
-    const col2 = window.Vallees.colNear([0.074, 43.233], [0.370, 42.905], "65");
-    assert.ok(col2 === "Col d'Aspin" || col2 === "Hourquette d'Ancizan", "Tarbes -> Arreau via Aspin/Ancizan, pas Tourmalet: " + col2);
+testName("pointSegmentKm : distance point-segment correcte", () => {
+    const V = window.Vallees;
+    // segment horizontal lat=43 de lon 0 à 1 ; point à (0.5, 43) -> 0 km ; (0.5, 43.01) -> ~1.1 km
+    assert.ok(Math.abs(V.pointSegmentKm([0.5, 43], [0, 43], [1, 43])) < 0.01);
+    assert.ok(Math.abs(V.pointSegmentKm([0.5, 43.01], [0, 43], [1, 43]) - 1.11) < 0.1);
 });
 
 testName("pénalité : +20 min par défaut, ajustable via AppState.colPenaltyMin", () => {
@@ -59,22 +61,19 @@ testName("pénalité : +20 min par défaut, ajustable via AppState.colPenaltyMin
     AppState.colPenaltyMin = 20;
 });
 
-testName("countInterValleyMoves : compte les bascules inter-vallées", () => {
-    const mk = (insee, bo, lon, lat) => ({
-        properties: { insee, bo },
-        geometry: { type: "Point", coordinates: [lon, lat] }
-    });
+testName("countInterValleyMoves : compte les bascules qui franchissent un col", () => {
+    const mk = (insee, bo, lon, lat) => ({ properties: { insee, bo }, geometry: { type: "Point", coordinates: [lon, lat] } });
     const communesData = {
         features: [
-            mk("65001", "TARBES", 0.074, 43.233),   // siège proxy de TARBES (plaine)
-            mk("65002", "LUZ", -0.010, 42.870),      // siège proxy de LUZ
-            mk("65100", "TARBES", 0.10, 43.20),      // commune de TARBES (plaine)
-            mk("65101", "TARBES", -0.02, 42.88)      // commune excentrée côté Luz
+            mk("65001", "TARBES", 0.074, 43.233),  // siège proxy TARBES
+            mk("65002", "ARREAU", 0.333, 42.914),  // siège proxy ARREAU
+            mk("65100", "TARBES", 0.074, 43.233),  // commune TARBES (plaine)
+            mk("65101", "ARREAU", 0.330, 42.920)   // commune ARREAU (vallée d'Aure)
         ]
     };
-    // 65100 -> LUZ : plaine -> Luz = inter-vallées ; 65101 -> LUZ : Luz -> Luz = non
-    const n = window.Vallees.countInterValleyMoves({ "65100": "LUZ", "65101": "LUZ" }, communesData, []);
+    // 65100 (plaine) -> ARREAU : franchit l'Aspin = inter-vallées ; 65101 -> ARREAU : non
+    const n = window.Vallees.countInterValleyMoves({ "65100": "ARREAU", "65101": "ARREAU" }, communesData, []);
     assert.strictEqual(n, 1, "1 seule bascule inter-vallées sur 2");
 });
 
-console.log("Tous les tests vallées passent.");
+console.log("Tous les tests vallées/col passent.");

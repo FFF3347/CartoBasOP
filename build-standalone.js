@@ -301,13 +301,10 @@ async function buildHtml(options = {}) {
     const carteCss = readFile("css/carte.css");
 
     const embeddedGeo = `window.EMBEDDED_COMMUNES_BY_DEPT = {\n${embeddedByDept}\n};`;
-    const embeddedCols = DEPARTMENTS.map(dep => {
-        const f = path.join(SRC, "data", `cols-${dep}.json`);
-        if (!fs.existsSync(f)) return null;
-        const raw = fs.readFileSync(f, "utf8").trim();
-        return `"${dep}": ${JSON.stringify(raw).replace(/</g, "\\\\u003c")}`;
-    }).filter(Boolean).join(",\n");
-    const embeddedColsBlock = embeddedCols ? `window.EMBEDDED_COLS_BY_DEPT = {\n${embeddedCols}\n};` : "";
+    const colsFrFile = path.join(SRC, "data", "cols-fr.json");
+    const embeddedColsBlock = fs.existsSync(colsFrFile)
+        ? `window.EMBEDDED_COLS_FR = ${JSON.stringify(fs.readFileSync(colsFrFile, "utf8").trim()).replace(/</g, "\\u003c")};`
+        : "";
 
     const localScripts = JS_ORDER.map(rel => `<script>\n/* ${rel} */\n${escapeForInlineJs(readFile(rel))}\n</script>`).join("\n");
 

@@ -121,14 +121,12 @@
             if (boBefore !== boAfter && beforeVisible && afterVisible) {
                 const fc = featureCenter(featureByInsee.get(insee));
                 const V = window.Vallees;
-                const deptKey = String(AppState.deptCode || "").split(",")[0].trim();
                 const seatBefore = seatCoordsByBO[boBefore] || null;
                 const seatAfter = seatCoordsByBO[boAfter] || null;
-                const valleyInsee = V ? V.valleyOf(fc[1], fc[0], deptKey) : null;
-                const valleyBefore = seatBefore && V ? V.valleyOf(seatBefore[1], seatBefore[0], deptKey) : null;
-                const valleyAfter = seatAfter && V ? V.valleyOf(seatAfter[1], seatAfter[0], deptKey) : null;
-                const ivBefore = !!(V && fc && seatBefore && V.interValley(fc, seatBefore, deptKey));
-                const ivAfter = !!(V && fc && seatAfter && V.interValley(fc, seatAfter, deptKey));
+                const colB = (V && fc && seatBefore) ? V.colOnSegment(fc, seatBefore) : null;
+                const colA = (V && fc && seatAfter) ? V.colOnSegment(fc, seatAfter) : null;
+                const ivBefore = !!colB;
+                const ivAfter = !!colA;
                 const penalty = V ? V.colPenaltyMin() : 0;
                 let driveBefore = (fc && seatBefore) ? estimateDriveMinutes(fc, seatBefore) : null;
                 let driveAfter = (fc && seatAfter) ? estimateDriveMinutes(fc, seatAfter) : null;
@@ -147,12 +145,9 @@
                     driveSourceBefore: "est",
                     driveSourceAfter: "est",
                     center: fc,
-                    valleyInsee,
-                    valleyBefore,
-                    valleyAfter,
                     interValleyBefore: ivBefore,
                     interValleyAfter: ivAfter,
-                    colAfter: (ivAfter && V) ? V.colNear(fc, seatAfter, deptKey) : null
+                    colAfter: colA ? colA.nom : null
                 });
                 if (!moveMatrix[boBefore]) moveMatrix[boBefore] = {};
                 moveMatrix[boBefore][boAfter] = (moveMatrix[boBefore][boAfter] || 0) + 1;
