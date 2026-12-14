@@ -226,7 +226,7 @@
             <p class="subtitle">
                 Visualisez sur une carte par commune les données de vos bases opérationnelles :
                 chantiers inventoriés via code INSEE et incidents localisés par coordonnées X/Y,
-                avec repli automatique hors-ligne si l'accès réseau est indisponible.
+                puis <b>rééquilibrez les périmètres des BO</b> (« Lancer l'étude automatique »), avec repli automatique hors-ligne si l'accès réseau est indisponible.
             </p>
 
             <section class="info-box">
@@ -237,8 +237,8 @@
                 </p>
                 <p>
                     Importez vos fichiers Excel (<b>.xlsx</b>) ou CSV pour les <b>chantiers</b> (INSEE + colonnes de valeurs),
-                    les <b>bases opérationnelles</b> (affectation par commune) et les <b>incidents</b> (coordonnées X/Y),
-                    puis exportez le résultat au format GeoJSON.
+                    les <b>bases opérationnelles</b> (affectation par commune, + effectifs facultatifs) et les <b>incidents</b> (coordonnées X/Y),
+                    puis exportez le résultat : <b>bascules (CSV)</b>, <b>nouvelles BO (Excel)</b> ou <b>dossier complet (PDF)</b>.
                 </p>
             </section>
 
@@ -277,7 +277,7 @@
             <ul class="missions-list">
                 <li><b>Cartographie des volumes de chantiers :</b> comparer les indicateurs par commune et par tranche de volume.</li>
                 <li><b>Analyse des incidents :</b> projeter les coordonnées X/Y (Lambert II étendu vers WGS84) et agréger les incidents par commune et par année.</li>
-                <li><b>Simulation et reventilation BO :</b> modifier l'affectation des communes aux Bases Opérationnelles et suivre l'impact en temps réel.</li>
+                <li><b>Simulation et reventilation BO :</b> modifier l'affectation des communes aux Bases Opérationnelles (mode limitrophe « pas de trou interne » disponible), suivre l'impact en temps réel, prendre en compte le <b>passage des vallées</b> (franchissement de col = pénalité de trajet) et les <b>effectifs par BO</b> (chantiers par agent).</li>
                 <li><b>Continuité hors-ligne :</b> interroger l'API officielle des communes en ligne et basculer automatiquement sur un fichier GeoJSON local de secours sans connexion internet.</li>
             </ul>
         </div>
