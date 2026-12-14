@@ -16,17 +16,18 @@ function testName(name, fn) {
     }
 }
 
-testName("BASEMAPS : 4 fonds (sans fond, Plan Esri, Plan sombre Esri, Satellite), sans Plan OSM (403 en file://)", () => {
-    assert.deepStrictEqual(Object.keys(BASEMAPS).sort(), ["none", "planDarkEsri", "planEsri", "satellite"]);
+testName("BASEMAPS : 5 fonds (sans fond, Plan Esri, Relief Esri, Plan sombre Esri, Satellite), sans Plan OSM (403 en file://)", () => {
+    assert.deepStrictEqual(Object.keys(BASEMAPS).sort(), ["none", "planDarkEsri", "planEsri", "reliefEsri", "satellite"]);
     assert.strictEqual(BASEMAPS.none, null, "fond sombre par défaut = aucune tuile");
     assert(!BASEMAPS.plan, "le fond Plan OSM est retiré (403 tile.openstreetmap.org en local)");
     assert(BASEMAPS.planEsri.url.includes("World_Street_Map/MapServer/tile/{z}/{y}/{x}"), "Plan Esri, ordre MapServer {z}/{y}/{x}");
+    assert(BASEMAPS.reliefEsri.url.includes("World_Shaded_Relief/MapServer/tile/{z}/{y}/{x}"), "relief Esri (World Shaded Relief), ordre MapServer {z}/{y}/{x}");
     assert(BASEMAPS.planDarkEsri.url.includes("Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}"), "fond sombre Esri, ordre MapServer {z}/{y}/{x}");
     assert(BASEMAPS.satellite.url.includes("World_Imagery/MapServer/tile/{z}/{y}/{x}"), "ordre MapServer {z}/{y}/{x}");
-    ["planEsri", "planDarkEsri", "satellite"].forEach(k => assert(BASEMAPS[k].attribution.length > 0, `attribution requise pour ${k}`));
+    ["planEsri", "reliefEsri", "planDarkEsri", "satellite"].forEach(k => assert(BASEMAPS[k].attribution.length > 0, `attribution requise pour ${k}`));
 });
 
-testName("initMap : le contrôle de couches est créé avec les 3 fonds (L stubbé)", () => {
+testName("initMap : le contrôle de couches est créé avec les 4 fonds (L stubbé)", () => {
     const layersAdded = [];
     const tileLayers = [];
     global.L = {
@@ -48,8 +49,8 @@ testName("initMap : le contrôle de couches est créé avec les 3 fonds (L stubb
     const map = initMap();
     assert(map, "initMap retourne la carte");
     assert.strictEqual(layersAdded.length, 1, "un contrôle de couches ajouté");
-    assert.deepStrictEqual(layersAdded[0].bases, ["Sans fond (sombre)", "Plan (Esri)", "Plan sombre (Esri)", "🛰️ Satellite (Esri)"]);
-    assert.strictEqual(tileLayers.length, 3, "trois couches de tuiles créées");
+    assert.deepStrictEqual(layersAdded[0].bases, ["Sans fond (sombre)", "Plan (Esri)", "Relief (Esri)", "Plan sombre (Esri)", "🛰️ Satellite (Esri)"]);
+    assert.strictEqual(tileLayers.length, 4, "quatre couches de tuiles créées");
     assert.strictEqual(layersAdded[0].opts.position, "bottomright", "bas droite par défaut : le coin haut droit reste au bouton flottant Analyse");
     assert.strictEqual(layersAdded[0].opts.collapsed, false, "toujours d\u00e9pli\u00e9 : l'ic\u00f4ne repli\u00e9e est une image indisponible hors ligne (standalone)");
 });

@@ -3416,7 +3416,7 @@ body.col-resizing * {
         <tr><td><b>Légende &amp; filtres</b></td><td>Filtrez par <b>tranches de volume de chantiers</b> et par BO ; bouton <b>« Écarter les BO »</b> pour séparer visuellement les périmètres.</td></tr>
         <tr><td><b>Indicateur affiché sur la carte</b></td><td><b>En bas de la barre latérale, avec la légende</b> : choisissez la <b>colonne de chantiers</b> à colorer sur la carte ; par défaut, l'<b>année la plus récente</b> est présélectionnée (hors colonne « moyenne ») ; la légende juste en dessous détaille les tranches de volume de chantiers correspondantes.</td></tr>
         <tr><td><b>Synthèse (panneau « 📊 Analyse »)</b></td><td>Histogrammes <b>État initial / État modifié</b> (même échelle verticale) + <b>Variation par BO (après − avant)</b>, tableau par BO (communes, écart, incidents), mis à jour en temps réel. Panneau repliable (◀), rouvert via « 📊 Analyse » ; <b>largeurs des deux bandeaux réglables</b> (séparateurs à tirer) ; <b>colonnes des tableaux réglables</b> (tirer le bord droit d'un en-tête ; double-clic pour réinitialiser).</td></tr>
-        <tr><td><b>Fonds de carte</b></td><td>Sélecteur <b>en bas à droite par défaut</b> (déplaçable à la souris) : <b>Sans fond (sombre)</b> (défaut, fonctionne hors ligne), <b>Plan (Esri)</b>, <b>Plan sombre (Esri)</b>, <b>🛰️ Satellite (Esri)</b> (les 3 derniers nécessitent Internet ; le fond « Plan OSM » est retiré car bloqué en ouverture fichier local).</td></tr>
+        <tr><td><b>Fonds de carte</b></td><td>Sélecteur <b>en bas à droite par défaut</b> (déplaçable à la souris) : <b>Sans fond (sombre)</b> (défaut, fonctionne hors ligne), <b>Plan (Esri)</b>, <b>Relief (Esri)</b>, <b>Plan sombre (Esri)</b>, <b>🛰️ Satellite (Esri)</b> (les 4 derniers nécessitent Internet ; le fond « Plan OSM » est retiré car bloqué en ouverture fichier local).</td></tr>
         <tr><td><b>Réseau élec. (OSM)</b></td><td>Section dédiée, 6 cases à cocher : <b>HTB (&gt; 50 kV), HTA (&gt; 1 kV, ≤ 50 kV), BT (≤ 1 kV), Tension inconnue, Postes source, Postes HTA/BT</b> — chargement live OpenStreetMap (serveurs de secours automatiques). <b>Hors ligne : indisponible</b> (message explicite). Poste source = tension &gt; 50 kV.</td></tr>
         <tr><td><b>Mise en page</b></td><td>Les <b>5 sections</b> de la barre latérale (Données / Commune / Carte &amp; filtres / Outils / Exports) sont <b>repliables</b> (clic sur le titre) ; sous 900 px de large, la barre se replie automatiquement.</td></tr>
         <tr><td><b>Communes basculées</b></td><td>Une <b>étoile ★ + le nom</b> au centre de chaque commune basculée — visible sur la carte et dans le dossier PDF.</td></tr>
@@ -5385,6 +5385,12 @@ const BASEMAPS = {
         label: "Plan (Esri)",
         // MapServer Esri : l'ordre des tuiles est {z}/{y}/{x}
         url: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}",
+        attribution: "Esri, HERE, Garmin, FAO, NOAA, USGS"
+    },
+    reliefEsri: {
+        label: "Relief (Esri)",
+        // World Shaded Relief : même infra MapServer Esri ({z}/{y}/{x}), OK en file:// et en HTTPS.
+        url: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Shaded_Relief/MapServer/tile/{z}/{y}/{x}",
         attribution: "Esri, HERE, Garmin, FAO, NOAA, USGS"
     },
     planDarkEsri: {
@@ -10537,16 +10543,24 @@ function getProposalSummaryText(mode, metrics, moveCount, proposalMode) {
         `${moveCount} bascule(s) · périmètre : ${scope}${enclaveNote} · poids : ${source}`;
 }
 
+let proposalRunning = false;
+
 function proposeBOAssignments(proposalMode, button) {
     if (!window.BOPropose || !AppState.communesData || !Array.isArray(AppState.communesData.features)) {
         showSidebarToast("Le module de proposition BO n'est pas disponible.");
         return;
     }
+    // Garde anti-réentrance : une seconde étude ne démarre pas tant que la première tourne
+    // (sinon « Calcul en cours… » serait capturé comme libellé à restaurer et resterait bloqué).
+    if (proposalRunning) return;
+    proposalRunning = true;
 
     AppState.proposalMode = proposalMode || "cross";
 
-    const originalLabel = button ? button.textContent : "";
+    // Libellé d'origine mémorisé (dataset) : jamais repris depuis textContent courant.
+    const originalLabel = button ? (button.dataset.originalLabel || button.textContent) : "";
     if (button) {
+        button.dataset.originalLabel = originalLabel;
         button.disabled = true;
         button.textContent = "Calcul en cours…";
     }
@@ -10559,9 +10573,11 @@ function proposeBOAssignments(proposalMode, button) {
             console.error("Échec du rééquilibrage BO :", error);
             showSidebarToast("Erreur pendant la proposition : " + (error.message || error));
         } finally {
+            proposalRunning = false;
             if (button) {
                 button.disabled = false;
-                button.textContent = originalLabel;
+                button.textContent = button.dataset.originalLabel || originalLabel;
+                delete button.dataset.originalLabel;
             }
         }
     }, 20);

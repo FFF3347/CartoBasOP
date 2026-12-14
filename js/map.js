@@ -22,6 +22,12 @@ const BASEMAPS = {
         url: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}",
         attribution: "Esri, HERE, Garmin, FAO, NOAA, USGS"
     },
+    reliefEsri: {
+        label: "Relief (Esri)",
+        // World Shaded Relief : même infra MapServer Esri ({z}/{y}/{x}), OK en file:// et en HTTPS.
+        url: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Shaded_Relief/MapServer/tile/{z}/{y}/{x}",
+        attribution: "Esri, HERE, Garmin, FAO, NOAA, USGS"
+    },
     planDarkEsri: {
         label: "Plan sombre (Esri)",
         // MapServer Esri (même infra que le satellite, sans clé API, OK en file://) :

@@ -501,16 +501,24 @@ function getProposalSummaryText(mode, metrics, moveCount, proposalMode) {
         `${moveCount} bascule(s) · périmètre : ${scope}${enclaveNote} · poids : ${source}`;
 }
 
+let proposalRunning = false;
+
 function proposeBOAssignments(proposalMode, button) {
     if (!window.BOPropose || !AppState.communesData || !Array.isArray(AppState.communesData.features)) {
         showSidebarToast("Le module de proposition BO n'est pas disponible.");
         return;
     }
+    // Garde anti-réentrance : une seconde étude ne démarre pas tant que la première tourne
+    // (sinon « Calcul en cours… » serait capturé comme libellé à restaurer et resterait bloqué).
+    if (proposalRunning) return;
+    proposalRunning = true;
 
     AppState.proposalMode = proposalMode || "cross";
 
-    const originalLabel = button ? button.textContent : "";
+    // Libellé d'origine mémorisé (dataset) : jamais repris depuis textContent courant.
+    const originalLabel = button ? (button.dataset.originalLabel || button.textContent) : "";
     if (button) {
+        button.dataset.originalLabel = originalLabel;
         button.disabled = true;
         button.textContent = "Calcul en cours…";
     }
@@ -523,9 +531,11 @@ function proposeBOAssignments(proposalMode, button) {
             console.error("Échec du rééquilibrage BO :", error);
             showSidebarToast("Erreur pendant la proposition : " + (error.message || error));
         } finally {
+            proposalRunning = false;
             if (button) {
                 button.disabled = false;
-                button.textContent = originalLabel;
+                button.textContent = button.dataset.originalLabel || originalLabel;
+                delete button.dataset.originalLabel;
             }
         }
     }, 20);
