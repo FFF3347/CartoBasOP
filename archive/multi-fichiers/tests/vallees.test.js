@@ -24,18 +24,21 @@ function testName(name, fn) {
 }
 
 testName("valleyOf : rattachement à la vallée la plus proche", () => {
-    assert.strictEqual(window.Vallees.valleyOf(43.233, 0.074, "65"), "Plaine de Tarbes");
+    assert.strictEqual(window.Vallees.valleyOf(43.233, 0.074, "65"), "Bassin de Tarbes (plaine, Campan, Bagnères)");
     assert.strictEqual(window.Vallees.valleyOf(42.870, -0.010, "65"), "Vallée de Luz (Luz)");
     assert.strictEqual(window.Vallees.valleyOf(42.905, 0.370, "65"), "Vallée d'Aure (Arreau)");
     assert.strictEqual(window.Vallees.valleyOf(43.1, -0.05, "40"), null, "pas de données cols pour le 40 -> null");
 });
 
-testName("interValley : vrai seulement si vallées différentes", () => {
+testName("interValley : vrai seulement si vallées différentes (bassin de Tarbes = 1 vallée)", () => {
     const tarbes = [0.074, 43.233];
-    const bagneres = [0.170, 43.065];
+    const bagneres = [0.170, 43.065];   // même bassin : pas de col entre plaine et Bagnères
+    const campan = [0.190, 43.010];
+    const arreau = [0.370, 42.905];
     const luz = [-0.010, 42.870];
-    assert.strictEqual(window.Vallees.interValley(tarbes, bagneres, "65"), true, "Tarbes -> Bagnères = inter-vallées");
-    assert.strictEqual(window.Vallees.interValley(tarbes, [0.10, 43.20], "65"), false, "même vallée (plaine) = false");
+    assert.strictEqual(window.Vallees.interValley(tarbes, bagneres, "65"), false, "Tarbes -> Bagnères : même bassin, PAS inter-vallées");
+    assert.strictEqual(window.Vallees.interValley(tarbes, campan, "65"), false);
+    assert.strictEqual(window.Vallees.interValley(tarbes, arreau, "65"), true, "Tarbes -> Arreau = franchissement (Aspin/Ancizan)");
     assert.strictEqual(window.Vallees.interValley(tarbes, luz, "65"), true);
     assert.strictEqual(window.Vallees.interValley(tarbes, luz, "64"), false, "sans données 64 -> false");
 });
@@ -43,6 +46,8 @@ testName("interValley : vrai seulement si vallées différentes", () => {
 testName("colNear : col le plus proche du segment", () => {
     const col = window.Vallees.colNear([0.170, 43.065], [-0.010, 42.870], "65");
     assert.strictEqual(col, "Col du Tourmalet", "Bagnères -> Luz passe par le Tourmalet");
+    const col2 = window.Vallees.colNear([0.074, 43.233], [0.370, 42.905], "65");
+    assert.ok(col2 === "Col d'Aspin" || col2 === "Hourquette d'Ancizan", "Tarbes -> Arreau via Aspin/Ancizan, pas Tourmalet: " + col2);
 });
 
 testName("pénalité : +20 min par défaut, ajustable via AppState.colPenaltyMin", () => {
