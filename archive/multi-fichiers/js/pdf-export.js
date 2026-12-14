@@ -715,14 +715,12 @@
         const firstMapPage = doc.getNumberOfPages(); // addPage() vient d'ajouter la 1ère page carte
         doc.text("Carte globale", margin, 18);
         const globalBounds = allCommunesBounds();
+        // Carte globale : uniquement l'état modifié (l'état initial reste dans les cartes par BO).
         const imgAfter = globalBounds ? captureMap(false, globalBounds) : null;
-        const imgBefore = globalBounds ? captureMap(true, globalBounds) : null;
         doc.setFontSize(11);
-        if (imgBefore && imgAfter) {
-            doc.text("État initial", margin, 28);
-            const y = 32 + addImageFit(doc, imgBefore, margin, 32, contentW, pageH - 40 - 32);
-            doc.text("État modifié", margin, y + 6);
-            addImageFit(doc, imgAfter, margin, y + 10, contentW, pageH - (y + 10) - margin);
+        if (imgAfter) {
+            doc.text("État modifié", margin, 28);
+            addImageFit(doc, imgAfter, margin, 32, contentW, pageH - 40 - 32);
         }
 
         // Carte des communes basculées seules (étoiles + noms), avant les cartes par BO

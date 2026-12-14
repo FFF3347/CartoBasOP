@@ -3455,7 +3455,7 @@ body.col-resizing * {
             <ul>
                 <li><b>Page 1</b> : 3 histogrammes pleine largeur, même taille, haute résolution : état initial, état modifié (même échelle), variation par BO (après − avant).</li>
                 <li><b>Page 2+ (synthèse)</b> : liste des communes basculées (tri Ancienne BO) avec <b>délai de route</b> vers le siège de la nouvelle BO — <b>(OSRM)</b> = temps réel en ligne, <b>(est.)</b> = estimation hors ligne (points géographiques représentatifs, pas les adresses exactes) ; nb de communes et de chantiers par BO avant/après, incidents HTA par BO par année (variation %), indicateurs par <b>AI</b>, enclaves par BO (communes isolées), top 5 <b>sièges</b>/<b>causes</b> par année, parts relatives (%) de chaque BO. <b>Passage des cols (France entière)</b> : délai tagué <b>(vallée via col X)</b> quand le trajet commune–siège franchit un col (< 5 km du segment), pénalité <b>+20 min</b> dès qu'un col est franchi (même sur le temps OSRM calculé en ligne), ligne de synthèse « % de bascules inter-vallées » et badge « Inter-vallées » dans le panneau Analyse.</li>
-                <li><b>Fin (cartes)</b> : carte globale avant/après, carte des <b>communes basculées seules (★)</b>, puis cartes par BO (2 par page, <b>uniquement la BO concernée</b>) avec sous chaque carte les <b>communes sortantes / entrantes</b> et leurs stats (chantiers, incidents).</li>
+                <li><b>Fin (cartes)</b> : carte globale état modifié, carte des <b>communes basculées seules (★)</b>, puis cartes par BO (2 par page, <b>uniquement la BO concernée</b>) avec sous chaque carte les <b>communes sortantes / entrantes</b> et leurs stats (chantiers, incidents).</li>
             </ul>
         </li>
     </ul>
@@ -10187,14 +10187,12 @@ const importDialogs = [];
         const firstMapPage = doc.getNumberOfPages(); // addPage() vient d'ajouter la 1ère page carte
         doc.text("Carte globale", margin, 18);
         const globalBounds = allCommunesBounds();
+        // Carte globale : uniquement l'état modifié (l'état initial reste dans les cartes par BO).
         const imgAfter = globalBounds ? captureMap(false, globalBounds) : null;
-        const imgBefore = globalBounds ? captureMap(true, globalBounds) : null;
         doc.setFontSize(11);
-        if (imgBefore && imgAfter) {
-            doc.text("État initial", margin, 28);
-            const y = 32 + addImageFit(doc, imgBefore, margin, 32, contentW, pageH - 40 - 32);
-            doc.text("État modifié", margin, y + 6);
-            addImageFit(doc, imgAfter, margin, y + 10, contentW, pageH - (y + 10) - margin);
+        if (imgAfter) {
+            doc.text("État modifié", margin, 28);
+            addImageFit(doc, imgAfter, margin, 32, contentW, pageH - 40 - 32);
         }
 
         // Carte des communes basculées seules (étoiles + noms), avant les cartes par BO
