@@ -425,6 +425,9 @@
             head: [head],
             body,
             startY: startY + 4,
+            // Un tableau n'est jamais scindé : s'il ne tient pas sur la page, il passe entier à la suivante.
+            pageBreak: "avoid",
+            rowPageBreak: "avoid",
             styles: { fontSize: 8, cellPadding: 1.5 },
             headStyles: { fillColor: [3, 105, 161] }
         });
