@@ -3477,7 +3477,7 @@ body.col-resizing * {
         </tr>
         <tr>
             <td><b>Frontières des BO</b><br>(rattachements BO / AI / INSEE)</td>
-            <td><b>Fichier APOR joint</b> : lecture automatique des rattachements par code INSEE, sans retraitement manuel.<br>Colonnes : <code>Département</code>, <code>INSEE</code>, <code>Base Opérationnelle</code> (+ <code>Agence</code> facultative pour les propositions « même agence »).</td>
+            <td><b>Fichier APOR joint</b> : lecture automatique des rattachements par code INSEE, sans retraitement manuel.<br>Colonnes : <code>Département</code>, <code>INSEE</code>, <code>Base Opérationnelle</code> (+ <code>Agence</code> facultative pour les propositions « même agence »)<br>Si le classeur contient aussi un onglet <code>EFFECTIFS</code> (<code>Base Opérationnelle</code> + <code>Nb de techniciens</code>), les effectifs sont lus automatiquement : colonne « Eff. » dans le tableau par BO et colonnes « Effectif » / « Ch./agent » dans le dossier PDF.</td>
             <td><code>Liste Communes par AO et BO.xlsx</code></td>
         </tr>
         <tr>
@@ -3608,6 +3608,17 @@ function escapeHtml(value) {
 // Supprime les accents (forme NFD + marques combinantes) : base commune aux normalisations de clés.
 function stripAccents(value) {
     return String(value ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+}
+// Normalise un nom de BO pour jointure (APOR <-> EFFECTIFS <-> carte).
+function normalizeBOName(value) {
+    return stripAccents(String(value ?? "")).replace(/[-_]+/g, " ").replace(/\s+/g, " ").trim().toUpperCase().replace(/^BO\s+/, "");
+}
+
+// Effectif techniciens d'une BO (onglet EFFECTIFS), ou null si non renseigné.
+function getBOEffectif(bo) {
+    const staff = AppState.boStaff || {};
+    const v = staff[normalizeBOName(bo)];
+    return Number.isFinite(Number(v)) ? Number(v) : null;
 }
 
 // Normalisation canonique d'un en-tête de fichier importé.
@@ -4060,6 +4071,7 @@ const AppState = {
     communesData: null,
     chantierData: null,
     boData: null,
+    boStaff: {},
     incidentData: null,
     currentMetric: null,
     driftColumns: { historical: null, projected: null },
@@ -4171,6 +4183,7 @@ function saveStateToSession() {
         communesData: AppState.communesData,
         chantierData: AppState.chantierData,
         boData: AppState.boData,
+    boStaff: AppState.boStaff || {},
         incidentData: AppState.incidentData,
         currentMetric: AppState.currentMetric,
         driftColumns: AppState.driftColumns,
@@ -4215,6 +4228,7 @@ async function restoreStateFromSession(deptCode) {
         AppState.communesData = normalizeCommunesGeoJSON(saved.communesData);
         AppState.chantierData = Array.isArray(saved.chantierData) ? saved.chantierData : null;
         AppState.boData = Array.isArray(saved.boData) ? saved.boData : null;
+        AppState.boStaff = (saved.boStaff && typeof saved.boStaff === "object") ? saved.boStaff : {};
         AppState.incidentData = Array.isArray(saved.incidentData) ? saved.incidentData : null;
         AppState.currentMetric = saved.currentMetric || null;
         AppState.driftColumns = {
@@ -4448,6 +4462,8 @@ window.normalizeHeaderKey = normalizeHeaderKey;
 window.normalizeHeaderLoose = normalizeHeaderLoose;
 window.normalizeCompactKey = normalizeCompactKey;
 window.lambertToWgs84 = lambertToWgs84;
+window.normalizeBOName = normalizeBOName;
+window.getBOEffectif = getBOEffectif;
 window.buildGeoSpatialIndex = buildGeoSpatialIndex;
 window.getCommunesGeoIndex = getCommunesGeoIndex;
 window.nearestCommuneCentroidWithin = nearestCommuneCentroidWithin;
@@ -4625,7 +4641,7 @@ window.initDepartmentState = initDepartmentState;
     const LIGHT_KEYS = [
         "deptCode", "geoSource", "currentMetric", "driftColumns", "boList", "boColors",
         "visibleBOs", "visibleRangesChantier", "incidentDisplay", "moves",
-        "proposalMoves", "proposalAdjacency", "matchedIncidentsCount"
+        "proposalMoves", "proposalAdjacency", "matchedIncidentsCount", "boStaff"
     ];
     const HEAVY_KEYS = ["communesData", "chantierData", "boData", "incidentData"];
 
@@ -7503,10 +7519,80 @@ async function handleChantierFileImport(file) {
     return rows;
 }
 
+// Lit toutes les feuilles d'un classeur -> { nomFeuille: lignes brutes (header:1) }.
+function readSpreadsheetAllSheetsRaw(file) {
+    return new Promise((resolve, reject) => {
+        if (!file) {
+            reject(new Error("Aucun fichier sélectionné."));
+            return;
+        }
+        const reader = new FileReader();
+        reader.onload = event => {
+            try {
+                const data = new Uint8Array(event.target.result);
+                const workbook = XLSX.read(data, { type: "array" });
+                const sheets = {};
+                workbook.SheetNames.forEach(name => {
+                    sheets[name] = XLSX.utils.sheet_to_json(workbook.Sheets[name], { header: 1 });
+                });
+                resolve(sheets);
+            } catch (err) {
+                reject(err);
+            }
+        };
+        reader.onerror = () => reject(new Error("Erreur de lecture du fichier."));
+        reader.readAsArrayBuffer(file);
+    });
+}
+
+// Sépare un classeur multi-onglets « AI BO » en :
+//  - onglet APOR (frontières) : en-têtes avec INSEE + Base Opérationnelle -> lignes BO classiques ;
+//  - onglet EFFECTIFS : en-têtes avec « Nb de techniciens » -> { BO normalisé: effectif }.
+// Fonction pure (testable) : sheets = { nomFeuille: rawRows }.
+function extractBoSheets(sheets) {
+    const norm = h => normalizeHeaderKey(h);
+    let boRaw = null;
+    let staffRaw = null;
+    Object.entries(sheets || {}).forEach(([name, rawRows]) => {
+        if (!Array.isArray(rawRows)) return;
+        const hi = rawRows.findIndex(r => Array.isArray(r) && r.some(c => {
+            const n = norm(c);
+            return n === "insee" || n === "base operationnelle" || n === "nb de techniciens" || n.includes("effectif");
+        }));
+        if (hi < 0) return;
+        const headers = rawRows[hi].map(norm);
+        if (headers.includes("nb de techniciens") || headers.some(h => h.includes("effectif"))) {
+            if (!staffRaw) staffRaw = { name, rows: rawRows, headerIndex: hi };
+        } else if (headers.includes("insee") && headers.some(h => h.includes("base operationnelle"))) {
+            if (!boRaw) boRaw = { name, rows: rawRows, headerIndex: hi };
+        }
+    });
+    const boRows = boRaw ? rawRowsToObjects(boRaw.rows, boRaw.headerIndex) : [];
+    // Effectifs : colonne BO + colonne « Nb de techniciens » (tolérant sur le libellé).
+    const staff = {};
+    if (staffRaw) {
+        const headers = staffRaw.rows[staffRaw.headerIndex].map(norm);
+        const boCol = headers.findIndex(h => h.includes("base operationnelle") || h === "bo" || h === "libelle bo");
+        const nbCol = headers.findIndex(h => h.includes("nb de techniciens") || h.includes("effectif"));
+        if (boCol >= 0 && nbCol >= 0) {
+            staffRaw.rows.slice(staffRaw.headerIndex + 1).forEach(r => {
+                if (!Array.isArray(r)) return;
+                const bo = normalizeBOName(r[boCol]);
+                const nb = Number(String(r[nbCol] ?? "").replace(",", ".").trim());
+                if (bo && Number.isFinite(nb) && nb > 0) staff[bo] = nb;
+            });
+        }
+    }
+    return { boRows, staff };
+}
+
 async function handleBOFileImport(file) {
-    const rawRows = await readSpreadsheetFileRaw(file, 0);
-    const rows = adaptRowsForImport(rawRows, detectFromRawRows(rawRows));
+    const sheets = await readSpreadsheetAllSheetsRaw(file);
+    const { boRows, staff } = extractBoSheets(sheets);
+    // Rétrocompat : si aucun onglet APOR détecté, retombe sur l'ancienne lecture (feuille 0).
+    const rows = boRows.length ? boRows : adaptRowsForImport(sheets[Object.keys(sheets)[0]] || [], detectFromRawRows(sheets[Object.keys(sheets)[0]] || []));
     AppState.boData = rows;
+    AppState.boStaff = staff;
     rebuildBOListFromData();
     mergeBOsIntoCommunes();
     saveStateToSession();
@@ -7766,6 +7852,7 @@ window.getChantierMetricColumns = getChantierMetricColumns;
 window.mergeChantiersIntoCommunes = mergeChantiersIntoCommunes;
 window.mergeBOsIntoCommunes = mergeBOsIntoCommunes;
 window.mergeIncidentsIntoCommunes = mergeIncidentsIntoCommunes;
+window.extractBoSheets = extractBoSheets;
 window.handleChantierFileImport = handleChantierFileImport;
 window.handleBOFileImport = handleBOFileImport;
 window.handleIncidentFileImport = handleIncidentFileImport;
@@ -8702,13 +8789,14 @@ window.renderSelectedCommunesList = renderSelectedCommunesList;
                     <td>${formatNumber(entry.communes)}</td>
                     <td class="${deltaClass}">${delta === 0 ? "—" : formatSigned(delta)}</td>
                     <td>${formatNumber(entry.incidents)}</td>
+                    <td>${(() => { const e = (typeof getBOEffectif === "function") ? getBOEffectif(entry.bo) : null; return e == null ? "—" : formatNumber(e); })()}</td>
                 </tr>`;
         }).join("");
 
         wrap.innerHTML = `
             <table class="analysis-table">
                 <thead>
-                    <tr><th scope="col">BO</th><th scope="col">Communes</th><th scope="col" title="Communes gagnées moins communes perdues par rapport à l’affectation d’origine">Écart</th><th scope="col" title="Cumul de toutes les années importées, indépendamment du filtre d'affichage">Incidents (cumul)</th></tr>
+                    <tr><th scope="col">BO</th><th scope="col">Communes</th><th scope="col" title="Communes gagnées moins communes perdues par rapport à l’affectation d’origine">Écart</th><th scope="col" title="Cumul de toutes les années importées, indépendamment du filtre d'affichage">Incidents (cumul)</th><<th scope="col" title="Effectif techniciens (onglet EFFECTIFS du fichier BO)">Eff.</th></tr>
                 </thead>
                 <tbody>${body}</tbody>
             </table>`;
@@ -9971,8 +10059,12 @@ const importDialogs = [];
             cursor = addTable(
                 doc,
                 `Nombre de chantiers (${data.metric}) par BO — avant / après`,
-                ["BO", "Avant", "Après"],
-                allBOs2.map(bo => [bo, String(Math.round(data.chantiersBefore[bo] || 0)), String(Math.round(data.chantiersAfter[bo] || 0))]),
+                ["BO", "Avant", "Après", "Effectif", "Ch./agent"],
+                allBOs2.map(bo => {
+                    const eff = (typeof getBOEffectif === "function") ? getBOEffectif(bo) : null;
+                    const ca = eff ? Math.round((data.chantiersAfter[bo] || 0) / eff * 10) / 10 : null;
+                    return [bo, String(Math.round(data.chantiersBefore[bo] || 0)), String(Math.round(data.chantiersAfter[bo] || 0)), eff == null ? "—" : String(eff), ca == null ? "—" : String(ca)];
+                }),
                 cursor + 10
             );
         }

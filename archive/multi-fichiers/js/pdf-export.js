@@ -594,8 +594,12 @@
             cursor = addTable(
                 doc,
                 `Nombre de chantiers (${data.metric}) par BO — avant / après`,
-                ["BO", "Avant", "Après"],
-                allBOs2.map(bo => [bo, String(Math.round(data.chantiersBefore[bo] || 0)), String(Math.round(data.chantiersAfter[bo] || 0))]),
+                ["BO", "Avant", "Après", "Effectif", "Ch./agent"],
+                allBOs2.map(bo => {
+                    const eff = (typeof getBOEffectif === "function") ? getBOEffectif(bo) : null;
+                    const ca = eff ? Math.round((data.chantiersAfter[bo] || 0) / eff * 10) / 10 : null;
+                    return [bo, String(Math.round(data.chantiersBefore[bo] || 0)), String(Math.round(data.chantiersAfter[bo] || 0)), eff == null ? "—" : String(eff), ca == null ? "—" : String(ca)];
+                }),
                 cursor + 10
             );
         }

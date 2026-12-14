@@ -556,10 +556,80 @@ async function handleChantierFileImport(file) {
     return rows;
 }
 
+// Lit toutes les feuilles d'un classeur -> { nomFeuille: lignes brutes (header:1) }.
+function readSpreadsheetAllSheetsRaw(file) {
+    return new Promise((resolve, reject) => {
+        if (!file) {
+            reject(new Error("Aucun fichier sélectionné."));
+            return;
+        }
+        const reader = new FileReader();
+        reader.onload = event => {
+            try {
+                const data = new Uint8Array(event.target.result);
+                const workbook = XLSX.read(data, { type: "array" });
+                const sheets = {};
+                workbook.SheetNames.forEach(name => {
+                    sheets[name] = XLSX.utils.sheet_to_json(workbook.Sheets[name], { header: 1 });
+                });
+                resolve(sheets);
+            } catch (err) {
+                reject(err);
+            }
+        };
+        reader.onerror = () => reject(new Error("Erreur de lecture du fichier."));
+        reader.readAsArrayBuffer(file);
+    });
+}
+
+// Sépare un classeur multi-onglets « AI BO » en :
+//  - onglet APOR (frontières) : en-têtes avec INSEE + Base Opérationnelle -> lignes BO classiques ;
+//  - onglet EFFECTIFS : en-têtes avec « Nb de techniciens » -> { BO normalisé: effectif }.
+// Fonction pure (testable) : sheets = { nomFeuille: rawRows }.
+function extractBoSheets(sheets) {
+    const norm = h => normalizeHeaderKey(h);
+    let boRaw = null;
+    let staffRaw = null;
+    Object.entries(sheets || {}).forEach(([name, rawRows]) => {
+        if (!Array.isArray(rawRows)) return;
+        const hi = rawRows.findIndex(r => Array.isArray(r) && r.some(c => {
+            const n = norm(c);
+            return n === "insee" || n === "base operationnelle" || n === "nb de techniciens" || n.includes("effectif");
+        }));
+        if (hi < 0) return;
+        const headers = rawRows[hi].map(norm);
+        if (headers.includes("nb de techniciens") || headers.some(h => h.includes("effectif"))) {
+            if (!staffRaw) staffRaw = { name, rows: rawRows, headerIndex: hi };
+        } else if (headers.includes("insee") && headers.some(h => h.includes("base operationnelle"))) {
+            if (!boRaw) boRaw = { name, rows: rawRows, headerIndex: hi };
+        }
+    });
+    const boRows = boRaw ? rawRowsToObjects(boRaw.rows, boRaw.headerIndex) : [];
+    // Effectifs : colonne BO + colonne « Nb de techniciens » (tolérant sur le libellé).
+    const staff = {};
+    if (staffRaw) {
+        const headers = staffRaw.rows[staffRaw.headerIndex].map(norm);
+        const boCol = headers.findIndex(h => h.includes("base operationnelle") || h === "bo" || h === "libelle bo");
+        const nbCol = headers.findIndex(h => h.includes("nb de techniciens") || h.includes("effectif"));
+        if (boCol >= 0 && nbCol >= 0) {
+            staffRaw.rows.slice(staffRaw.headerIndex + 1).forEach(r => {
+                if (!Array.isArray(r)) return;
+                const bo = normalizeBOName(r[boCol]);
+                const nb = Number(String(r[nbCol] ?? "").replace(",", ".").trim());
+                if (bo && Number.isFinite(nb) && nb > 0) staff[bo] = nb;
+            });
+        }
+    }
+    return { boRows, staff };
+}
+
 async function handleBOFileImport(file) {
-    const rawRows = await readSpreadsheetFileRaw(file, 0);
-    const rows = adaptRowsForImport(rawRows, detectFromRawRows(rawRows));
+    const sheets = await readSpreadsheetAllSheetsRaw(file);
+    const { boRows, staff } = extractBoSheets(sheets);
+    // Rétrocompat : si aucun onglet APOR détecté, retombe sur l'ancienne lecture (feuille 0).
+    const rows = boRows.length ? boRows : adaptRowsForImport(sheets[Object.keys(sheets)[0]] || [], detectFromRawRows(sheets[Object.keys(sheets)[0]] || []));
     AppState.boData = rows;
+    AppState.boStaff = staff;
     rebuildBOListFromData();
     mergeBOsIntoCommunes();
     saveStateToSession();
@@ -819,6 +889,7 @@ window.getChantierMetricColumns = getChantierMetricColumns;
 window.mergeChantiersIntoCommunes = mergeChantiersIntoCommunes;
 window.mergeBOsIntoCommunes = mergeBOsIntoCommunes;
 window.mergeIncidentsIntoCommunes = mergeIncidentsIntoCommunes;
+window.extractBoSheets = extractBoSheets;
 window.handleChantierFileImport = handleChantierFileImport;
 window.handleBOFileImport = handleBOFileImport;
 window.handleIncidentFileImport = handleIncidentFileImport;

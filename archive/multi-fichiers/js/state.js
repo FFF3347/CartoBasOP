@@ -29,6 +29,17 @@ function escapeHtml(value) {
 function stripAccents(value) {
     return String(value ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 }
+// Normalise un nom de BO pour jointure (APOR <-> EFFECTIFS <-> carte).
+function normalizeBOName(value) {
+    return stripAccents(String(value ?? "")).replace(/[-_]+/g, " ").replace(/\s+/g, " ").trim().toUpperCase().replace(/^BO\s+/, "");
+}
+
+// Effectif techniciens d'une BO (onglet EFFECTIFS), ou null si non renseigné.
+function getBOEffectif(bo) {
+    const staff = AppState.boStaff || {};
+    const v = staff[normalizeBOName(bo)];
+    return Number.isFinite(Number(v)) ? Number(v) : null;
+}
 
 // Normalisation canonique d'un en-tête de fichier importé.
 function normalizeHeaderKey(value) {
@@ -480,6 +491,7 @@ const AppState = {
     communesData: null,
     chantierData: null,
     boData: null,
+    boStaff: {},
     incidentData: null,
     currentMetric: null,
     driftColumns: { historical: null, projected: null },
@@ -591,6 +603,7 @@ function saveStateToSession() {
         communesData: AppState.communesData,
         chantierData: AppState.chantierData,
         boData: AppState.boData,
+    boStaff: AppState.boStaff || {},
         incidentData: AppState.incidentData,
         currentMetric: AppState.currentMetric,
         driftColumns: AppState.driftColumns,
@@ -635,6 +648,7 @@ async function restoreStateFromSession(deptCode) {
         AppState.communesData = normalizeCommunesGeoJSON(saved.communesData);
         AppState.chantierData = Array.isArray(saved.chantierData) ? saved.chantierData : null;
         AppState.boData = Array.isArray(saved.boData) ? saved.boData : null;
+        AppState.boStaff = (saved.boStaff && typeof saved.boStaff === "object") ? saved.boStaff : {};
         AppState.incidentData = Array.isArray(saved.incidentData) ? saved.incidentData : null;
         AppState.currentMetric = saved.currentMetric || null;
         AppState.driftColumns = {
@@ -868,6 +882,8 @@ window.normalizeHeaderKey = normalizeHeaderKey;
 window.normalizeHeaderLoose = normalizeHeaderLoose;
 window.normalizeCompactKey = normalizeCompactKey;
 window.lambertToWgs84 = lambertToWgs84;
+window.normalizeBOName = normalizeBOName;
+window.getBOEffectif = getBOEffectif;
 window.buildGeoSpatialIndex = buildGeoSpatialIndex;
 window.getCommunesGeoIndex = getCommunesGeoIndex;
 window.nearestCommuneCentroidWithin = nearestCommuneCentroidWithin;
