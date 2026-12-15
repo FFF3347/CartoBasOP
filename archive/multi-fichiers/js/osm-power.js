@@ -158,6 +158,38 @@ out geom;`;
     }
 
     // ---------- Requêtes réseau : cache, annulation, anti-réponse-périmée ----------
+    // GeoJSON FeatureCollection (tags OSM en properties) -> features internes (même format qu'overpassToFeatures).
+    function geojsonToFeatures(gj) {
+        const features = [];
+        (gj && gj.type === "FeatureCollection" && Array.isArray(gj.features) ? gj.features : []).forEach((f, i) => {
+            const tags = (f && f.properties) || {};
+            const categories = classifyTags(tags);
+            if (!categories.length) return;
+            const g = (f && f.geometry) || {};
+            if (g.type === "Point" && Array.isArray(g.coordinates) && g.coordinates.length >= 2) {
+                features.push({ id: "g" + i, kind: "point", latlng: [g.coordinates[1], g.coordinates[0]], tags, categories });
+            } else if (g.type === "LineString" && Array.isArray(g.coordinates) && g.coordinates.length > 1) {
+                features.push({ id: "g" + i, kind: String(tags.power) === "cable" ? "cable" : "line", latlngs: g.coordinates.map(c => [c[1], c[0]]), tags, categories });
+            } else if ((g.type === "Polygon" || g.type === "MultiPolygon") && Array.isArray(g.coordinates) && g.coordinates.length) {
+                // Surface de poste -> point au centre du 1er ring externe.
+                const ring = g.type === "Polygon" ? g.coordinates[0] : (g.coordinates[0] && g.coordinates[0][0]);
+                if (Array.isArray(ring) && ring.length) {
+                    features.push({ id: "g" + i, kind: "point", latlng: ringCenter(ring.map(c => [c[0], c[1]])), tags, categories });
+                }
+            }
+        });
+        return features;
+    }
+
+    // Fichier local du réseau élec. : export Overpass brut ({elements:[...]}) OU GeoJSON FeatureCollection.
+    function parseLocalPowerFile(text) {
+        let json;
+        try { json = JSON.parse(String(text)); } catch (e) { throw new Error("JSON invalide"); }
+        if (json && Array.isArray(json.elements)) return overpassToFeatures(json);
+        if (json && json.type === "FeatureCollection" && Array.isArray(json.features)) return geojsonToFeatures(json);
+        throw new Error("format non reconnu (attendu : export Overpass JSON ou GeoJSON)");
+    }
+
     const bboxCache = new Map();
 
     function bboxKey(bounds) {
@@ -252,8 +284,19 @@ out geom;`;
             return;
         }
 
-        const key = bboxKey(mapRef.getBounds());
         const catsKey = cats.slice().sort().join(",");
+        // Source locale prioritaire : fichier réseau chargé dans la session (fonctionne hors connexion).
+        const local = (typeof AppState !== "undefined" && Array.isArray(AppState.osmPowerLocal)) ? AppState.osmPowerLocal : null;
+        if (local) {
+            if (catsKey === lastCatsKey && layerGroup.getLayers().length) { updateOsmLocalStatus(); return; }
+            renderFeatures(local, cats);
+            lastCatsKey = catsKey;
+            lastBboxKey = null;
+            updateOsmLocalStatus();
+            return;
+        }
+
+        const key = bboxKey(mapRef.getBounds());
         // Rien de changé (même zone ET même cases cochées) : on garde l'affichage tel quel.
         if (key === lastBboxKey && catsKey === lastCatsKey && layerGroup.getLayers().length) return;
 
@@ -264,34 +307,7 @@ out geom;`;
         try {
             const features = await fetchOSM(mapRef.getBounds(), null, abortController ? abortController.signal : undefined);
             if (!guard.isCurrent()) return; // une réponse plus récente est arrivée entre-temps
-            // Rendu dans un groupe neuf, puis swap atomique : l'affichage actuel n'est jamais
-            // vidé tant que les nouvelles données ne sont pas prêtes (pas de couche qui disparaît
-            // pendant un chargement long ou en cas d'annulation).
-            const fresh = L.layerGroup();
-            features.forEach(f => {
-                const catsHere = f.categories.filter(c => cats.includes(c));
-                if (!catsHere.length) return;
-                const cat = CATEGORIES[catsHere[0]];
-                const tip = cat.label + (f.tags.voltage ? " — " + f.tags.voltage + " V" : "") + (f.tags.name ? " — " + f.tags.name : "");
-                if (f.kind === "point") {
-                    L.circleMarker(f.latlng, {
-                        radius: 6,
-                        color: cat.color,
-                        weight: 2,
-                        fillColor: cat.color,
-                        fillOpacity: 0.85
-                    }).bindTooltip(tip).addTo(fresh);
-                } else {
-                    L.polyline(f.latlngs, {
-                        color: cat.color,
-                        weight: cat === CATEGORIES.htb ? 3 : 2,
-                        dashArray: f.kind === "cable" ? "4 4" : null,
-                        opacity: 0.9
-                    }).bindTooltip(tip).addTo(fresh);
-                }
-            });
-            layerGroup.clearLayers();
-            fresh.eachLayer(l => layerGroup.addLayer(l));
+            renderFeatures(features, cats);
             lastBboxKey = key;
             lastCatsKey = catsKey;
         } catch (err) {
@@ -301,6 +317,39 @@ out geom;`;
             if (typeof showSidebarToast === "function") {
                 showSidebarToast("Réseau électrique OSM indisponible (" + (err && err.message ? err.message : "connexion ou serveurs Overpass indisponibles") + ").");
             }
+        }
+    }
+
+    // Rendu dans un groupe neuf, puis swap atomique : l'affichage actuel n'est jamais vidé
+    // tant que les nouvelles données ne sont pas prêtes.
+    function renderFeatures(features, cats) {
+        const fresh = L.layerGroup();
+        features.forEach(f => {
+            const catsHere = f.categories.filter(c => cats.includes(c));
+            if (!catsHere.length) return;
+            const cat = CATEGORIES[catsHere[0]];
+            const tip = cat.label + (f.tags.voltage ? " — " + f.tags.voltage + " V" : "") + (f.tags.name ? " — " + f.tags.name : "");
+            if (f.kind === "point") {
+                L.circleMarker(f.latlng, { radius: 6, color: cat.color, weight: 2, fillColor: cat.color, fillOpacity: 0.85 }).bindTooltip(tip).addTo(fresh);
+            } else {
+                L.polyline(f.latlngs, { color: cat.color, weight: cat === CATEGORIES.htb ? 3 : 2, dashArray: f.kind === "cable" ? "4 4" : null, opacity: 0.9 }).bindTooltip(tip).addTo(fresh);
+            }
+        });
+        layerGroup.clearLayers();
+        fresh.eachLayer(l => layerGroup.addLayer(l));
+    }
+
+    function updateOsmLocalStatus() {
+        const el = document.getElementById("osmLocalStatus");
+        const clearBtn = document.getElementById("osmLocalClearBtn");
+        if (!el) return;
+        const n = (typeof AppState !== "undefined" && Array.isArray(AppState.osmPowerLocal)) ? AppState.osmPowerLocal.length : 0;
+        if (n) {
+            el.textContent = "Réseau local chargé : " + n + " objet(s) (fichier, session en cours) — prioritaire sur le chargement live.";
+            if (clearBtn && clearBtn.style) clearBtn.style.display = "";
+        } else {
+            el.textContent = "Chargement en direct depuis OpenStreetMap (Overpass) sur la zone affichée. Hors connexion : charger un fichier local (bouton ci-dessus).";
+            if (clearBtn && clearBtn.style) clearBtn.style.display = "none";
         }
     }
 
@@ -317,6 +366,34 @@ out geom;`;
                 reloadTimer = setTimeout(reloadOSMLayers, 900); // anti-requêtes excessives
             });
         }
+        // Import d'un fichier réseau local (export Overpass JSON ou GeoJSON) — fonctionne hors connexion.
+        const localBtn = document.getElementById("osmLocalFileBtn");
+        const localInput = document.getElementById("osmLocalFileInput");
+        const clearBtn = document.getElementById("osmLocalClearBtn");
+        if (localBtn && localInput) localBtn.addEventListener("click", () => localInput.click());
+        if (localInput) localInput.addEventListener("change", () => {
+            const file = localInput.files && localInput.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = () => {
+                try {
+                    const feats = parseLocalPowerFile(String(reader.result || ""));
+                    AppState.osmPowerLocal = feats;
+                    if (typeof showSidebarToast === "function") showSidebarToast("Réseau local chargé : " + feats.length + " objet(s) (session en cours).");
+                    reloadOSMLayers();
+                } catch (err) {
+                    if (typeof showSidebarToast === "function") showSidebarToast("Fichier réseau non reconnu : " + err.message);
+                }
+                localInput.value = "";
+            };
+            reader.readAsText(file);
+        });
+        if (clearBtn) clearBtn.addEventListener("click", () => {
+            AppState.osmPowerLocal = null;
+            lastCatsKey = null;
+            reloadOSMLayers();
+        });
+        updateOsmLocalStatus();
         // Chargement initial si des cases sont déjà cochées (sinon au premier moveend).
         reloadOSMLayers();
     }
@@ -332,6 +409,8 @@ out geom;`;
         classifyTags,
         buildQuery,
         overpassToFeatures,
+        geojsonToFeatures,
+        parseLocalPowerFile,
         fetchOSM,
         createRequestGuard,
         initOSMPower,

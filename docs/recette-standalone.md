@@ -47,6 +47,7 @@ Cochez chaque étape. En cas d'échec, notez le symptôme exact + capture d'écr
 
 ## 8. Fonctionnement sans connexion Internet
 - [ ] **Couper le Wi-Fi / débrancher le câble**, recharger le fichier autonome.
+- [ ] Section « Réseau élec. (OSM) » : cocher une case sans connexion → message explicite « indisponible » ; puis bouton « 📂 Charger un réseau local… » avec un export Overpass JSON ou GeoJSON → la couche s'affiche (statut « Réseau local chargé : N objet(s) »), bouton ✕ pour revenir au live.
 - [ ] Accueil + carte 65 + imports + analyses + exports fonctionnent intégralement.
 - [ ] Aucune ressource externe demandée (F12 → Réseau : 0 requête http/https).
 

@@ -271,6 +271,45 @@ if (failures > 0) {
     console.error(failures + " test(s) en échec");
     process.exit(1);
 }
+testName("geojsonToFeatures : point / ligne / surface de poste, classification par properties.power", async () => {
+    const gj = {
+        type: "FeatureCollection",
+        features: [
+            { type: "Feature", properties: { power: "line", voltage: "225000" }, geometry: { type: "LineString", coordinates: [[0.1, 43.2], [0.2, 43.3]] } },
+            { type: "Feature", properties: { power: "cable", voltage: "400" }, geometry: { type: "LineString", coordinates: [[0.1, 43.2], [0.1, 43.25]] } },
+            { type: "Feature", properties: { power: "substation", substation: "transmission" }, geometry: { type: "Point", coordinates: [0.15, 43.25] } },
+            { type: "Feature", properties: { power: "substation", voltage: "20000" }, geometry: { type: "Polygon", coordinates: [[[0.3, 43.3], [0.31, 43.3], [0.31, 43.31], [0.3, 43.3]]] } },
+            { type: "Feature", properties: { power: "line" }, geometry: { type: "LineString", coordinates: [[0.4, 43.4], [0.41, 43.41]] } },
+            { type: "Feature", properties: { amenity: "cafe" }, geometry: { type: "Point", coordinates: [0.5, 43.5] } }
+        ]
+    };
+    const feats = OSMPower.geojsonToFeatures(gj);
+    assert.strictEqual(feats.length, 5, "l'objet sans tag power (café) est ignoré");
+    assert.deepStrictEqual(feats[0].categories, ["htb"], "ligne 225 kV -> HTB");
+    assert.strictEqual(feats[0].kind, "line");
+    assert.deepStrictEqual(feats[0].latlngs[0], [43.2, 0.1], "GeoJSON [lon,lat] -> [lat,lon]");
+    assert.deepStrictEqual(feats[1].categories, ["bt"], "câble 400 V -> BT");
+    assert.strictEqual(feats[1].kind, "cable");
+    assert.deepStrictEqual(feats[2].categories, ["posteSource"], "substation transmission -> poste source (point)");
+    assert.strictEqual(feats[2].kind, "point");
+    assert.deepStrictEqual(feats[3].categories, ["posteHtaBt"], "substation 20 kV (polygone) -> poste HTA/BT en point central");
+    assert.strictEqual(feats[3].kind, "point");
+    assert.deepStrictEqual(feats[4].categories, ["unknown"], "ligne sans voltage -> tension inconnue");
+});
+
+testName("parseLocalPowerFile : export Overpass brut OU GeoJSON acceptés, sinon erreur claire", async () => {
+    const overpass = JSON.stringify({ elements: [{ type: "node", id: 1, lat: 43.2, lon: 0.1, tags: { power: "transformer" } }] });
+    const f1 = OSMPower.parseLocalPowerFile(overpass);
+    assert.strictEqual(f1.length, 1);
+    assert.deepStrictEqual(f1[0].categories, ["posteHtaBt"]);
+    const geojson = JSON.stringify({ type: "FeatureCollection", features: [{ type: "Feature", properties: { power: "line", voltage: "20000" }, geometry: { type: "LineString", coordinates: [[0, 43], [1, 44]] } }] });
+    const f2 = OSMPower.parseLocalPowerFile(geojson);
+    assert.strictEqual(f2.length, 1);
+    assert.deepStrictEqual(f2[0].categories, ["hta"], "20 kV -> HTA (et 63 kV serait HTB, > 50 kV)");
+    assert.throws(() => OSMPower.parseLocalPowerFile("pas du json"), /JSON invalide/);
+    assert.throws(() => OSMPower.parseLocalPowerFile('{"foo": 1}'), /format non reconnu/);
+});
+
 console.log("Tous les tests OSM passent.");
 }
 

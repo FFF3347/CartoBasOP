@@ -510,7 +510,8 @@ const AppState = {
     matchedIncidentsCount: 0,
     matchedProximityCount: 0,
     colPenaltyMin: null,   // pénalité col (min) — null = défaut (20)
-    colProximiteKm: null    // proximité col (km) — null = défaut (5, cf. cols-fr.json)
+    colProximiteKm: null,   // proximité col (km) — null = défaut (5, cf. cols-fr.json)
+    osmPowerLocal: null      // réseau élec. chargé depuis un fichier local (mémoire session uniquement)
 };
 
 function getStorageKey(deptCode = AppState.deptCode) {

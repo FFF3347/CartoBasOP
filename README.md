@@ -15,6 +15,7 @@ simulez des rééquilibrages entre BO (« Proposer »), exportez le résultat
 - **Passage des vallées** (France entière) : un trajet commune↔siège qui franchit un col (< 5 km du segment) est tagué « vallée via col X » avec **pénalité +20 min** (aussi sur les temps OSRM) — pénalité et proximité col (5 km) **réglables** dans la section Outils.
 - **Effectifs par BO** (onglet EFFECTIFS du fichier BO) : colonne « Eff. » et ratios **« Ch./agent » / « Inc./agent » avant/après** (dégradé vert→orange dans le PDF).
 - **Dossier PDF** : histogrammes, tableaux avant/après par BO/AI (dont Ch./agent et Inc./agent), délais de route (OSRM en ligne, estimation hors ligne) et vallées/cols (+20 min), cartes par BO — **menu de contenu** (Intégral par défaut, Synthèse seule, Cartes seules), téléchargé via le bandeau **« Enregistrer »** (aucune invite du navigateur).
+- **Réseau élec. OSM** (HTB/HTA/BT/postes, live Overpass) **ou depuis un fichier local** (export Overpass JSON / GeoJSON) pour le hors-ligne.
 - **Incidents HTA** géolocalisés, rattachés par périmètre puis par proximité (< 2 km), cumul toutes années affiché quel que soit le filtre.
 
 ## 🔗 Liens

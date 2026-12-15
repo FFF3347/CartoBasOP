@@ -169,7 +169,12 @@
                             <label class="filter-item"><span class="filter-item-left"><input type="checkbox" id="osmLayer_posteSource"><span class="color-swatch is-circle" style="background:#c084fc;"></span><span>Postes source</span></span></label>
                             <label class="filter-item"><span class="filter-item-left"><input type="checkbox" id="osmLayer_posteHtaBt"><span class="color-swatch is-circle" style="background:#4ade80;"></span><span>Postes HTA/BT</span></span></label>
                         </div>
-                        <p class="helper-text">Chargement en direct depuis OpenStreetMap (Overpass) sur la zone affichée. Indisponible hors connexion.</p>
+                        <div class="control-row">
+                            <button type="button" id="osmLocalFileBtn" title="Charger un export Overpass JSON ou un GeoJSON du réseau électrique — fonctionne hors connexion">📂 Charger un réseau local…</button>
+                            <button type="button" id="osmLocalClearBtn" style="display:none;" title="Revenir au chargement live (Overpass)">✕</button>
+                            <input type="file" id="osmLocalFileInput" accept=".json,.geojson" style="display:none;">
+                        </div>
+                        <p class="helper-text" id="osmLocalStatus">Chargement en direct depuis OpenStreetMap (Overpass) sur la zone affichée. Hors connexion : charger un fichier local (bouton ci-dessus).</p>
                     </div>
                 </details>
 
