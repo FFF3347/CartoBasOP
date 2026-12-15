@@ -8,7 +8,8 @@ Cochez chaque étape. En cas d'échec, notez le symptôme exact + capture d'écr
 ## 1. Ouverture locale du fichier
 - [ ] À chaque ouverture du fichier : écran neuf (aucune commune basculée/étoilée de l'étude précédente, aucun fichier réimporté automatiquement).
 - [ ] La page s'ouvre sans erreur dans la console (F12 → Console : aucune erreur rouge).
-- [ ] La page d'accueil s'affiche (choix de département 40 / 64 / 65 ou saisie libre).
+- [ ] La page d'accueil s'affiche (choix de département 40 / 64 / 65 ou saisie libre, compteur de communes sur chaque carte).
+- [ ] Bouton « 🆕 Nouveautés » : la fenêtre affiche l'historique des versions embarqué (changelog) ; Échap la ferme.
 
 ## 2. Chargement des cartes et données
 - [ ] Choisir le département 65 : la carte des communes s'affiche (contours colorés par BO).

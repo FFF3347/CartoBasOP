@@ -26,6 +26,7 @@ simulez des rééquilibrages entre BO (« Proposer »), exportez le résultat
 - 📖 [Guide express](docs/guide-express-cartobasop.html) (aussi embarqué dans l'app, bouton « 📖 Guide »)
 - 🖼️ [Vignette](docs/vignette-cartobasop.svg) · [Flyer A4](docs/flyer-cartobasop.html) · [Bandeau 1800×480](docs/CartoBasOp_Bandeau_V3.svg)
 - ✅ [Checklist de recette navigateur](docs/recette-standalone.md)
+- 🆕 [Changelog](docs/CHANGELOG.md) (aussi embarqué dans l'app, bouton « 🆕 Nouveautés »)
 - 📜 [Mode opératoire (PDF)](docs/CartoBasOp_Mode_Operatoire_V2.pdf)
 
 > **Distribution officielle : le fichier autonome uniquement.** La version multi-fichiers
@@ -46,7 +47,7 @@ Vanilla JS + Leaflet (CDN épinglées, inline dans le standalone). Aucune dépen
 
 ```bash
 # tests (Node, sans dépendances ; sources archivées)
-cd archive/multi-fichiers && for t in tests/*.test.js; do node "$t"; done   # 124 PASS / 0 FAIL
+cd archive/multi-fichiers && for t in tests/*.test.js; do node "$t"; done   # 131 PASS / 0 FAIL
 
 # régénérer + vérifier le fichier autonome (depuis la racine)
 node build-standalone.js

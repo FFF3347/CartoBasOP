@@ -99,6 +99,28 @@ function loadCustomDepartments() {
     selectDepartmentAndNavigate(codes.join(","));
 }
 
+function fillChangelogContent() {
+    const el = document.getElementById("changelogContent");
+    if (!el) return;
+    if (window.__CHANGELOG_HTML__) {
+        el.innerHTML = window.__CHANGELOG_HTML__;
+        return;
+    }
+    // Version multi-fichiers (développement) : le changelog n'est pas embarqué -> lien vers le fichier.
+    el.innerHTML = '<p>Historique des versions : <a href="docs/CHANGELOG.md" target="_blank" rel="noopener">docs/CHANGELOG.md</a> (dans le fichier autonome, le changelog est embarqué et affiché ici).</p>';
+}
+
+function openChangelogModal() {
+    fillChangelogContent();
+    const modal = document.getElementById("changelogModal");
+    if (modal) modal.classList.add("is-open");
+}
+
+function closeChangelogModal() {
+    const modal = document.getElementById("changelogModal");
+    if (modal) modal.classList.remove("is-open");
+}
+
 function bindHomeEvents() {
     const openBtn = document.getElementById("openMissionsBtn");
     const closeBtn = document.getElementById("closeMissionsBtn");
@@ -118,6 +140,17 @@ function bindHomeEvents() {
         openBtn.addEventListener("click", openMissionsModal);
     }
 
+    const openChangelogBtn = document.getElementById("openChangelogBtn");
+    const closeChangelogBtn = document.getElementById("closeChangelogBtn");
+    const changelogModal = document.getElementById("changelogModal");
+    if (openChangelogBtn) openChangelogBtn.addEventListener("click", openChangelogModal);
+    if (closeChangelogBtn) closeChangelogBtn.addEventListener("click", closeChangelogModal);
+    if (changelogModal) {
+        changelogModal.addEventListener("click", event => {
+            if (event.target === changelogModal) closeChangelogModal();
+        });
+    }
+
     if (closeBtn) {
         closeBtn.addEventListener("click", closeMissionsModal);
     }
@@ -133,6 +166,7 @@ function bindHomeEvents() {
     document.addEventListener("keydown", event => {
         if (event.key === "Escape") {
             closeMissionsModal();
+            closeChangelogModal();
         }
     });
 }
@@ -144,5 +178,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
 window.DEPARTMENTS_CONFIG = DEPARTMENTS_CONFIG;
 window.openMissionsModal = openMissionsModal;
+window.openChangelogModal = openChangelogModal;
+window.closeChangelogModal = closeChangelogModal;
 window.closeMissionsModal = closeMissionsModal;
 window.selectDepartmentAndNavigate = selectDepartmentAndNavigate;

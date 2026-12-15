@@ -305,6 +305,10 @@ async function buildHtml(options = {}) {
     const embeddedColsBlock = fs.existsSync(colsFrFile)
         ? `window.EMBEDDED_COLS_FR = ${JSON.stringify(fs.readFileSync(colsFrFile, "utf8").trim()).replace(/</g, "\\u003c")};`
         : "";
+    const changelogFile = path.join(ROOT, "docs", "CHANGELOG.md");
+    const embeddedChangelogBlock = fs.existsSync(changelogFile)
+        ? `window.__CHANGELOG_HTML__ = ${JSON.stringify(mdToHtml(fs.readFileSync(changelogFile, "utf8"))).replace(/</g, "\\u003c")};`
+        : "";
 
     const localScripts = JS_ORDER.map(rel => `<script>\n/* ${rel} */\n${escapeForInlineJs(readFile(rel))}\n</script>`).join("\n");
 
@@ -348,6 +352,7 @@ ${guideBody}
 <script>
 ${embeddedGeo}
 ${embeddedColsBlock}
+${embeddedChangelogBlock}
 </script>
 <script>
 ${SPA_GLUE}
@@ -396,7 +401,28 @@ async function checkUpToDate(options = {}) {
     return false;
 }
 
-module.exports = { build, buildHtml, checkUpToDate, verifySourceConsistency, selfVerify, fetchText, JS_ORDER, CANONICAL_OUTPUT, OUTPUT };
+// Markdown très léger -> HTML (changelog) : titres #..####, listes à puces, **gras**, `code`, paragraphes.
+function mdToHtml(md) {
+    const esc = t => String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    const inline = t => esc(t).replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>").replace(/`([^`]+)`/g, "<code>$1</code>");
+    const out = [];
+    let inList = false;
+    const closeList = () => { if (inList) { out.push("</ul>"); inList = false; } };
+    for (const raw of String(md).split(/\r?\n/)) {
+        const line = raw.trimEnd();
+        const h = line.match(/^(#{1,4})\s+(.*)$/);
+        if (h) { closeList(); out.push("<h" + h[1].length + ">" + inline(h[2].trim()) + "</h" + h[1].length + ">"); continue; }
+        const li = line.match(/^[-*]\s+(.*)$/);
+        if (li) { if (!inList) { out.push("<ul>"); inList = true; } out.push("<li>" + inline(li[1].trim()) + "</li>"); continue; }
+        if (!line.trim()) { closeList(); continue; }
+        closeList();
+        out.push("<p>" + inline(line.trim()) + "</p>");
+    }
+    closeList();
+    return out.join("\n");
+}
+
+module.exports = { build, buildHtml, checkUpToDate, verifySourceConsistency, selfVerify, fetchText, mdToHtml, JS_ORDER, CANONICAL_OUTPUT, OUTPUT };
 
 if (require.main === module) {
     const args = process.argv.slice(2);

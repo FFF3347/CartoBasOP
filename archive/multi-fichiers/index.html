@@ -213,6 +213,7 @@
                 <button type="button" id="openMissionsBtn">
                     🎯 Missions du projet
                 </button>
+                <button type="button" id="openChangelogBtn">🆕 Nouveautés</button>
                 <a href="https://fff3347.github.io/CartoBasOP/cartobasop-standalone.html" target="_blank" rel="noopener" role="button" title="Ouvrir l'application en ligne (hébergement GitHub Pages)" style="display:inline-flex;align-items:center;padding:6px 12px;border:1px solid var(--border-strong);border-radius:var(--radius-md);background:var(--bg-secondary);color:var(--text-primary);font-size:13px;text-decoration:none;">
                     ▶ App en ligne
                 </a>
@@ -265,6 +266,17 @@
     </main>
 
     <!-- Pop-up des missions du projet -->
+    <!-- Pop-up des nouveautés (changelog embarqué) -->
+    <div class="modal-backdrop" id="changelogModal" role="dialog" aria-modal="true" aria-labelledby="changelogModalTitle">
+        <div class="modal-card">
+            <div class="modal-header">
+                <h2 id="changelogModalTitle">Nouveautés de CartoBasOp</h2>
+                <button type="button" id="closeChangelogBtn" aria-label="Fermer">✕</button>
+            </div>
+            <div id="changelogContent" style="max-height:60vh;overflow:auto;color:var(--text-secondary);line-height:1.6;"></div>
+        </div>
+    </div>
+
     <div class="modal-backdrop" id="missionsModal" role="dialog" aria-modal="true" aria-labelledby="missionsModalTitle">
         <div class="modal-card">
             <div class="modal-header">
