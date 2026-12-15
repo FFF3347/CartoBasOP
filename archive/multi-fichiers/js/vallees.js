@@ -92,19 +92,36 @@
         return [(mnx + mxx) / 2, (mny + mxy) / 2];
     }
 
+    // Normalisation d'un nom de BO (même règle que le PDF : casse/accents/« BO » initial ignorés).
+    function normBOname(value) {
+        const strip = typeof stripAccents === "function" ? stripAccents : (x => String(x));
+        return strip(String(value ?? "")).replace(/[-_]+/g, " ").replace(/\s+/g, " ").trim().toLowerCase().replace(/^bo\s+/, "");
+    }
+
+    // Commune-siège d'une BO, RÈGLE UNIQUE (utilisée par le badge ET le PDF) :
+    // la commune dont le nom correspond au nom de la BO ; à défaut, la 1ère commune de la BO.
+    function seatFeatureOfBO(features, bo) {
+        const nb = normBOname(bo);
+        if (!nb) return null;
+        let first = null;
+        for (const f of features || []) {
+            const p = (f && f.properties) || {};
+            if (normBOname(p.bo) !== nb) continue;
+            if (!first) first = f;
+            const nc = normBOname(p.nom);
+            if (nc && (nc === nb || nc.startsWith(nb + " "))) return f;
+        }
+        return first;
+    }
+
     // Nombre de bascules inter-vallées parmi proposalMoves ({insee: nouvelleBO}).
-    // Proxy siège = première commune de la BO cible (même convention que le PDF).
+    // Siège = seatFeatureOfBO (même règle que le PDF).
     function countInterValleyMoves(proposalMoves, communesData, boData) {
         const feats = (communesData && communesData.features) || [];
-        const byBo = new Map();
-        feats.forEach(f => {
-            const bo = (f.properties && f.properties.bo) || "Hors périmètre BO";
-            if (!byBo.has(bo)) byBo.set(bo, f);
-        });
         let iv = 0;
         Object.entries(proposalMoves || {}).forEach(([id, toBo]) => {
             const f = feats.find(ft => ft.properties && String(ft.properties.insee) === String(id));
-            const seatF = byBo.get(toBo);
+            const seatF = seatFeatureOfBO(feats, toBo);
             if (!f || !seatF) return;
             const ca = centerOf(f);
             const cb = centerOf(seatF);
@@ -123,6 +140,8 @@
         pointSegmentKm,
         colOnSegment,
         interValley,
+        normBOname,
+        seatFeatureOfBO,
         centerOf,
         countInterValleyMoves
     };

@@ -28,7 +28,6 @@
 
         const moves = [];
         // Siège de chaque BO = commune dont le nom correspond à la BO (même règle que computeLockedCommunes).
-        const normBO = s => stripAccents(s ?? "").replace(/[-_]+/g, " ").replace(/\s+/g, " ").trim().toLowerCase().replace(/^bo\s+/, "");
         const featureCenter = feature => {
             const bb = geometryBBox(feature && feature.geometry);
             if (!Number.isFinite(bb[0])) return null;
@@ -36,14 +35,32 @@
         };
         const featureByInsee = new Map(features.map(f => [getCommuneInsee(f.properties || {}), f]));
         const seatCoordsByBO = {};
-        features.forEach(feature => {
-            const p = feature.properties || {};
-            const nb = normBO(p.bo || "");
-            const nc = normBO(p.nom || "");
-            if (p.bo && nb && nc && (nc === nb || nc.startsWith(nb + " "))) {
-                if (!seatCoordsByBO[p.bo]) seatCoordsByBO[p.bo] = featureCenter(feature);
-            }
-        });
+        // RÈGLE UNIQUE partagée avec le badge « Inter-vallées » : siège de BO = commune nommée comme la BO,
+        // à défaut 1ère commune de la BO (Vallees.seatFeatureOfBO). Repli inline si le module vallées est absent.
+        const Vseat = (typeof window !== "undefined") ? window.Vallees : null;
+        if (Vseat && typeof Vseat.seatFeatureOfBO === "function" && typeof Vseat.centerOf === "function") {
+            const seenBO = new Set();
+            features.forEach(f => {
+                const bo = (f.properties && f.properties.bo) || "";
+                if (!bo || seenBO.has(bo)) return;
+                seenBO.add(bo);
+                const seat = Vseat.seatFeatureOfBO(features, bo);
+                if (seat) {
+                    const c = Vseat.centerOf(seat);
+                    if (c) seatCoordsByBO[bo] = c;
+                }
+            });
+        } else {
+            const normBO = s => stripAccents(s ?? "").replace(/[-_]+/g, " ").replace(/\s+/g, " ").trim().toLowerCase().replace(/^bo\s+/, "");
+            features.forEach(feature => {
+                const p = feature.properties || {};
+                const nb = normBO(p.bo || "");
+                const nc = normBO(p.nom || "");
+                if (p.bo && nb && nc && (nc === nb || nc.startsWith(nb + " "))) {
+                    if (!seatCoordsByBO[p.bo]) seatCoordsByBO[p.bo] = featureCenter(feature);
+                }
+            });
+        }
         const communesBefore = {};
         const communesAfter = {};
         const chantiersBefore = {};

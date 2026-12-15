@@ -42,4 +42,6 @@ jq '{ proximite_km: 5, cols: [.elements[] | select(.tags.mountain_pass or .tags[
 
 Puis régénérer le standalone : `node build-standalone.js` (depuis la racine du dépôt).
 
+> **Note (2026-12)** : la régénération Overpass a été tentée depuis l'environnement de développement, sans succès (miroirs 429/500, IP bannie sur overpass-api.de). À relancer depuis un réseau standard. La liste embarquée (82 cols) est validée par les tests : schéma, bbox France, sans doublon, triée (`node tests/vallees.test.js`).
+
 > Ne pas oublier de conserver le champ `proximite_km` (utilisé comme valeur par défaut de proximité).

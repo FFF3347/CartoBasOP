@@ -106,4 +106,52 @@ testName("cols-fr.json : champ _meta de provenance présent et ignoré par le tr
     assert.strictEqual(typeof raw.proximite_km, "number", "proximite_km conservé");
 });
 
+testName("cols-fr.json consolidé : schéma valide, coordonnées dans la bbox France, sans doublon, trié par nom", () => {
+    const raw = JSON.parse(fs.readFileSync(path.join(__dirname, "../data/cols-fr.json"), "utf8"));
+    assert.ok(raw._meta && raw._meta.source, "_meta présent");
+    assert.strictEqual(typeof raw.proximite_km, "number");
+    assert.ok(Array.isArray(raw.cols) && raw.cols.length >= 80, "au moins 80 cols");
+    const seen = new Set();
+    for (const c of raw.cols) {
+        assert.ok(typeof c.nom === "string" && c.nom.length > 0, "nom non vide");
+        assert.ok(Number.isFinite(c.lat) && Number.isFinite(c.lon), "lat/lon numériques");
+        assert.ok(c.lat >= 41 && c.lat <= 51.6 && c.lon >= -5.6 && c.lon <= 9.9, `col ${c.nom} dans la bbox France`);
+        const k = c.lat.toFixed(3) + "," + c.lon.toFixed(3);
+        assert.ok(!seen.has(k), `pas de doublon de coordonnées (${c.nom})`);
+        seen.add(k);
+    }
+    const noms = raw.cols.map(c => c.nom);
+    const tries = [...noms].sort((a, b) => a.localeCompare(b, "fr"));
+    assert.deepStrictEqual(noms, tries, "cols triés par nom (localeCompare fr)");
+});
+
+testName("seatFeatureOfBO : règle unique — commune nommée comme la BO, sinon 1ère commune de la BO", () => {
+    const V = window.Vallees;
+    const mk = (insee, nom, bo, lon, lat) => ({ properties: { insee, nom, bo }, geometry: { type: "Point", coordinates: [lon, lat] } });
+    const feats = [
+        mk("1", "Zeta", "BO Arreau", 0.330, 42.910),   // 1ère commune de la BO, nom sans rapport
+        mk("2", "Arreau", "BO Arreau", 0.333, 42.914)  // commune nommée comme la BO -> siège
+    ];
+    assert.strictEqual(V.seatFeatureOfBO(feats, "BO Arreau").properties.insee, "2", "siège = commune nommée comme la BO (pas la 1ère)");
+    assert.strictEqual(V.seatFeatureOfBO(feats, "bo arreau").properties.insee, "2", "normalisation insensible à la casse/« BO »");
+    const feats2 = [mk("3", "Quelquepart", "BO X", 1.0, 44.0)];
+    assert.strictEqual(V.seatFeatureOfBO(feats2, "BO X").properties.insee, "3", "repli sur la 1ère commune de la BO");
+    assert.strictEqual(V.seatFeatureOfBO(feats2, "BO Inconnue"), null, "BO absente -> null");
+});
+
+testName("countInterValleyMoves utilise la même règle de siège que le PDF (seatFeatureOfBO)", () => {
+    const V = window.Vallees;
+    const mk = (insee, nom, bo, lon, lat) => ({ properties: { insee, nom, bo }, geometry: { type: "Point", coordinates: [lon, lat] } });
+    // BO ARREAU : 1ère commune « Zeta » loin du col, siège « Arreau » près du col de l'Aspin.
+    const communesData = { features: [
+        mk("65100", "Tarbes", "BO Tarbes", 0.074, 43.233),
+        mk("65999", "Zeta", "ARREAU", 0.50, 43.10),     // 1ère commune de la BO ARREAU (pas le siège)
+        mk("65101", "Arreau", "ARREAU", 0.333, 42.914)   // siège (nom = BO)
+    ] };
+    // Si on utilisait Zeta comme siège, le trajet Tarbes->ARREAU passerait près de Zeta (pas de col) ;
+    // avec le bon siège Arreau, le segment Tarbes->Arreau franchit l'Aspin -> inter-vallées.
+    const n = V.countInterValleyMoves({ "65100": "ARREAU" }, communesData, []);
+    assert.strictEqual(n, 1, "le siège utilisé est bien la commune nommée comme la BO");
+});
+
 console.log("Tous les tests vallées/col passent.");

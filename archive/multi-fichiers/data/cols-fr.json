@@ -3,7 +3,9 @@
   "description": "Cols de France (mountain_pass) pour détecter les trajets inter-vallées : un col à moins de proximite_km du segment commune↔siège de BO déclenche le tag « vallée » et la pénalité de trajet.",
   "source": "Liste curatée manuellement (Pyrénées, Alpes, Massif central, Vosges, Jura, Corse), faute d'accès Overpass/Wikidata lors de la saisie.",
   "regeneration": "Voir data/COLS.md : requête Overpass (tag mountain_pass, France) + mise en forme JSON.",
-  "date_saisie": "2026-12"
+  "date_saisie": "2026-12",
+  "validation": "Schéma/bbox/doublons/tri vérifiés par tests/vallees.test.js (node tests/vallees.test.js).",
+  "note_regeneration": "Tentative de régénération Overpass depuis l'environnement de dev : miroirs 429/500 ou IP bannie (overpass-api.de bannit cette IP). À relancer depuis un réseau standard — requête dans data/COLS.md."
  },
  "source": "Liste curated des principaux cols de France (métropole + Corse), coordonnées WGS84 approx., 2026-12",
  "proximite_km": 5,
@@ -103,6 +105,106 @@
    "nom": "Col de Jentes (Aure)",
    "lat": 42.69,
    "lon": 0.22
+  },
+  {
+   "nom": "Col de l'Iseran",
+   "lat": 45.47,
+   "lon": 6.98
+  },
+  {
+   "nom": "Col de l'Izoard",
+   "lat": 44.82,
+   "lon": 6.72
+  },
+  {
+   "nom": "Col de la Bonette",
+   "lat": 44.1,
+   "lon": 6.75
+  },
+  {
+   "nom": "Col de la Cayolle",
+   "lat": 44.217,
+   "lon": 6.73
+  },
+  {
+   "nom": "Col de la Chabanne",
+   "lat": 45.48,
+   "lon": -3.4
+  },
+  {
+   "nom": "Col de la Croix de Fer",
+   "lat": 45.13,
+   "lon": 6.24
+  },
+  {
+   "nom": "Col de la Croix-Haute",
+   "lat": 44.66,
+   "lon": 6.64
+  },
+  {
+   "nom": "Col de la Croix-Morand",
+   "lat": 45.68,
+   "lon": -2.79
+  },
+  {
+   "nom": "Col de la Faucille",
+   "lat": 46.38,
+   "lon": 6.02
+  },
+  {
+   "nom": "Col de la Geneste",
+   "lat": 44.78,
+   "lon": -3.05
+  },
+  {
+   "nom": "Col de la Givrine",
+   "lat": 46.45,
+   "lon": 6.1
+  },
+  {
+   "nom": "Col de la Lombarde",
+   "lat": 44.78,
+   "lon": 7.03
+  },
+  {
+   "nom": "Col de la Machine",
+   "lat": 45.7,
+   "lon": 5.9
+  },
+  {
+   "nom": "Col de la Maddalena",
+   "lat": 44.62,
+   "lon": 7.24
+  },
+  {
+   "nom": "Col de la Perche",
+   "lat": 42.46,
+   "lon": 1.83
+  },
+  {
+   "nom": "Col de la Peyre",
+   "lat": 44.85,
+   "lon": -3.3
+  },
+  {
+   "nom": "Col de la Pierre Saint-Martin",
+   "lat": 42.983,
+   "lon": -0.71
+  },
+  {
+   "nom": "Col de la Quillane",
+   "lat": 42.632,
+   "lon": 2.08
+  },
+  {
+   "nom": "Col de la République (Croix de Bauzon)",
+   "lat": 44.72,
+   "lon": -4.05
+  },
+  {
+   "nom": "Col de la Schlucht",
+   "lat": 48.068,
+   "lon": 7.128
   },
   {
    "nom": "Col de Larrau",
@@ -220,106 +322,6 @@
    "lon": 9.11
   },
   {
-   "nom": "Col de l'Iseran",
-   "lat": 45.47,
-   "lon": 6.98
-  },
-  {
-   "nom": "Col de l'Izoard",
-   "lat": 44.82,
-   "lon": 6.72
-  },
-  {
-   "nom": "Col de la Bonette",
-   "lat": 44.1,
-   "lon": 6.75
-  },
-  {
-   "nom": "Col de la Cayolle",
-   "lat": 44.217,
-   "lon": 6.73
-  },
-  {
-   "nom": "Col de la Chabanne",
-   "lat": 45.48,
-   "lon": -3.4
-  },
-  {
-   "nom": "Col de la Croix de Fer",
-   "lat": 45.13,
-   "lon": 6.24
-  },
-  {
-   "nom": "Col de la Croix-Haute",
-   "lat": 44.66,
-   "lon": 6.64
-  },
-  {
-   "nom": "Col de la Croix-Morand",
-   "lat": 45.68,
-   "lon": -2.79
-  },
-  {
-   "nom": "Col de la Faucille",
-   "lat": 46.38,
-   "lon": 6.02
-  },
-  {
-   "nom": "Col de la Geneste",
-   "lat": 44.78,
-   "lon": -3.05
-  },
-  {
-   "nom": "Col de la Givrine",
-   "lat": 46.45,
-   "lon": 6.1
-  },
-  {
-   "nom": "Col de la Lombarde",
-   "lat": 44.78,
-   "lon": 7.03
-  },
-  {
-   "nom": "Col de la Machine",
-   "lat": 45.7,
-   "lon": 5.9
-  },
-  {
-   "nom": "Col de la Maddalena",
-   "lat": 44.62,
-   "lon": 7.24
-  },
-  {
-   "nom": "Col de la Perche",
-   "lat": 42.46,
-   "lon": 1.83
-  },
-  {
-   "nom": "Col de la Peyre",
-   "lat": 44.85,
-   "lon": -3.3
-  },
-  {
-   "nom": "Col de la Pierre Saint-Martin",
-   "lat": 42.983,
-   "lon": -0.71
-  },
-  {
-   "nom": "Col de la Quillane",
-   "lat": 42.632,
-   "lon": 2.08
-  },
-  {
-   "nom": "Col de la République (Croix de Bauzon)",
-   "lat": 44.72,
-   "lon": -4.05
-  },
-  {
-   "nom": "Col de la Schlucht",
-   "lat": 48.068,
-   "lon": 7.128
-  },
-  {
    "nom": "Col des Etroits",
    "lat": 46.65,
    "lon": 6.2
@@ -390,24 +392,19 @@
    "lon": -0.682
   },
   {
-   "nom": "Col du Puymorens",
-   "lat": 42.647,
-   "lon": 1.975
-  },
-  {
    "nom": "Col du Somport",
    "lat": 42.987,
    "lon": -0.685
   },
   {
-   "nom": "Col du Tourmalet",
-   "lat": 42.908,
-   "lon": -0.04
-  },
-  {
    "nom": "Col du Télégraphe",
    "lat": 45.21,
    "lon": 6.45
+  },
+  {
+   "nom": "Col du Tourmalet",
+   "lat": 42.908,
+   "lon": -0.04
   },
   {
    "nom": "Hourquette d'Ancizan",
