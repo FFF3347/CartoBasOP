@@ -12,3 +12,10 @@
 - **Incidents HTA** : rattachement par périmètre puis par proximité (< 2 km) ; le tableau affiche le **cumul de toutes les années** quel que soit le filtre d'affichage.
 - **Distribution officielle** : un seul fichier autonome `cartobasop-standalone.html` (les sources multi-fichiers sont archivées dans `archive/multi-fichiers/`).
 - **Nouveautés embarquées** : ce changelog est affiché dans l'app (bouton « 🆕 Nouveautés » de la page d'accueil).
+
+### Dernières améliorations (déc. 2026, lots suivants)
+
+- **Bouton « 🚀 Proposer » en CTA pleine largeur** : dégradé + halo lumineux, **pulsation tant qu'aucune proposition n'est active** (s'arrête après un calcul, reprend après « Annuler »/« Réinitialiser »), pastille 🚀 sur l'onglet « Proposer ».
+- **Partie « col » consolidée** : liste `cols-fr.json` dédupliquée et triée (82 cols), **validée par les tests** (schéma, bbox France, doublons) ; règle « commune-siège » unique partagée badge/PDF ; régénération Overpass documentée dans `data/COLS.md`.
+- **Réglages vallées persistés** : pénalité col (min) et proximité col (km) réglables dans Outils, conservés au rechargement.
+
