@@ -173,6 +173,13 @@
                         <button type="button" id="exportMovesCsvBtn">📄 Bascules (CSV)</button>
                         <button type="button" id="exportBOExcelBtn" class="btn-primary">💾 Nouvelles BO (Excel)</button>
                         <button type="button" id="exportPdfBtn" class="btn-primary" title="Dossier PDF : cartes avant/après, liste des bascules, tableaux par BO">📑 Dossier (PDF)</button>
+                        <label class="helper-text" for="exportPdfContent" style="display:block;margin-top:8px;">Contenu du dossier PDF :
+                            <select id="exportPdfContent" style="width:100%;margin-top:3px;">
+                                <option value="integral" selected>Intégral (histogrammes + tableaux + cartes)</option>
+                                <option value="sans-cartes">Synthèse seule (histogrammes + tableaux, sans cartes)</option>
+                                <option value="cartes-seules">Cartes seules (carte globale + cartes par BO)</option>
+                            </select>
+                        </label>
                         <button type="button" id="resetChangesBtn" title="Annuler les modifications manuelles de BO">↩️ Réinitialiser BO</button>
                     </div>
                 </details>

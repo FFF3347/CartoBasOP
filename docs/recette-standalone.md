@@ -39,7 +39,7 @@ Cochez chaque étape. En cas d'échec, notez le symptôme exact + capture d'écr
 ## 6. Exports
 - [ ] **Bascules (CSV)** → fichier téléchargé, trié par « Ancienne BO ».
 - [ ] **Nouvelles BO (Excel)** → 4 colonnes Ancienne/Nouvelle BO + AI, communes basculées uniquement.
-- [ ] **Dossier (PDF)** → génération (~30 s, popup d'attente), puis bandeau « Dossier PDF prêt » en haut de page : cliquer sur **« Enregistrer »** télécharge le fichier **sans aucune invite du navigateur** (« télécharger plusieurs fichiers » ne doit jamais apparaître, même après plusieurs exports successifs). PDF lisible : histogrammes page 1, tableaux (colonne « Ch./agent » en dégradé vert = min → orange = max), cartes par BO avec communes entrantes/sortantes.
+- [ ] **Dossier (PDF)** → génération (~30 s, popup d'attente), puis bandeau « Dossier PDF prêt » en haut de page : cliquer sur **« Enregistrer »** télécharge le fichier **sans aucune invite du navigateur** (« télécharger plusieurs fichiers » ne doit jamais apparaître, même après plusieurs exports successifs). PDF lisible : histogrammes page 1, tableaux (colonne « Ch./agent » en dégradé vert = min → orange = max), cartes par BO avec communes entrantes/sortantes. Menu « Contenu du dossier PDF » : « Intégral » par défaut ; tester « Synthèse seule » (aucune page carte) et « Cartes seules » (pas de tableaux). Tableaux : colonnes « Ch./agent avant/après » et « Inc./agent avant/après » en dégradé vert→orange.
 
 ## 7. Rechargement de la page
 - [ ] Recharger (F5) → l'état est restauré (communes, filtres, propositions, incidents rattachés).

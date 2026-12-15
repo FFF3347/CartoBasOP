@@ -241,3 +241,31 @@ await testName("chantierAgentColor : dégradé vert (min) -> orange (max) pour l
     assert.strictEqual(f("—", 1, 5), null, "valeur non numérique -> pas de couleur");
 });
 })();
+
+(async () => {
+await testName("boEffectifRatios : chantiers/effectif et incidents/effectif, avant ET après (null sans effectif)", async () => {
+    AppState.boStaff = { "TARBES": 10, "LOURDES": 5 }; // clés normalisées (normalizeBOName)
+    resetState(null);
+    const data = PDFExport.computeDossierData();
+    const r = PDFExport.boEffectifRatios(data);
+    // chantiers : Tarbes 1000 avant / 700 après ; Lourdes 0 avant / 300 après ; Bagnères 200/200 sans effectif
+    assert.deepStrictEqual(r.chantiers["BO Tarbes"], { avant: 100, apres: 70 });
+    assert.deepStrictEqual(r.chantiers["BO Lourdes"], { avant: 0, apres: 60 });
+    assert.deepStrictEqual(r.chantiers["BO Bagnères"], { avant: null, apres: null }, "sans effectif -> null");
+    // incidents : Tarbes 4 avant (2+2) / 2 après ; Lourdes 0 avant / 2 après
+    assert.deepStrictEqual(r.incidents["BO Tarbes"], { avant: 0.4, apres: 0.2 });
+    assert.deepStrictEqual(r.incidents["BO Lourdes"], { avant: 0, apres: 0.4 });
+    AppState.boStaff = {};
+});
+await testName("menu de contenu du PDF : select « exportPdfContent » (défaut « intégral ») présent et transmis à exportDossier", async () => {
+    const carte = fs.readFileSync(path.join(__dirname, "../carte.html"), "utf8");
+    assert.ok(carte.includes('id="exportPdfContent"'), "select présent dans carte.html");
+    assert.ok(/<option value="integral" selected>/.test(carte), "option « intégral » sélectionnée par défaut");
+    const main = fs.readFileSync(path.join(__dirname, "../js/main.js"), "utf8");
+    assert.ok(main.includes("exportPdfContent") && main.includes('exportDossier({ content:'), "main.js transmet le contenu choisi");
+    const src = fs.readFileSync(path.join(__dirname, "../js/pdf-export.js"), "utf8");
+    assert.ok(src.includes('content === "sans-cartes"') && src.includes('content === "cartes-seules"'), "les 3 modes de contenu sont gérés");
+    assert.ok(src.includes("Ch./agent avant") && src.includes("Ch./agent après"), "tableau chantiers : ratio avant/après");
+    assert.ok(src.includes("Inc./agent avant") && src.includes("Inc./agent après"), "tableau incidents : ratio avant/après");
+});
+})();

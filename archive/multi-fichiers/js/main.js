@@ -888,7 +888,8 @@ function bindSidebarAndImportEvents() {
         }
         exportPdfBtn.disabled = true;
         try {
-            const count = await window.PDFExport.exportDossier();
+            const contentSel = document.getElementById("exportPdfContent");
+            const count = await window.PDFExport.exportDossier({ content: contentSel ? contentSel.value : "integral" });
             showSidebarToast(`Dossier PDF prêt (${count} bascule(s)) : cliquez sur « Enregistrer » dans le bandeau en haut de page.`, 6000);
         } catch (err) {
             console.error("Export PDF :", err);

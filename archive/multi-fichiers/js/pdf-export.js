@@ -548,19 +548,41 @@
         };
     }
 
+    // Ratios par BO « par agent » (chantiers/effectif et incidents/effectif), avant ET après.
+    // null si la BO n'a pas d'effectif connu. Partie pure (testable).
+    function boEffectifRatios(data) {
+        const round1 = v => Math.round(v * 10) / 10;
+        const allBOs = Array.from(new Set([
+            ...Object.keys(data.chantiersBefore || {}), ...Object.keys(data.chantiersAfter || {}),
+            ...Object.keys(data.incidentsBefore || {}), ...Object.keys(data.incidentsAfter || {})
+        ]));
+        const chantiers = {};
+        const incidents = {};
+        for (const bo of allBOs) {
+            const eff = (typeof getBOEffectif === "function") ? getBOEffectif(bo) : null;
+            chantiers[bo] = eff ? { avant: round1((data.chantiersBefore[bo] || 0) / eff), apres: round1((data.chantiersAfter[bo] || 0) / eff) } : { avant: null, apres: null };
+            incidents[bo] = eff ? { avant: round1((data.incidentsBefore[bo] || 0) / eff), apres: round1((data.incidentsAfter[bo] || 0) / eff) } : { avant: null, apres: null };
+        }
+        return { chantiers, incidents };
+    }
+
     let exportInProgress = false;
 
-    async function exportDossier() {
+    async function exportDossier(options = {}) {
         if (exportInProgress) throw new Error("Un export PDF est déjà en cours.");
         exportInProgress = true;
         try {
-            return await exportDossierInner();
+            return await exportDossierInner(options);
         } finally {
             exportInProgress = false;
         }
     }
 
-    async function exportDossierInner() {
+    async function exportDossierInner(options = {}) {
+        // Contenu du dossier choisi dans le menu d'export : "integral" (défaut) | "sans-cartes" | "cartes-seules".
+        const content = (options && options.content) || "integral";
+        const withSynthese = content === "integral" || content === "sans-cartes";
+        const withMaps = content === "integral" || content === "cartes-seules";
         const JsPDF = window.jspdf && window.jspdf.jsPDF;
         if (!JsPDF) throw new Error("jsPDF n'est pas disponible.");
         if (!AppState.communesData || !Array.isArray(AppState.communesData.features) || !AppState.communesData.features.length) {
@@ -593,7 +615,7 @@
         const cBefore = document.getElementById("statsChartBefore");
         const cAfter = document.getElementById("statsChart");
         const cDelta = document.getElementById("statsChartDelta");
-        if (cBefore && cAfter) {
+        if (withSynthese && cBefore && cAfter) {
             doc.setFontSize(12);
             doc.text(`Chantiers par BO (${data.metric || "?"}) — état initial, état modifié, variation`, margin, 48);
             const charts = [
@@ -616,6 +638,7 @@
             });
         }
 
+        if (withSynthese) {
         // Synthèse en page 2 et plus : listes et tableaux AVANT les cartes.
         doc.addPage();
         let cursor = addTable(
@@ -654,34 +677,33 @@
             cursor + 10
         );
 
-        // Nb de chantiers par BO avant/après
+        // Nb de chantiers par BO avant/après, avec chantiers par agent avant/après
         if (data.metric) {
+            const ratiosC = boEffectifRatios(data).chantiers;
             const allBOs2 = Array.from(new Set([...Object.keys(data.chantiersBefore), ...Object.keys(data.chantiersAfter)])).sort((a, b) => a.localeCompare(b, "fr"));
-            // Valeurs « Ch./agent » par ligne (pour le dégradé de couleur vert -> orange).
-            const caByRow = allBOs2.map(bo => {
-                const eff = (typeof getBOEffectif === "function") ? getBOEffectif(bo) : null;
-                return eff ? Math.round((data.chantiersAfter[bo] || 0) / eff * 10) / 10 : null;
-            });
-            const caVals = caByRow.filter(v => v != null);
+            // Valeurs « Ch./agent » avant/après par ligne (dégradé vert -> orange sur les 2 colonnes).
+            const caAvant = allBOs2.map(bo => (ratiosC[bo] || {}).avant);
+            const caApres = allBOs2.map(bo => (ratiosC[bo] || {}).apres);
+            const caVals = [...caAvant, ...caApres].filter(v => v != null);
             const caMin = caVals.length ? Math.min(...caVals) : 0;
             const caMax = caVals.length ? Math.max(...caVals) : 0;
             cursor = addTable(
                 doc,
                 `Nombre de chantiers (${data.metric}) par BO — avant / après`,
-                ["BO", "Avant", "Après", "Effectif", "Ch./agent"],
+                ["BO", "Avant", "Après", "Effectif", "Ch./agent avant", "Ch./agent après"],
                 allBOs2.map((bo, i) => {
                     const eff = (typeof getBOEffectif === "function") ? getBOEffectif(bo) : null;
-                    const ca = caByRow[i];
-                    return [bo, String(Math.round(data.chantiersBefore[bo] || 0)), String(Math.round(data.chantiersAfter[bo] || 0)), eff == null ? "—" : String(eff), ca == null ? "—" : String(ca)];
+                    return [bo, String(Math.round(data.chantiersBefore[bo] || 0)), String(Math.round(data.chantiersAfter[bo] || 0)), eff == null ? "—" : String(eff), caAvant[i] == null ? "—" : String(caAvant[i]), caApres[i] == null ? "—" : String(caApres[i])];
                 }),
                 cursor + 10,
                 {
-                    // Colonne « Ch./agent » (index 4) : vert au minimum, orange au maximum.
+                    // Colonnes « Ch./agent » (index 4 et 5) : vert au minimum, orange au maximum.
                     didParseCell: hookData => {
-                        if (hookData.section === "body" && hookData.column.index === 4) {
-                            const color = chantierAgentColor(caByRow[hookData.row.index], caMin, caMax);
-                            if (color) hookData.cell.styles.textColor = color;
-                        }
+                        if (hookData.section !== "body") return;
+                        const vals = hookData.column.index === 4 ? caAvant : (hookData.column.index === 5 ? caApres : null);
+                        if (!vals) return;
+                        const color = chantierAgentColor(vals[hookData.row.index], caMin, caMax);
+                        if (color) hookData.cell.styles.textColor = color;
                     }
                 }
             );
@@ -693,8 +715,14 @@
         if (incBOs.length) {
             const years = data.incidentYears || [];
             const varPct = (before, after) => (before > 0 ? `${(((after - before) / before) * 100).toFixed(0)} %` : "—");
-            const head = ["BO", ...years.flatMap(y => [`${y} avant`, `${y} après`]), "Total avant", "Total après", "Var. %"];
-            const body = incBOs.map(bo => [
+            const ratiosInc = boEffectifRatios(data).incidents;
+            const incAvant = incBOs.map(bo => (ratiosInc[bo] || {}).avant);
+            const incApres = incBOs.map(bo => (ratiosInc[bo] || {}).apres);
+            const incVals = [...incAvant, ...incApres].filter(v => v != null);
+            const incMin = incVals.length ? Math.min(...incVals) : 0;
+            const incMax = incVals.length ? Math.max(...incVals) : 0;
+            const head = ["BO", ...years.flatMap(y => [`${y} avant`, `${y} après`]), "Total avant", "Total après", "Var. %", "Inc./agent avant", "Inc./agent après"];
+            const body = incBOs.map((bo, i) => [
                 bo,
                 ...years.flatMap(y => [
                     String((data.incidentsBeforeByYear[bo] || {})[y] || 0),
@@ -702,14 +730,27 @@
                 ]),
                 String(data.incidentsBefore[bo] || 0),
                 String(data.incidentsAfter[bo] || 0),
-                varPct(data.incidentsBefore[bo] || 0, data.incidentsAfter[bo] || 0)
+                varPct(data.incidentsBefore[bo] || 0, data.incidentsAfter[bo] || 0),
+                incAvant[i] == null ? "—" : String(incAvant[i]),
+                incApres[i] == null ? "—" : String(incApres[i])
             ]);
             cursor = addTable(
                 doc,
                 `Incidents HTA par BO — avant / après, par année (${years.join(", ") || "toutes années importées"})`,
                 head,
                 body,
-                cursor + 10
+                cursor + 10,
+                {
+                    // Colonnes « Inc./agent » (2 dernières) : vert au minimum, orange au maximum.
+                    didParseCell: hookData => {
+                        if (hookData.section !== "body") return;
+                        const n = head.length;
+                        const vals = hookData.column.index === n - 2 ? incAvant : (hookData.column.index === n - 1 ? incApres : null);
+                        if (!vals) return;
+                        const color = chantierAgentColor(vals[hookData.row.index], incMin, incMax);
+                        if (color) hookData.cell.styles.textColor = color;
+                    }
+                }
             );
             doc.setFontSize(8);
             doc.text(
@@ -789,6 +830,9 @@
             );
         }
 
+        }
+
+        if (withMaps) {
         // Cartes globales avant / après (rendu vectoriel, JPEG), à la fin du dossier
         doc.addPage();
         doc.setFontSize(14);
@@ -896,6 +940,8 @@
             doc.setFontSize(6);
             doc.text(noteDelai, margin, pageH - 6, { maxWidth: contentW });
         }
+        }
+
         doc.setPage(doc.getNumberOfPages());
 
         const depSuffix = AppState.deptCode ? `_${AppState.deptCode}` : "";
@@ -921,5 +967,5 @@
         }
     }
 
-    window.PDFExport = { exportDossier, computeDossierData, enrichDriveTimes, summarizeTotals, showDownloadPanel, chantierAgentColor };
+    window.PDFExport = { exportDossier, computeDossierData, enrichDriveTimes, summarizeTotals, showDownloadPanel, chantierAgentColor, boEffectifRatios };
 })();
