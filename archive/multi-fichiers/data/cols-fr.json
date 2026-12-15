@@ -1,4 +1,10 @@
 {
+ "_meta": {
+  "description": "Cols de France (mountain_pass) pour détecter les trajets inter-vallées : un col à moins de proximite_km du segment commune↔siège de BO déclenche le tag « vallée » et la pénalité de trajet.",
+  "source": "Liste curatée manuellement (Pyrénées, Alpes, Massif central, Vosges, Jura, Corse), faute d'accès Overpass/Wikidata lors de la saisie.",
+  "regeneration": "Voir data/COLS.md : requête Overpass (tag mountain_pass, France) + mise en forme JSON.",
+  "date_saisie": "2026-12"
+ },
  "source": "Liste curated des principaux cols de France (métropole + Corse), coordonnées WGS84 approx., 2026-12",
  "proximite_km": 5,
  "note": "Un trajet commune<->siège est inter-vallées si un col se trouve à moins de proximite_km du segment.",

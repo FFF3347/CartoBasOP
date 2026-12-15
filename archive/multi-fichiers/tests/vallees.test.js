@@ -76,4 +76,34 @@ testName("countInterValleyMoves : compte les bascules qui franchissent un col", 
     assert.strictEqual(n, 1, "1 seule bascule inter-vallées sur 2");
 });
 
+testName("proximité col surchargeable via AppState.colProximiteKm (réglage UI prioritaire sur le JSON)", () => {
+    const V = window.Vallees;
+    const a = [0.074, 43.233];   // siège TARBES
+    const b = [0.333, 42.914];   // ARREAU : col à ~3-4 km du segment
+    const sauv = AppState.colProximiteKm;
+    try {
+        AppState.colProximiteKm = null;
+        assert.strictEqual(V.proximityKm(), 5, "défaut JSON = 5 km");
+        assert.ok(V.colOnSegment(a, b), "à 5 km le col est détecté");
+        AppState.colProximiteKm = 1;
+        assert.strictEqual(V.proximityKm(), 1, "réglage UI = 1 km");
+        assert.strictEqual(V.colOnSegment(a, b), null, "à 1 km le col trop loin n'est plus détecté");
+        AppState.colProximiteKm = 50;
+        assert.ok(V.colOnSegment(a, b), "à 50 km le col est de nouveau détecté");
+        AppState.colProximiteKm = 0;
+        assert.strictEqual(V.proximityKm(), 5, "valeur invalide (0) -> repli sur le JSON");
+    } finally {
+        AppState.colProximiteKm = sauv;
+    }
+});
+
+testName("cols-fr.json : champ _meta de provenance présent et ignoré par le traitement (data.cols intact)", () => {
+    const fs2 = require("fs");
+    const path2 = require("path");
+    const raw = JSON.parse(fs2.readFileSync(path2.join(__dirname, "../data/cols-fr.json"), "utf8"));
+    assert.ok(raw._meta && raw._meta.source && raw._meta.regeneration, "_meta documente source + régénération");
+    assert.ok(Array.isArray(raw.cols) && raw.cols.length >= 80, "liste des cols toujours lue via .cols");
+    assert.strictEqual(typeof raw.proximite_km, "number", "proximite_km conservé");
+});
+
 console.log("Tous les tests vallées/col passent.");

@@ -143,6 +143,15 @@
                         <label>Écartement cartographique</label>
                         <button type="button" id="spreadBOBtn" class="btn-primary">Écarter les BO</button>
                     </div>
+                    <div class="control-row">
+                        <label for="colPenaltyInput">Vallées : pénalité col (min)</label>
+                        <input type="number" id="colPenaltyInput" min="0" max="240" step="5" value="20" style="width:84px;">
+                    </div>
+                    <div class="control-row">
+                        <label for="colProximityInput">Vallées : proximité col (km)</label>
+                        <input type="number" id="colProximityInput" min="1" max="50" step="1" value="5" style="width:84px;">
+                    </div>
+                    <p class="helper-text">Un trajet commune↔siège franchissant un col (moins de « proximité col » km du segment) est tagué « vallée » et pénalisé.</p>
                 </details>
 
 

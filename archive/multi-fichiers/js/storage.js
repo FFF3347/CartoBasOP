@@ -15,7 +15,8 @@
     const LIGHT_KEYS = [
         "deptCode", "geoSource", "currentMetric", "driftColumns", "boList", "boColors",
         "visibleBOs", "visibleRangesChantier", "incidentDisplay", "moves",
-        "proposalMoves", "proposalAdjacency", "matchedIncidentsCount", "boStaff"
+        "proposalMoves", "proposalAdjacency", "matchedIncidentsCount", "boStaff",
+        "colPenaltyMin", "colProximiteKm"
     ];
     const HEAVY_KEYS = ["communesData", "chantierData", "boData", "incidentData"];
 

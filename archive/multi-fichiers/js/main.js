@@ -854,6 +854,28 @@ function bindSidebarAndImportEvents() {
     }
 
     const resetRangesBtn = document.getElementById("resetRangesBtn");
+    // Réglages vallées/cols (pénalité min + proximité km) : persistés en session, badge inter-vallées rafraîchi.
+    const colPenaltyInput = document.getElementById("colPenaltyInput");
+    const colProximityInput = document.getElementById("colProximityInput");
+    if (colPenaltyInput && window.Vallees) colPenaltyInput.value = String(window.Vallees.colPenaltyMin());
+    if (colProximityInput && window.Vallees) colProximityInput.value = String(window.Vallees.proximityKm());
+    const applyColSettings = () => {
+        if (colPenaltyInput) {
+            const v = Number(colPenaltyInput.value);
+            AppState.colPenaltyMin = Number.isFinite(v) && v >= 0 ? v : null;
+        }
+        if (colProximityInput) {
+            const v = Number(colProximityInput.value);
+            AppState.colProximiteKm = Number.isFinite(v) && v > 0 ? v : null;
+        }
+        if (typeof saveStateToSession === "function") saveStateToSession();
+        if (Object.keys(AppState.proposalMoves || {}).length && typeof updateStatsPanelAndChart === "function") {
+            updateStatsPanelAndChart();
+        }
+    };
+    if (colPenaltyInput) colPenaltyInput.addEventListener("change", applyColSettings);
+    if (colProximityInput) colProximityInput.addEventListener("change", applyColSettings);
+
     if (resetRangesBtn) resetRangesBtn.addEventListener("click", () => {
         AppState.visibleRangesChantier = new Set(DEFAULT_RANGES_CHANTIER.map(r => r.key));
         AppState.visibleBOs = new Set(AppState.boList);

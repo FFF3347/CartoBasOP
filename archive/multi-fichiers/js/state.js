@@ -508,7 +508,9 @@ const AppState = {
     proposalEnclaves: [],
     proposalMode: "cross", // "cross" | "sameAgency" | "sameAgencyEnclaves"
     matchedIncidentsCount: 0,
-    matchedProximityCount: 0
+    matchedProximityCount: 0,
+    colPenaltyMin: null,   // pénalité col (min) — null = défaut (20)
+    colProximiteKm: null    // proximité col (km) — null = défaut (5, cf. cols-fr.json)
 };
 
 function getStorageKey(deptCode = AppState.deptCode) {

@@ -15,7 +15,9 @@
     const DEFAULT_PROXIMITY_KM = 5;
 
     function colPenaltyMin() {
-        const v = Number(AppState && AppState.colPenaltyMin);
+        const raw = AppState && AppState.colPenaltyMin;
+        if (raw == null) return DEFAULT_COL_PENALTY_MIN; // null = réglage non posé
+        const v = Number(raw);
         return Number.isFinite(v) && v >= 0 ? v : DEFAULT_COL_PENALTY_MIN;
     }
 
@@ -25,7 +27,10 @@
         return data && Array.isArray(data.cols) ? data : null;
     }
 
+    // Proximité col (km) : AppState.colProximiteKm (réglage UI, prioritaire) > proximite_km du JSON embarqué > défaut 5 km.
     function proximityKm() {
+        const vApp = Number(AppState && AppState.colProximiteKm);
+        if (Number.isFinite(vApp) && vApp > 0) return vApp;
         const d = colsData();
         const v = d && Number(d.proximite_km);
         return Number.isFinite(v) && v > 0 ? v : DEFAULT_PROXIMITY_KM;
