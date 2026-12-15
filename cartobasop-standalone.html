@@ -2787,6 +2787,35 @@ body.col-resizing * {
             display: block;
         }
 
+/* CTA « Proposer des bascules » : pleine largeur, plus gros, dégradé + halo ; pulsation tant qu'aucune proposition n'est active */
+.analysis-actions .btn-cta {
+    flex: 1 1 100%;
+    font-size: 16px;
+    padding: 13px 18px;
+    border-radius: var(--radius-lg);
+    background: linear-gradient(135deg, #38bdf8 0%, #0284c7 100%);
+    color: #04121f;
+    border-color: transparent;
+    box-shadow: 0 8px 24px rgba(56, 189, 248, 0.35);
+    letter-spacing: 0.01em;
+}
+.analysis-actions .btn-cta:hover:not(:disabled) {
+    background: linear-gradient(135deg, #7dd3fc 0%, #38bdf8 100%);
+    color: #04121f;
+    box-shadow: 0 10px 30px rgba(56, 189, 248, 0.5);
+}
+.btn-cta.is-pulsing {
+    animation: ctaPulse 1.8s ease-in-out infinite;
+}
+@keyframes ctaPulse {
+    0%, 100% { box-shadow: 0 8px 24px rgba(56, 189, 248, 0.35); transform: translateY(0); }
+    50% { box-shadow: 0 10px 36px rgba(56, 189, 248, 0.7); transform: translateY(-1px); }
+}
+.analysis-tab .tab-dot {
+    margin-left: 6px;
+    font-size: 12px;
+}
+
 </style>
 <style>
 
@@ -3345,7 +3374,7 @@ body.col-resizing * {
                 <header class="analysis-header">
                     <div class="analysis-tabs" role="tablist" aria-label="Sections d'analyse">
                         <button type="button" role="tab" class="analysis-tab is-active" id="analysisTabSynthese" data-tab="synthese" aria-selected="true" aria-controls="analysisPaneSynthese">Synthèse</button>
-                        <button type="button" role="tab" class="analysis-tab" id="analysisTabProposer" data-tab="proposer" aria-selected="false" aria-controls="analysisPaneProposer" tabindex="-1">Proposer</button>
+                        <button type="button" role="tab" class="analysis-tab" id="analysisTabProposer" data-tab="proposer" aria-selected="false" aria-controls="analysisPaneProposer" tabindex="-1">Proposer<span class="tab-dot" id="proposeTabDot" hidden>🚀</span></button>
                     </div>
                     <button type="button" class="analysis-close" id="closeAnalysisBtn" title="Replier le panneau d'analyse" aria-label="Replier le panneau d'analyse">◀</button>
                 </header>
@@ -3391,7 +3420,7 @@ body.col-resizing * {
                             </select>
                         </div>
                         <div class="analysis-actions">
-                            <button type="button" class="btn-primary" id="proposeStudyBtn">🚀 Proposer des bascules</button>
+                            <button type="button" class="btn-primary btn-cta" id="proposeStudyBtn">🚀 Proposer des bascules</button>
                             <button type="button" id="cancelProposalsBtn">Annuler les propositions</button>
                         </div>
                         <div id="proposalSummary" class="analysis-status" role="status"></div>
@@ -3471,7 +3500,7 @@ body.col-resizing * {
                 <li><b>Même AI · limitrophes</b> : bascules entre BO d'une <b>même AI</b> ; la commune doit être limitrophe de la BO cible <b>et en périphérie de sa BO d'origine</b> (aucun « trou » au cœur d'une BO).</li>
                 <li><b>Même AI · enclaves</b> : idem, mais la commune peut être enclavée (non limitrophe de sa BO cible).</li>
             </ul>
-            <p style="margin:4pt 0 0;"><b>🚀 Lancer l'étude automatique</b> applique le cas choisi.</p>
+            <p style="margin:4pt 0 0;"><b>🚀 Lancer l'étude automatique</b> (bouton en grand CTA lumineux pleine largeur, qui pulse tant qu'aucune proposition n'est active ; pastille 🚀 sur l'onglet « Proposer ») applique le cas choisi.</p>
         </div>
         <div>
             <p style="margin-bottom:2pt;"><b>Base de calcul :</b> nombre de <b>chantiers</b> de l'année affichée sur la carte (indicateur carte). Objectif : ramener chaque BO vers sa propre <b>cible = moyenne rognée de ses années précédentes</b> (valeurs min et max exclues), pas un niveau commun à toutes les BO. Les propositions « Proposer » ne portent que sur les chantiers.</p>
@@ -11002,6 +11031,7 @@ function resetBOAssignmentsOnly() {
     updateMapStyles({ bringSelectedToFront: true });
     renderCommuneDetail(getSelectedCommuneFeature());
     updateStatsPanelAndChart();
+    updateProposeCta();
 
     showSidebarToast(restoredCount > 0
         ? `${restoredCount} affectation(s) BO restaurée(s) à l'état initial.`
@@ -11108,6 +11138,15 @@ function getProposalSummaryText(mode, metrics, moveCount, proposalMode) {
 
 let proposalRunning = false;
 
+// CTA « Proposer » : pulsation + pastille 🚀 tant qu'aucune proposition n'est active.
+function updateProposeCta() {
+    const has = Object.keys(AppState.proposalMoves || {}).length > 0;
+    const btn = document.getElementById("proposeStudyBtn");
+    const dot = document.getElementById("proposeTabDot");
+    if (btn) btn.classList.toggle("is-pulsing", !has);
+    if (dot) dot.hidden = has;
+}
+
 function proposeBOAssignments(proposalMode, button) {
     if (!window.BOPropose || !AppState.communesData || !Array.isArray(AppState.communesData.features)) {
         showSidebarToast("Le module de proposition BO n'est pas disponible.");
@@ -11142,6 +11181,7 @@ function proposeBOAssignments(proposalMode, button) {
                 button.textContent = button.dataset.originalLabel || originalLabel;
                 delete button.dataset.originalLabel;
             }
+            updateProposeCta();
         }
     }, 20);
 }
@@ -11284,6 +11324,7 @@ function cancelBOProposals(options = {}) {
 
     AppState.proposalMoves = {};
     AppState.proposalEnclaves = [];
+    updateProposeCta();
     if (silent) return;
 
     saveStateToSession();
@@ -11544,6 +11585,7 @@ function bindSidebarAndImportEvents() {
 
     const cancelProposalsBtn = document.getElementById("cancelProposalsBtn");
     if (cancelProposalsBtn) cancelProposalsBtn.addEventListener("click", cancelBOProposals);
+    updateProposeCta();
 }
 
 document.addEventListener("DOMContentLoaded", () => {

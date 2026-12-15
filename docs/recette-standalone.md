@@ -35,7 +35,7 @@ Cochez chaque étape. En cas d'échec, notez le symptôme exact + capture d'écr
 - [ ] Recherche « Tarbes » → la commune est trouvée et centrée.
 - [ ] Bouton **📊 Analyse** → panneau droit Synthèse (3 histogrammes + tableau par BO).
 - [ ] Section « Réseau élec. (OSM) » : cocher « Lignes HTB » → couche OSM live sur la zone (nécessite Internet) ; hors connexion → toast « indisponible ».
-- [ ] Onglet **Proposer** → choisir un des 3 périmètres → « Proposer des bascules » → liste des communes proposées + étoiles ★ sur la carte.
+- [ ] Onglet **Proposer** → choisir un des 3 périmètres → « Proposer des bascules » → liste des communes proposées + étoiles ★ sur la carte. Bouton « 🚀 Proposer » en CTA pleine largeur pulsant (pastille 🚀 sur l’onglet Proposer tant qu’aucune proposition ; la pulsation s’arrête après un calcul, reprend après « Annuler »/« Réinitialiser BO »).
 
 ## 6. Exports
 - [ ] **Bascules (CSV)** → fichier téléchargé, trié par « Ancienne BO ».

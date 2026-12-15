@@ -397,6 +397,7 @@ function resetBOAssignmentsOnly() {
     updateMapStyles({ bringSelectedToFront: true });
     renderCommuneDetail(getSelectedCommuneFeature());
     updateStatsPanelAndChart();
+    updateProposeCta();
 
     showSidebarToast(restoredCount > 0
         ? `${restoredCount} affectation(s) BO restaurée(s) à l'état initial.`
@@ -503,6 +504,15 @@ function getProposalSummaryText(mode, metrics, moveCount, proposalMode) {
 
 let proposalRunning = false;
 
+// CTA « Proposer » : pulsation + pastille 🚀 tant qu'aucune proposition n'est active.
+function updateProposeCta() {
+    const has = Object.keys(AppState.proposalMoves || {}).length > 0;
+    const btn = document.getElementById("proposeStudyBtn");
+    const dot = document.getElementById("proposeTabDot");
+    if (btn) btn.classList.toggle("is-pulsing", !has);
+    if (dot) dot.hidden = has;
+}
+
 function proposeBOAssignments(proposalMode, button) {
     if (!window.BOPropose || !AppState.communesData || !Array.isArray(AppState.communesData.features)) {
         showSidebarToast("Le module de proposition BO n'est pas disponible.");
@@ -537,6 +547,7 @@ function proposeBOAssignments(proposalMode, button) {
                 button.textContent = button.dataset.originalLabel || originalLabel;
                 delete button.dataset.originalLabel;
             }
+            updateProposeCta();
         }
     }, 20);
 }
@@ -679,6 +690,7 @@ function cancelBOProposals(options = {}) {
 
     AppState.proposalMoves = {};
     AppState.proposalEnclaves = [];
+    updateProposeCta();
     if (silent) return;
 
     saveStateToSession();
@@ -939,6 +951,7 @@ function bindSidebarAndImportEvents() {
 
     const cancelProposalsBtn = document.getElementById("cancelProposalsBtn");
     if (cancelProposalsBtn) cancelProposalsBtn.addEventListener("click", cancelBOProposals);
+    updateProposeCta();
 }
 
 document.addEventListener("DOMContentLoaded", () => {

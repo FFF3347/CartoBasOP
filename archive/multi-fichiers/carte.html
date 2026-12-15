@@ -219,7 +219,7 @@
                 <header class="analysis-header">
                     <div class="analysis-tabs" role="tablist" aria-label="Sections d'analyse">
                         <button type="button" role="tab" class="analysis-tab is-active" id="analysisTabSynthese" data-tab="synthese" aria-selected="true" aria-controls="analysisPaneSynthese">Synthèse</button>
-                        <button type="button" role="tab" class="analysis-tab" id="analysisTabProposer" data-tab="proposer" aria-selected="false" aria-controls="analysisPaneProposer" tabindex="-1">Proposer</button>
+                        <button type="button" role="tab" class="analysis-tab" id="analysisTabProposer" data-tab="proposer" aria-selected="false" aria-controls="analysisPaneProposer" tabindex="-1">Proposer<span class="tab-dot" id="proposeTabDot" hidden>🚀</span></button>
                     </div>
                     <button type="button" class="analysis-close" id="closeAnalysisBtn" title="Replier le panneau d'analyse" aria-label="Replier le panneau d'analyse">◀</button>
                 </header>
@@ -265,7 +265,7 @@
                             </select>
                         </div>
                         <div class="analysis-actions">
-                            <button type="button" class="btn-primary" id="proposeStudyBtn">🚀 Proposer des bascules</button>
+                            <button type="button" class="btn-primary btn-cta" id="proposeStudyBtn">🚀 Proposer des bascules</button>
                             <button type="button" id="cancelProposalsBtn">Annuler les propositions</button>
                         </div>
                         <div id="proposalSummary" class="analysis-status" role="status"></div>

@@ -1347,3 +1347,32 @@ body.col-resizing * {
         .toast-banner.is-visible {
             display: block;
         }
+
+/* CTA « Proposer des bascules » : pleine largeur, plus gros, dégradé + halo ; pulsation tant qu'aucune proposition n'est active */
+.analysis-actions .btn-cta {
+    flex: 1 1 100%;
+    font-size: 16px;
+    padding: 13px 18px;
+    border-radius: var(--radius-lg);
+    background: linear-gradient(135deg, #38bdf8 0%, #0284c7 100%);
+    color: #04121f;
+    border-color: transparent;
+    box-shadow: 0 8px 24px rgba(56, 189, 248, 0.35);
+    letter-spacing: 0.01em;
+}
+.analysis-actions .btn-cta:hover:not(:disabled) {
+    background: linear-gradient(135deg, #7dd3fc 0%, #38bdf8 100%);
+    color: #04121f;
+    box-shadow: 0 10px 30px rgba(56, 189, 248, 0.5);
+}
+.btn-cta.is-pulsing {
+    animation: ctaPulse 1.8s ease-in-out infinite;
+}
+@keyframes ctaPulse {
+    0%, 100% { box-shadow: 0 8px 24px rgba(56, 189, 248, 0.35); transform: translateY(0); }
+    50% { box-shadow: 0 10px 36px rgba(56, 189, 248, 0.7); transform: translateY(-1px); }
+}
+.analysis-tab .tab-dot {
+    margin-left: 6px;
+    font-size: 12px;
+}

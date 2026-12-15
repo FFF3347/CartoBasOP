@@ -47,7 +47,7 @@ Vanilla JS + Leaflet (CDN épinglées, inline dans le standalone). Aucune dépen
 
 ```bash
 # tests (Node, sans dépendances ; sources archivées)
-cd archive/multi-fichiers && for t in tests/*.test.js; do node "$t"; done   # 134 PASS / 0 FAIL
+cd archive/multi-fichiers && for t in tests/*.test.js; do node "$t"; done   # 135 PASS / 0 FAIL
 
 # régénérer + vérifier le fichier autonome (depuis la racine)
 node build-standalone.js
