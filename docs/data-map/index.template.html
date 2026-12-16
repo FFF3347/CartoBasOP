@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CartoBasOp — Cartographie du patrimoine de données</title>
+<style>
+  :root {
+    --bg:#0f172a; --panel:#1e293b; --panel2:#16202f; --border:#334155; --text:#e2e8f0;
+    --muted:#94a3b8; --accent:#38bdf8; --exploited:#22c55e; --under:#f59e0b; --unused:#ef4444;
+    --missing:#a855f7; --qualify:#9ca3af; --strategic:#facc15;
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:"Segoe UI",system-ui,sans-serif; background:var(--bg); color:var(--text); overflow:hidden; }
+  #app { display:flex; height:100vh; }
+  #sidebar { width:300px; min-width:300px; background:var(--panel); border-right:1px solid var(--border);
+             display:flex; flex-direction:column; overflow-y:auto; padding:12px; }
+  #sidebar h1 { font-size:16px; margin:0 0 4px; }
+  #sidebar .meta { font-size:11px; color:var(--muted); margin-bottom:10px; line-height:1.5; }
+  #sidebar h2 { font-size:12px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); margin:14px 0 6px; }
+  #sidebar input[type=search] { width:100%; padding:7px 9px; border-radius:6px; border:1px solid var(--border);
+             background:var(--panel2); color:var(--text); font-size:13px; }
+  .filter-group label { display:flex; align-items:center; gap:7px; font-size:12.5px; padding:3px 0; cursor:pointer; }
+  .dot { width:11px; height:11px; border-radius:50%; display:inline-block; flex:none; }
+  .star { color:var(--strategic); }
+  #toolbar { display:flex; flex-wrap:wrap; gap:6px; margin-top:10px; }
+  button { background:var(--panel2); color:var(--text); border:1px solid var(--border); border-radius:6px;
+           padding:6px 10px; font-size:12px; cursor:pointer; }
+  button:hover { border-color:var(--accent); }
+  button.active { background:var(--accent); color:#082f49; border-color:var(--accent); }
+  #legend { font-size:12px; line-height:1.9; background:var(--panel2); border:1px solid var(--border);
+            border-radius:8px; padding:8px 10px; margin-top:12px; }
+  #legend .dot { margin-right:6px; }
+  #detail { margin-top:12px; background:var(--panel2); border:1px solid var(--border); border-radius:8px;
+            padding:10px; font-size:12.5px; display:none; }
+  #detail h3 { margin:0 0 6px; font-size:13.5px; }
+  #detail .kv { display:grid; grid-template-columns:110px 1fr; gap:3px 8px; margin-top:6px; }
+  #detail .kv b { color:var(--muted); font-weight:600; }
+  #detail .close { float:right; }
+  #main { flex:1; position:relative; }
+  #viewport { position:absolute; inset:0; cursor:grab; }
+  #viewport.panning { cursor:grabbing; }
+  #tooltip { position:absolute; pointer-events:none; background:#0b1220ee; border:1px solid var(--border);
+             border-radius:6px; padding:5px 9px; font-size:12px; display:none; z-index:30; max-width:280px; }
+  #viewbar { position:absolute; top:10px; left:10px; z-index:20; display:flex; gap:6px; flex-wrap:wrap; }
+  #dash { position:absolute; inset:0; background:var(--bg); z-index:15; display:none; overflow-y:auto; padding:20px; }
+  #dash .cards { display:grid; grid-template-columns:repeat(auto-fill,minmax(170px,1fr)); gap:10px; margin:14px 0; }
+  #dash .card { background:var(--panel); border:1px solid var(--border); border-radius:10px; padding:12px; }
+  #dash .card .n { font-size:26px; font-weight:700; }
+  #dash .card .l { font-size:12px; color:var(--muted); margin-top:2px; }
+  #dash table { border-collapse:collapse; font-size:12.5px; margin:8px 0 20px; }
+  #dash th,#dash td { border:1px solid var(--border); padding:5px 10px; text-align:left; }
+  #dash th { background:var(--panel); }
+  #dash h2 { font-size:15px; margin:18px 0 4px; }
+  #dash .note { font-size:11.5px; color:var(--muted); }
+  svg text { font-family:"Segoe UI",system-ui,sans-serif; }
+  .node circle { cursor:pointer; stroke:#0f172a; stroke-width:1.5; }
+  .node text { font-size:11.5px; fill:var(--text); pointer-events:none; }
+  .node.strategic text { font-weight:700; }
+  .edge { fill:none; stroke:#475569; stroke-width:1.2; opacity:.75; }
+  .edge.highlight { stroke:var(--accent); stroke-width:2.2; opacity:1; }
+  .edge-label { font-size:9.5px; fill:var(--muted); }
+  .collapse-btn { cursor:pointer; }
+  @media (max-width:900px){ #sidebar{ width:240px; min-width:240px; } }
+</style>
+</head>
+<body>
+<div id="app">
+  <aside id="sidebar">
+    <h1>🗺️ CartoBasOp — Data Map</h1>
+    <div class="meta" id="meta"></div>
+
+    <h2>Recherche</h2>
+    <input type="search" id="search" placeholder="Mot-clé (nom, fichier, champ)…">
+
+    <h2>Niveau d'exploitation</h2>
+    <div class="filter-group" id="f-expl"></div>
+
+    <h2>Source</h2>
+    <div class="filter-group" id="f-source"></div>
+
+    <h2>Options</h2>
+    <div class="filter-group">
+      <label><input type="checkbox" id="f-strategic"> ★ Données stratégiques uniquement</label>
+      <label><input type="checkbox" id="f-edges" checked> Afficher les relations</label>
+    </div>
+
+    <div id="toolbar">
+      <button id="b-zoom-in">＋</button>
+      <button id="b-zoom-out">－</button>
+      <button id="b-reset">Recentrer</button>
+      <button id="b-collapse">Tout replier</button>
+      <button id="b-expand">Tout déplier</button>
+      <button id="b-isolate">Isoler la famille sélectionnée</button>
+      <button id="b-svg">Export SVG</button>
+      <button id="b-png">Export PNG</button>
+      <button id="b-full">Plein écran</button>
+      <button id="b-dash">📊 Tableau de bord</button>
+    </div>
+
+    <h2>Légende</h2>
+    <div id="legend"></div>
+
+    <div id="detail"></div>
+  </aside>
+  <main id="main">
+    <div id="viewport"><svg id="svg" width="100%" height="100%"></svg></div>
+    <div id="viewbar"></div>
+    <div id="tooltip"></div>
+    <div id="dash"></div>
+  </main>
+</div>
+<script>
+"use strict";
+const DATA = /*__DATA__*/null;
+const $ = s => document.querySelector(s);
+const svg = $("#svg"), viewport = $("#viewport"), tooltip = $("#tooltip");
+const NS = "http://www.w3.org/2000/svg";
+const CATS = DATA.meta.categories;
+const state = {
+  collapsed: new Set(),          // family ids repliées
+  isolated: null,                 // family isolée
+  search: "", showStrategicOnly:false, showEdges:true,
+  filters: { expl:new Set(Object.keys(CATS)), source:new Set() },
+  selected: null, view:{x:0,y:0,k:1}, panning:false, moved:false
+};
+
+/* ---------- layout hiérarchique ---------- */
+function buildTree(){
+  const fams = {};
+  DATA.nodes.forEach(n => { (fams[n.family] = fams[n.family] || []).push(n); });
+  const famList = Object.keys(fams).sort();
+  // familles racines + nœuds
+  const root = { id:"__root__", label:"CartoBasOp", children: famList.map(f => ({ id:"fam:"+f, label:f, family:f, children:fams[f] })) };
+  return root;
+}
+const ROOT = buildTree();
+let positions = new Map(); // id -> {x,y,node}
+
+function layout(){
+  positions = new Map();
+  const ROW = 26, LEVEL = 300;
+  let y = 0;
+  function walk(node, depth){
+    const id = node.id;
+    if (depth > 0){
+      positions.set(id, { x: depth*LEVEL, y: y + ROW/2, node });
+    }
+    if (node.children && !state.collapsed.has(id)){
+      node.children.forEach(c => walk(c, depth+1));
+      if (node.children.length){
+        const first = positions.get(node.children[0].id), last = positions.get(node.children[node.children.length-1].id);
+        if (depth>0) positions.get(id).y = (first.y + last.y)/2;
+      }
+    }
+    if (depth > 0) y += ROW;
+  }
+  walk(ROOT, 0);
+  positions.get("__root__").y = y/2;
+  positions.get("__root__").x = -LEVEL;
+}
+
+/* ---------- filtrage ---------- */
+function nodeVisible(n){
+  if (state.isolated && n.family !== state.isolated) return false;
+  if (state.filters.expl.size && !state.filters.expl.has(n.exploitation)) return false;
+  if (state.filters.source.size && !state.filters.source.has(n.source)) return false;
+  if (state.showStrategicOnly && !n.strategic) return false;
+  if (state.search){
+    const hay = (n.label+" "+n.id+" "+n.description+" "+n.location+" "+n.family).toLowerCase();
+    if (!hay.includes(state.search)) return false;
+  }
+  return true;
+}
+function visibleIds(){
+  const s = new Set(["__root__"]);
+  ROOT.children.forEach(f => {
+    if (state.collapsed.has(f.id)) { s.add(f.id); return; }
+    s.add(f.id);
+    f.children.forEach(n => { if (nodeVisible(n)) s.add(n.id); });
+  });
+  return s;
+}
+
+/* ---------- rendu ---------- */
+function render(){
+  layout();
+  const vis = visibleIds();
+  while (svg.firstChild) svg.removeChild(svg.firstChild);
+  const gRoot = document.createElementNS(NS,"g");
+  gRoot.setAttribute("transform", `translate(${-state.view.x},${-state.view.y}) scale(${state.view.k})`);
+  svg.appendChild(gRoot);
+
+  // arêtes d'abord (sous les nœuds)
+  const gE = document.createElementNS(NS,"g"); gRoot.appendChild(gE);
+  if (state.showEdges){
+    DATA.edges.forEach(e => {
+      const a = positions.get(e.from), b = positions.get(e.to);
+      if (!a || !b || !vis.has(e.from) || !vis.has(e.to)) return;
+      const p = document.createElementNS(NS,"path");
+      p.setAttribute("d", `M${a.x},${a.y} C${(a.x+b.x)/2},${a.y} ${(a.x+b.x)/2},${b.y} ${b.x},${b.y}`);
+      p.setAttribute("class","edge"); p.dataset.from=e.from; p.dataset.to=e.to;
+      gE.appendChild(p);
+      const t = document.createElementNS(NS,"text");
+      t.setAttribute("x",(a.x+b.x)/2); t.setAttribute("y",(a.y+b.y)/2 - 4);
+      t.setAttribute("text-anchor","middle"); t.setAttribute("class","edge-label");
+      t.textContent = e.label || e.relation; gE.appendChild(t);
+    });
+  }
+
+  const gN = document.createElementNS(NS,"g"); gRoot.appendChild(gN);
+  vis.forEach(id => {
+    const p = positions.get(id); if (!p) return;
+    const node = p.node;
+    const g = document.createElementNS(NS,"g");
+    g.setAttribute("class","node" + (node.strategic ? " strategic":""));
+    g.setAttribute("transform", `translate(${p.x},${p.y})`);
+    if (node.children){
+      // nœud de famille : pastille + bouton replier
+      const c = document.createElementNS(NS,"circle");
+      c.setAttribute("r", 9); c.setAttribute("fill", "#334155"); c.setAttribute("stroke","#64748b");
+      g.appendChild(c);
+      const t = document.createElementNS(NS,"text");
+      t.setAttribute("x", 14); t.setAttribute("y", 4);
+      t.textContent = (state.collapsed.has(id) ? "▸ " : "▾ ") + node.label;
+      g.appendChild(t);
+      g.addEventListener("click", ev => { ev.stopPropagation(); state.collapsed.has(id) ? state.collapsed.delete(id) : state.collapsed.add(id); render(); });
+    } else {
+      const cat = CATS[node.exploitation];
+      const c = document.createElementNS(NS,"circle");
+      c.setAttribute("r", node.strategic ? 8 : 6);
+      c.setAttribute("fill", cat.color);
+      g.appendChild(c);
+      if (node.strategic){
+        const st = document.createElementNS(NS,"text");
+        st.setAttribute("x", -14); st.setAttribute("y", 4); st.setAttribute("fill","#facc15"); st.setAttribute("font-size","11");
+        st.textContent = "★"; g.appendChild(st);
+      }
+      const t = document.createElementNS(NS,"text");
+      t.setAttribute("x", 12); t.setAttribute("y", 4);
+      t.textContent = node.label.length > 46 ? node.label.slice(0,45)+"…" : node.label;
+      g.appendChild(t);
+      g.addEventListener("click", ev => { ev.stopPropagation(); select(node); });
+      g.addEventListener("mousemove", ev => showTip(ev, node));
+      g.addEventListener("mouseleave", hideTip);
+    }
+    gN.appendChild(g);
+  });
+  fitIfNeeded();
+}
+let fitted = false;
+function fitIfNeeded(){
+  if (fitted) return; fitted = true;
+  const vb = viewport.getBoundingClientRect();
+  state.view = { x: 60, y: vb.height/2 - (positions.get("__root__").y), k: Math.min(1, (vb.width-80)/ (8*300)) };
+  render0();
+}
+function render0(){ applyView(); }
+function applyView(){
+  const g = svg.firstChild;
+  if (g) g.setAttribute("transform", `translate(${-state.view.x},${-state.view.y}) scale(${state.view.k})`);
+}
+
+/* ---------- tooltip ---------- */
+function showTip(ev, node){
+  tooltip.style.display = "block";
+  tooltip.innerHTML = "<b>"+(node.strategic?"★ ":"")+node.label+"</b><br>"+
+    CATS[node.exploitation].label+" · "+node.family+"<br><span style='color:#94a3b8'>"+node.type+" — "+node.source+"</span>";
+  const r = viewport.getBoundingClientRect();
+  tooltip.style.left = (ev.clientX - r.left + 14)+"px";
+  tooltip.style.top = (ev.clientY - r.top + 14)+"px";
+}
+function hideTip(){ tooltip.style.display = "none"; }
+
+/* ---------- panneau détail ---------- */
+function select(node){
+  state.selected = node;
+  const d = $("#detail"); d.style.display = "block";
+  const cat = CATS[node.exploitation];
+  d.innerHTML = `<button class="close" onclick="document.querySelector('#detail').style.display='none'">✕</button>
+    <h3>${node.strategic?"★ ":""}${node.label}</h3>
+    <span class="dot" style="background:${cat.color}"></span> ${cat.label}
+    <div class="kv">
+      <b>Famille</b><span>${node.family}</span>
+      <b>Type</b><span>${node.type}</span>
+      <b>Source</b><span>${node.source}</span>
+      <b>Emplacement</b><span style="word-break:break-all">${node.location}</span>
+      <b>Format</b><span>${node.format}</span>
+      <b>Description</b><span>${node.description}</span>
+      <b>Consommateurs</b><span>${node.consumers}</span>
+      ${node.quality?`<b>Qualité</b><span>${node.quality}</span>`:""}
+      ${node.opportunities?`<b>Potentiel</b><span>${node.opportunities}</span>`:""}
+      <b>Stratégique</b><span>${node.strategic?"★ oui":"non"}</span>
+      <b>Sensibilité</b><span>${node.sensitivity}</span>
+    </div>`;
+  document.querySelectorAll(".edge").forEach(e => {
+    e.classList.toggle("highlight", e.dataset.from===node.id || e.dataset.to===node.id);
+  });
+}
+
+/* ---------- zoom / pan ---------- */
+let drag = null;
+viewport.addEventListener("mousedown", ev => { drag = {x:ev.clientX, y:ev.clientY, vx:state.view.x, vy:state.view.y}; state.panning = true; viewport.classList.add("panning"); });
+window.addEventListener("mousemove", ev => {
+  if (!drag) return;
+  state.view.x = drag.vx + (ev.clientX - drag.x);
+  state.view.y = drag.vy + (ev.clientY - drag.y);
+  applyView();
+});
+window.addEventListener("mouseup", () => { drag = null; state.panning = false; viewport.classList.remove("panning"); });
+viewport.addEventListener("wheel", ev => {
+  ev.preventDefault();
+  const f = ev.deltaY < 0 ? 1.12 : 1/1.12;
+  state.view.k = Math.max(0.15, Math.min(3, state.view.k * f));
+  applyView();
+}, {passive:false});
+$("#b-zoom-in").onclick = () => { state.view.k = Math.min(3, state.view.k*1.25); applyView(); };
+$("#b-zoom-out").onclick = () => { state.view.k = Math.max(0.15, state.view.k/1.25); applyView(); };
+$("#b-reset").onclick = () => { fitted = false; state.view = {x:0,y:0,k:1}; fitIfNeeded(); };
+$("#b-collapse").onclick = () => { ROOT.children.forEach(f => state.collapsed.add(f.id)); state.collapsed.add("__root__"); render(); };
+$("#b-expand").onclick = () => { state.collapsed.clear(); state.isolated = null; render(); };
+$("#b-isolate").onclick = () => { state.isolated = state.selected ? state.selected.family : (state.isolated ? null : (state.isolated)); render(); };
+$("#b-full").onclick = () => { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(); };
+
+/* ---------- exports ---------- */
+function exportSVG(){
+  const clone = svg.cloneNode(true);
+  clone.setAttribute("xmlns", NS);
+  clone.insertAdjacentHTML("afterbegin", `<style>text{font-family:sans-serif;fill:#e2e8f0;font-size:11.5px}.edge{fill:none;stroke:#475569;stroke-width:1.2}.edge-label{font-size:9.5px;fill:#94a3b8}</style>`);
+  const blob = new Blob([clone.outerHTML], {type:"image/svg+xml"});
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "cartobasop-data-map.svg"; a.click();
+}
+function exportPNG(){
+  const clone = svg.cloneNode(true);
+  clone.setAttribute("xmlns", NS);
+  clone.insertAdjacentHTML("afterbegin", `<style>text{font-family:sans-serif;fill:#e2e8f0;font-size:11.5px}.edge{fill:none;stroke:#475569;stroke-width:1.2}.edge-label{font-size:9.5px;fill:#94a3b8}</style>`);
+  const xml = new XMLSerializer().serializeToString(clone);
+  const img = new Image();
+  img.onload = () => {
+    const c = document.createElement("canvas");
+    c.width = Math.max(viewport.clientWidth, 1200); c.height = Math.max(viewport.clientHeight, 800);
+    const ctx = c.getContext("2d");
+    ctx.fillStyle = "#0f172a"; ctx.fillRect(0,0,c.width,c.height);
+    ctx.drawImage(img, 0, 0, c.width, c.height);
+    const a = document.createElement("a"); a.download = "cartobasop-data-map.png";
+    a.href = c.toDataURL("image/png"); a.click();
+  };
+  img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(xml);
+}
+$("#b-svg").onclick = exportSVG;
+$("#b-png").onclick = exportPNG;
+
+/* ---------- filtres ---------- */
+function buildFilters(){
+  const ex = $("#f-expl"); ex.innerHTML = "";
+  Object.entries(CATS).forEach(([k,c]) => {
+    const l = document.createElement("label");
+    l.innerHTML = `<input type="checkbox" checked data-expl="${k}"> <span class="dot" style="background:${c.color}"></span> ${c.label}`;
+    ex.appendChild(l);
+  });
+  ex.querySelectorAll("input").forEach(i => i.onchange = () => {
+    i.checked ? state.filters.expl.add(i.dataset.expl) : state.filters.expl.delete(i.dataset.expl);
+    render();
+  });
+  const sources = [...new Set(DATA.nodes.map(n => n.source))].sort();
+  const so = $("#f-source"); so.innerHTML = "";
+  sources.forEach(s => {
+    state.filters.source.add(s);
+    const l = document.createElement("label");
+    l.innerHTML = `<input type="checkbox" checked data-src="${s.replace(/"/g,'&quot;')}"> ${s}`;
+    so.appendChild(l);
+  });
+  so.querySelectorAll("input").forEach(i => i.onchange = () => {
+    i.checked ? state.filters.source.add(i.dataset.src) : state.filters.source.delete(i.dataset.src);
+    render();
+  });
+  const lg = $("#legend"); lg.innerHTML = "";
+  Object.values(CATS).forEach(c => {
+    lg.insertAdjacentHTML("beforeend", `<div><span class="dot" style="background:${c.color}"></span>${c.label}</div>`);
+  });
+  lg.insertAdjacentHTML("beforeend", `<div><span class="star">★</span> Donnée stratégique (clé ou forte valeur métier)</div>`);
+  lg.insertAdjacentHTML("beforeend", `<div style="color:var(--muted)">Clic sur un nœud = détail · clic sur une famille = replier/déplier</div>`);
+}
+$("#search").addEventListener("input", e => { state.search = e.target.value.trim().toLowerCase(); render(); });
+$("#f-strategic").onchange = e => { state.showStrategicOnly = e.target.checked; render(); };
+$("#f-edges").onchange = e => { state.showEdges = e.target.checked; render(); };
+
+/* ---------- tableau de bord ---------- */
+$("#b-dash").onclick = () => {
+  const d = $("#dash"); const open = d.style.display === "block";
+  d.style.display = open ? "none" : "block";
+  if (!open) renderDash();
+};
+function renderDash(){
+  const d = $("#dash");
+  const by = k => DATA.nodes.filter(n => n.exploitation === k).length;
+  const strat = DATA.nodes.filter(n => n.strategic).length;
+  const present = by("exploited")+by("under")+by("unused");
+  const rate = present ? Math.round(100*(by("exploited")+by("under"))/present) : 0;
+  const byFam = {}; DATA.nodes.forEach(n => byFam[n.family] = (byFam[n.family]||0)+1);
+  const bySrc = {}; DATA.nodes.forEach(n => bySrc[n.source] = (bySrc[n.source]||0)+1);
+  d.innerHTML = `<h1 style="font-size:18px;margin:0">📊 Tableau de bord — maturité données</h1>
+  <div class="note">Analyse du ${DATA.meta.analysisDate} · commit <code>${DATA.meta.commit.slice(0,10)}</code> · ${DATA.meta.project}<br>
+  Règle de calcul : granularité = 1 nœud de data-map.json (fichier, champ, structure dérivée, config ou service). Les relations (edges) sont exclues des compteurs. Aucun chiffre n'est estimé : tous sont comptés sur le référentiel.</div>
+  <div class="cards">
+    <div class="card"><div class="n">${DATA.nodes.length}</div><div class="l">Données recensées</div></div>
+    <div class="card"><div class="n" style="color:var(--strategic)">${strat}</div><div class="l">★ Données stratégiques</div></div>
+    <div class="card"><div class="n" style="color:var(--exploited)">${by("exploited")}</div><div class="l">🟢 Exploitées</div></div>
+    <div class="card"><div class="n" style="color:var(--under)">${by("under")}</div><div class="l">🟠 Sous-exploitées</div></div>
+    <div class="card"><div class="n" style="color:var(--unused)">${by("unused")}</div><div class="l">🔴 Non exploitées</div></div>
+    <div class="card"><div class="n" style="color:var(--qualify)">${by("qualify")}</div><div class="l">⚪ À qualifier</div></div>
+    <div class="card"><div class="n" style="color:var(--missing)">${by("missing")}</div><div class="l">🟣 Manquantes identifiées</div></div>
+    <div class="card"><div class="n">${rate}&nbsp;%</div><div class="l">Taux d'exploitation<br>(🟢+🟠) / (🟢+🟠+🔴) = ${by("exploited")}+${by("under")} / ${present}</div></div>
+    <div class="card"><div class="n">${DATA.edges.length}</div><div class="l">Relations recensées</div></div>
+  </div>
+  <h2>Répartition par famille</h2>
+  <table><tr><th>Famille</th><th>Nb</th></tr>${Object.entries(byFam).sort((a,b)=>b[1]-a[1]).map(([f,n])=>`<tr><td>${f}</td><td>${n}</td></tr>`).join("")}</table>
+  <h2>Répartition par source</h2>
+  <table><tr><th>Source</th><th>Nb</th></tr>${Object.entries(bySrc).sort((a,b)=>b[1]-a[1]).map(([f,n])=>`<tr><td>${f}</td><td>${n}</td></tr>`).join("")}</table>`;
+}
+
+/* ---------- init ---------- */
+$("#meta").innerHTML = `Analyse du ${DATA.meta.analysisDate}<br>Commit <code>${DATA.meta.commit.slice(0,10)}</code><br>${DATA.nodes.length} données · ${DATA.edges.length} relations`;
+buildFilters();
+render();
+</script>
+</body>
+</html>

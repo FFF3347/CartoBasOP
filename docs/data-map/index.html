@@ -1,0 +1,1893 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CartoBasOp — Cartographie du patrimoine de données</title>
+<style>
+  :root {
+    --bg:#0f172a; --panel:#1e293b; --panel2:#16202f; --border:#334155; --text:#e2e8f0;
+    --muted:#94a3b8; --accent:#38bdf8; --exploited:#22c55e; --under:#f59e0b; --unused:#ef4444;
+    --missing:#a855f7; --qualify:#9ca3af; --strategic:#facc15;
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:"Segoe UI",system-ui,sans-serif; background:var(--bg); color:var(--text); overflow:hidden; }
+  #app { display:flex; height:100vh; }
+  #sidebar { width:300px; min-width:300px; background:var(--panel); border-right:1px solid var(--border);
+             display:flex; flex-direction:column; overflow-y:auto; padding:12px; }
+  #sidebar h1 { font-size:16px; margin:0 0 4px; }
+  #sidebar .meta { font-size:11px; color:var(--muted); margin-bottom:10px; line-height:1.5; }
+  #sidebar h2 { font-size:12px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); margin:14px 0 6px; }
+  #sidebar input[type=search] { width:100%; padding:7px 9px; border-radius:6px; border:1px solid var(--border);
+             background:var(--panel2); color:var(--text); font-size:13px; }
+  .filter-group label { display:flex; align-items:center; gap:7px; font-size:12.5px; padding:3px 0; cursor:pointer; }
+  .dot { width:11px; height:11px; border-radius:50%; display:inline-block; flex:none; }
+  .star { color:var(--strategic); }
+  #toolbar { display:flex; flex-wrap:wrap; gap:6px; margin-top:10px; }
+  button { background:var(--panel2); color:var(--text); border:1px solid var(--border); border-radius:6px;
+           padding:6px 10px; font-size:12px; cursor:pointer; }
+  button:hover { border-color:var(--accent); }
+  button.active { background:var(--accent); color:#082f49; border-color:var(--accent); }
+  #legend { font-size:12px; line-height:1.9; background:var(--panel2); border:1px solid var(--border);
+            border-radius:8px; padding:8px 10px; margin-top:12px; }
+  #legend .dot { margin-right:6px; }
+  #detail { margin-top:12px; background:var(--panel2); border:1px solid var(--border); border-radius:8px;
+            padding:10px; font-size:12.5px; display:none; }
+  #detail h3 { margin:0 0 6px; font-size:13.5px; }
+  #detail .kv { display:grid; grid-template-columns:110px 1fr; gap:3px 8px; margin-top:6px; }
+  #detail .kv b { color:var(--muted); font-weight:600; }
+  #detail .close { float:right; }
+  #main { flex:1; position:relative; }
+  #viewport { position:absolute; inset:0; cursor:grab; }
+  #viewport.panning { cursor:grabbing; }
+  #tooltip { position:absolute; pointer-events:none; background:#0b1220ee; border:1px solid var(--border);
+             border-radius:6px; padding:5px 9px; font-size:12px; display:none; z-index:30; max-width:280px; }
+  #viewbar { position:absolute; top:10px; left:10px; z-index:20; display:flex; gap:6px; flex-wrap:wrap; }
+  #dash { position:absolute; inset:0; background:var(--bg); z-index:15; display:none; overflow-y:auto; padding:20px; }
+  #dash .cards { display:grid; grid-template-columns:repeat(auto-fill,minmax(170px,1fr)); gap:10px; margin:14px 0; }
+  #dash .card { background:var(--panel); border:1px solid var(--border); border-radius:10px; padding:12px; }
+  #dash .card .n { font-size:26px; font-weight:700; }
+  #dash .card .l { font-size:12px; color:var(--muted); margin-top:2px; }
+  #dash table { border-collapse:collapse; font-size:12.5px; margin:8px 0 20px; }
+  #dash th,#dash td { border:1px solid var(--border); padding:5px 10px; text-align:left; }
+  #dash th { background:var(--panel); }
+  #dash h2 { font-size:15px; margin:18px 0 4px; }
+  #dash .note { font-size:11.5px; color:var(--muted); }
+  svg text { font-family:"Segoe UI",system-ui,sans-serif; }
+  .node circle { cursor:pointer; stroke:#0f172a; stroke-width:1.5; }
+  .node text { font-size:11.5px; fill:var(--text); pointer-events:none; }
+  .node.strategic text { font-weight:700; }
+  .edge { fill:none; stroke:#475569; stroke-width:1.2; opacity:.75; }
+  .edge.highlight { stroke:var(--accent); stroke-width:2.2; opacity:1; }
+  .edge-label { font-size:9.5px; fill:var(--muted); }
+  .collapse-btn { cursor:pointer; }
+  @media (max-width:900px){ #sidebar{ width:240px; min-width:240px; } }
+</style>
+</head>
+<body>
+<div id="app">
+  <aside id="sidebar">
+    <h1>🗺️ CartoBasOp — Data Map</h1>
+    <div class="meta" id="meta"></div>
+
+    <h2>Recherche</h2>
+    <input type="search" id="search" placeholder="Mot-clé (nom, fichier, champ)…">
+
+    <h2>Niveau d'exploitation</h2>
+    <div class="filter-group" id="f-expl"></div>
+
+    <h2>Source</h2>
+    <div class="filter-group" id="f-source"></div>
+
+    <h2>Options</h2>
+    <div class="filter-group">
+      <label><input type="checkbox" id="f-strategic"> ★ Données stratégiques uniquement</label>
+      <label><input type="checkbox" id="f-edges" checked> Afficher les relations</label>
+    </div>
+
+    <div id="toolbar">
+      <button id="b-zoom-in">＋</button>
+      <button id="b-zoom-out">－</button>
+      <button id="b-reset">Recentrer</button>
+      <button id="b-collapse">Tout replier</button>
+      <button id="b-expand">Tout déplier</button>
+      <button id="b-isolate">Isoler la famille sélectionnée</button>
+      <button id="b-svg">Export SVG</button>
+      <button id="b-png">Export PNG</button>
+      <button id="b-full">Plein écran</button>
+      <button id="b-dash">📊 Tableau de bord</button>
+    </div>
+
+    <h2>Légende</h2>
+    <div id="legend"></div>
+
+    <div id="detail"></div>
+  </aside>
+  <main id="main">
+    <div id="viewport"><svg id="svg" width="100%" height="100%"></svg></div>
+    <div id="viewbar"></div>
+    <div id="tooltip"></div>
+    <div id="dash"></div>
+  </main>
+</div>
+<script>
+"use strict";
+const DATA = ({
+ "meta": {
+  "project": "CartoBasOp (FFF3347/CartoBasOP)",
+  "analysisDate": "2026-12-16",
+  "commit": "7a0e0e772dc8851dc59d1106cb0b07acefbe3119",
+  "branch": "vibe/data-map-93f86a",
+  "granularity": "élément de donnée = fichier, champ/colonne, structure dérivée, config ou service référencé dans nodes[]",
+  "countingRule": "un node = un élément de donnée ; les compteurs du tableau de bord sont calculés sur nodes[] uniquement (edges exclues)",
+  "categories": {
+   "exploited": {
+    "color": "#22c55e",
+    "label": "🟢 Exploitée"
+   },
+   "under": {
+    "color": "#f59e0b",
+    "label": "🟠 Sous-exploitée"
+   },
+   "unused": {
+    "color": "#ef4444",
+    "label": "🔴 Non exploitée"
+   },
+   "missing": {
+    "color": "#a855f7",
+    "label": "🟣 Manquante"
+   },
+   "qualify": {
+    "color": "#9ca3af",
+    "label": "⚪ À qualifier"
+   }
+  }
+ },
+ "nodes": [
+  {
+   "id": "geo.communes-40",
+   "label": "Communes GeoJSON embarqué — dept 40",
+   "family": "geo.communes",
+   "type": "dataset",
+   "exploitation": "exploited",
+   "strategic": true,
+   "source": "embarqué (dépôt)",
+   "location": "archive/multi-fichiers/data/communes-40.geojson",
+   "format": "GeoJSON FeatureCollection (327 communes)",
+   "description": "Fond de carte hors-ligne de secours pour le Landes, parsé à la demande dans le standalone.",
+   "consumers": "fetchDepartmentGeoJSONWithFallback (state.js)",
+   "quality": "Volumineux (~1,1 Mo) mais validé par tests (geo-index, geojson-invalidation)",
+   "sensitivity": "none",
+   "opportunities": ""
+  },
+  {
+   "id": "geo.communes-64",
+   "label": "Communes GeoJSON embarqué — dept 64",
+   "family": "geo.communes",
+   "type": "dataset",
+   "exploitation": "exploited",
+   "strategic": true,
+   "source": "embarqué (dépôt)",
+   "location": "archive/multi-fichiers/data/communes-64.geojson",
+   "format": "GeoJSON FeatureCollection (~1,9 Mo)",
+   "description": "Fond de carte hors-ligne de secours pour les Pyrénées-Atlantiques.",
+   "consumers": "fetchDepartmentGeoJSONWithFallback (state.js)",
+   "quality": "idem",
+   "sensitivity": "none",
+   "opportunities": ""
+  },
+  {
+   "id": "geo.communes-65",
+   "label": "Communes GeoJSON embarqué — dept 65",
+   "family": "geo.communes",
+   "type": "dataset",
+   "exploitation": "exploited",
+   "strategic": true,
+   "source": "embarqué (dépôt)",
+   "location": "archive/multi-fichiers/data/communes-65.geojson",
+   "format": "GeoJSON FeatureCollection (~1,3 Mo)",
+   "description": "Fond de carte hors-ligne de secours pour les Hautes-Pyrénées.",
+   "consumers": "fetchDepartmentGeoJSONWithFallback (state.js)",
+   "quality": "idem",
+   "sensitivity": "none",
+   "opportunities": ""
+  },
+  {
+   "id": "geo.api-gouv",
+   "label": "API geo.api.gouv.fr — communes par département",
+   "family": "geo.communes",
+   "type": "external",
+   "exploitation": "exploited",
+   "strategic": true,
+   "source": "externe (API HTTP)",
+   "location": "https://geo.api.gouv.fr/departements/{dept}/communes?format=geojson&geometry=contour",
+   "format": "JSON GeoJSON (HTTPS)",
+   "description": "Source géographique principale (live) pour tout département, contour communal.",
+   "consumers": "state.js:768 fetchDepartmentGeoJSONWithFallback",
+   "quality": "Dépendance externe ; repli sur GeoJSON embarqué si échec",
+   "sensitivity": "none",
+   "opportunities": ""
+  },
+  {
+   "id": "geo.import-geojson",
+   "label": "GeoJSON importé par l'utilisateur",
+   "family": "geo.communes",
+   "type": "dataset",
+   "exploitation": "exploited",
+   "strategic": false,
+   "source": "fichier local (navigateur)",
+   "location": "import via zone de dépôt (import-dialog.js)",
+   "format": "GeoJSON FeatureCollection",
+   "description": "Permet de charger un découpage communal personnalisé (ex. réseau interne).",
+   "consumers": "detectTypeFromGeoJSON / import-export.js",
+   "quality": "Validation de schéma faite (validateCommunesGeoJSON)",
+   "sensitivity": "none",
+   "opportunities": ""
+  },
+  {
+   "id": "geo.prop-nom",
+   "label": "Propriété « nom » (commune)",
+   "family": "geo.communes",
+   "type": "field",
+   "exploitation": "exploited",
+   "strategic": true,
+   "source": "embarqué / API / import",
+   "location": "properties.nom des GeoJSON",
+   "format": "texte",
+   "description": "Nom affiché, recherche de commune, règle du siège de BO (commune nommée comme la BO).",
+   "consumers": "sidebar.js (recherche), main.js computeLockedCommunes, pdf-export.js",
+   "quality": "",
+   "sensitivity": "none",
+   "opportunities": ""
+  },
+  {
+   "id": "geo.prop-insee",
+   "label": "Propriété « code » = code INSEE",
+   "family": "geo.communes",
+   "type": "field",
+   "exploitation": "exploited",
+   "strategic": true,
+   "source": "embarqué / API / import",
+   "location": "properties.code des GeoJSON",
+   "format": "texte 5 chiffres",
+   "description": "Clé de jointure universelle entre communes, chantiers, BO et incidents.",
+   "consumers": "getCommuneInsee (state.js), merges import-export.js",
+   "quality": "Clé stratégique : toute incohérence de format bloque les jointures",
+   "sensitivity": "none",
+   "opportunities": ""
+  },
+  {
+   "id": "geo.prop-dept",
+   "label": "Propriété « codeDepartement »",
+   "family": "geo.communes",
+   "type": "field",
+   "exploitation": "exploited",
+   "strategic": false,
+   "source": "embarqué / API",
+   "location": "properties.codeDepartement",
+   "format": "texte 2 chiffres",
+   "description": "Filtrage des communes par département choisi.",
+   "consumers": "state.js / main.js",
+   "quality": "",
+   "sensitivity": "none",
+   "opportunities": ""
+  },
+  {
+   "id": "geo.prop-population",
+   "label": "Propriété « population »",
+   "family": "geo.communes",
+   "type": "field",
+   "exploitation": "unused",
+   "strategic": false,
+   "source": "embarqué / API",
+   "location": "properties.population",
+   "format": "entier",
+   "description": "Présente dans le GeoJSON mais jamais exploitée fonctionnellement (listes d'exclusion uniquement).",
+   "consumers": "aucun",
+   "quality": "Potentiel : indicateurs par habitant (chantiers/hab, incidents/hab)",
+   "sensitivity": "none",
+   "opportunities": ""
+  },
+  {
+   "id": "geo.prop-siren",
+   "label": "Propriété « siren »",
+   "family": "geo.communes",
+   "type": "field",
+   "exploitation": "unused",
+   "strategic": false,
+   "source": "embarqué / API",
+   "location": "properties.siren",
+   "format": "texte 9 chiffres",
+   "description": "Présente, non exploitée.",
+   "consumers": "aucun",
+   "quality": "",
+   "sensitivity": "none",
+   "opportunities": ""
+  },
+  {
+   "id": "geo.prop-codeEpci",
+   "label": "Propriété « codeEpci »",
+   "family": "geo.communes",
+   "type": "field",
+   "exploitation": "unused",
+   "strategic": false,
+   "source": "embarqué / API",
+   "location": "properties.codeEpci",
+   "format": "texte",
+   "description": "Présente, non exploitée.",
+   "consumers": "aucun",
+   "quality": "Croisement EPCI possible avec le fichier BO (Libellé EPCI)",
+   "sensitivity": "none",
+   "opportunities": ""
+  },
+  {
+   "id": "geo.prop-codeRegion",
+   "label": "Propriété « codeRegion »",
+   "family": "geo.communes",
+   "type": "field",
+   "exploitation": "unused",
+   "strategic": false,
+   "source": "embarqué / API",
+   "location": "properties.codeRegion",
+   "format": "texte",
+   "description": "Présente, non exploitée.",
+   "consumers": "aucun",
+   "quality": "",
+   "sensitivity": "none",
+   "opportunities": ""
+  },
+  {
+   "id": "geo.prop-codesPostaux",
+   "label": "Propriété « codesPostaux »",
+   "family": "geo.communes",
+   "type": "field",
+   "exploitation": "unused",
+   "strategic": false,
+   "source": "embarqué / API",
+   "location": "properties.codesPostaux",
+   "format": "tableau de textes",
+   "description": "Présente, non exploitée.",
+   "consumers": "aucun",
+   "quality": "",
+   "sensitivity": "none",
+   "opportunities": ""
+  },
+  {
+   "id": "geo.geom-contour",
+   "label": "Géométrie contour des communes",
+   "family": "geo.communes",
+   "type": "field",
+   "exploitation": "exploited",
+   "strategic": true,
+   "source": "embarqué / API / import",
+   "location": "geometry des features",
+   "format": "Polygone GeoJSON",
+   "description": "Rendu carte, test point-dans-polygone, calcul de frontières partagées (adjacence).",
+   "consumers": "map.js, state.js (pointInPolygon, buildAdjacency)",
+   "quality": "Géométrie contour simplifiée (API) vs détaillée (embarquée) : risque de désynchronisation minime",
+   "sensitivity": "none",
+   "opportunities": ""
+  },
+  {
+   "id": "geo.derive-centroide",
+   "label": "Centroïde / bbox par commune",
+   "family": "geo.communes",
+   "type": "derived",
+   "exploitation": "exploited",
+   "strategic": false,
+   "source": "calculé",
+   "location": "geometryBBox / centre dans state.js, pdf-export.js",
+   "format": "[lon,lat]",
+   "description": "Ancrage des marqueurs, calcul des temps de trajet, étiquettes de BO.",
+   "consumers": "map.js, pdf-export.js, bo-spread.js",
+   "quality": "",
+   "sensitivity": "none",
+   "opportunities": ""
+  },
+  {
+   "id": "geo.derive-index",
+   "label": "Index géospatial des communes",
+   "family": "geo.communes",
+   "type": "derived",
+   "exploitation": "exploited",
+   "strategic": false,
+   "source": "calculé",
+   "location": "buildGeoSpatialIndex (state.js:113)",
+   "format": "structure mémoire (hash grille)",
+   "description": "Rattachement rapide point -> commune (incidents) et plus proche centroïde < seuil.",
+   "consumers": "matchIncidentToCommune, nearestCommuneCentroidWithin",
+   "quality": "Invalidé à chaque changement de GeoJSON (invalidateAfterGeoJSONChange)",
+   "sensitivity": "none",
+   "opportunities": ""
+  },
+  {
+   "id": "cols.fichier",
+   "label": "cols-fr.json — liste des cols de France",
+   "family": "geo.cols",
+   "type": "dataset",
+   "exploitation": "under",
+   "strategic": false,
+   "source": "embarqué (dépôt)",
+   "location": "archive/multi-fichiers/data/cols-fr.json",
+   "format": "JSON {proximite_km, cols:[{nom,lat,lon}], _meta}",
+   "description": "Détection des trajets inter-vallées (col < 5 km du segment commune↔siège).",
+   "consumers": "vallees.js",
+   "quality": "Liste curatée manuellement (82 cols) : risque d'obsolescence/incomplétude ; régénération Overpass documentée (COLS.md) mais non automatisée",
+   "sensitivity": "none",
+   "opportunities": ""
+  },
+  {
+   "id": "cols.meta",
+   "label": "Métadonnées cols (proximite_km, _meta)",
+   "family": "geo.cols",
+   "type": "config",
+   "exploitation": "exploited",
+   "strategic": false,
+   "source": "embarqué (dépôt)",
+   "location": "cols-fr.json (_meta, proximite_km)",
+   "format": "JSON",
+   "description": "Seuil de proximité col par défaut (5 km), provenance documentée.",
+   "consumers": "vallees.js proximityKm()",
+   "quality": "",
+   "sensitivity": "none",
+   "opportunities": ""
+  },
+  {
+   "id": "cols.derive-vallee",
+   "label": "Tag « vallée via col X » + pénalité",
+   "family": "geo.cols",
+   "type": "derived",
+   "exploitation": "exploited",
+   "strategic": false,
+   "source": "calculé",
+   "location": "AppState / propriétés de trajet (vallees.js)",
+   "format": "texte + minutes",
+   "description": "Tag appliqué aux trajets inter-vallées, pénalité +20 min (réglable) hors-ligne, tag sur temps OSRM.",
+   "consumers": "pdf-export.js, main.js (badge inter-vallées)",
+   "quality": "",
+   "sensitivity": "none",
+   "opportunities": ""
+  },
+  {
+   "id": "chant.fichier",
+   "label": "Fichier chantiers (XLSX/CSV importé)",
+   "family": "metier.chantiers",
+   "type": "dataset",
+   "exploitation": "exploited",
+   "strategic": true,
+   "source": "fichier local utilisateur (jamais committé)",
+   "location": "lu dans le navigateur (import-export.js)",
+   "format": "XLSX/CSV, en-têtes ou positionnel",
+   "description": "Données de travaux par commune et par année (source métier ETARESO-like).",
+   "consumers": "handleChantierFileImport",
+   "quality": "Aucune donnée métier dans le dépôt (volontaire, confidentialité)",
+   "sensitivity": "none",
+   "opportunities": ""
+  },
+  {
+   "id": "chant.insee",
+   "label": "Colonne INSEE (chantiers)",
+   "family": "metier.chantiers",
+   "type": "field",
+   "exploitation": "exploited",
+   "strategic": true,
+   "source": "fichier utilisateur",
+   "location": "colonne « INSEE » / « Code commune » / position A",
+   "format": "texte 5 chiffres",
+   "description": "Jointure chantiers -> communes.",
+   "consumers": "mergeChantiersIntoCommunes (getRowInsee)",
+   "quality": "Détection tolérante (casse/accents/espaces)",
+   "sensitivity": "none",
+   "opportunities": ""
+  },
+  {
+   "id": "chant.annees",
+   "label": "Colonnes par année (valeurs chantiers)",
+   "family": "metier.chantiers",
+   "type": "field",
+   "exploitation": "exploited",
+   "strategic": true,
+   "source": "fichier utilisateur",
+   "location": "colonnes « Année N » ou en-têtes année",
+   "format": "numérique",
+   "description": "Indicateur courant (currentMetric), colonnes de dérive 2024/2026 projeté, graphiques.",
+   "consumers": "getChantierMetricColumns, pickDefaultMetricColumn, sidebar.js",
+   "quality": "Nommage libre : détection par regex année ; colonne « Moyenne » exclue des indicateurs",
+   "sensitivity": "none",
+   "opportunities": ""
+  },
+  {
+   "id": "chant.moyenne",
+   "label": "Colonne « Moyenne »",
+   "family": "metier.chantiers",
+   "type": "field",
+   "exploitation": "under",
+   "strategic": false,
+   "source": "fichier utilisateur",
+   "location": "dernière colonne si = moyenne des autres",
+   "format": "numérique",
+   "description": "Détectée automatiquement mais masquée par défaut (filtres, graphiques, indicateur).",
+   "consumers": "isMoyenneColumn",
+   "quality": "Potentiel : indicateur synthétique par défaut",
+   "sensitivity": "none",
+   "opportunities": ""
+  },
+  {
+   "id": "chant.derive-2024",
+   "label": "Champ dérivé travaux2024",
+   "family": "metier.chantiers",
+   "type": "derived",
+   "exploitation": "exploited",
+   "strategic": false,
+   "source": "calculé",
+   "location": "properties.travaux2024",
+   "format": "numérique",
+   "description": "Colonne historique de dérive (défaut : toute colonne « 2024 »).",
+   "consumers": "bo-propose.js calculateDrift, analysis-panel.js",
+   "quality": "",
+   "sensitivity": "none",
+   "opportunities": ""
+  },
+  {
+   "id": "chant.derive-2026",
+   "label": "Champ dérivé travaux2026Projete",
+   "family": "metier.chantiers",
+   "type": "derived",
+   "exploitation": "exploited",
+   "strategic": false,
+   "source": "calculé",
+   "location": "properties.travaux2026Projete",
+   "format": "numérique",
+   "description": "Colonne projetée de dérive (défaut : « 2026 » / « projeté »).",
+   "consumers": "bo-propose.js calculateDrift",
+   "quality": "",
+   "sensitivity": "none",
+   "opportunities": ""
+  },
+  {
+   "id": "chant.derive-metric",
+   "label": "Indicateur courant (currentMetric) + colonnes de dérive",
+   "family": "metier.chantiers",
+   "type": "derived",
+   "exploitation": "exploited",
+   "strategic": false,
+   "source": "calculé + choix utilisateur persisté",
+   "location": "AppState.currentMetric / driftColumns",
+   "format": "texte (nom de colonne)",
+   "description": "Sélecteurs d'indicateur et de dérive, persistés en session.",
+   "consumers": "main.js refreshMetricSelect/refreshDriftColumnSelects",
+   "quality": "Choix persisté uniquement en session (sessionStorage)",
+   "sensitivity": "none",
+   "opportunities": ""
+  },
+  {
+   "id": "bo.fichier",
+   "label": "Fichier Bases Opérationnelles (XLSX/CSV importé)",
+   "family": "metier.bo",
+   "type": "dataset",
+   "exploitation": "exploited",
+   "strategic": true,
+   "source": "fichier local utilisateur (jamais committé)",
+   "location": "lu dans le navigateur (import-export.js)",
+   "format": "XLSX/CSV, en-têtes ou positionnel 9 colonnes",
+   "description": "Périmètre communal de chaque BO (« Frontières AI BO »), AI, effectifs.",
+   "consumers": "handleBOFileImport / importBasesOperationnelles",
+   "quality": "Format positionnel fragile (9 colonnes fixes) si le fichier évolue",
+   "sensitivity": "none",
+   "opportunities": ""
+  },
+  {
+   "id": "bo.departement",
+   "label": "Colonne « Département »",
+   "family": "metier.bo",
+   "type": "field",
+   "exploitation": "exploited",
+   "strategic": false,
+   "source": "fichier utilisateur",
+   "location": "colonne A / « Département »",
+   "format": "texte 2 chiffres",
+   "description": "Filtre des lignes BO au département étudié.",
+   "consumers": "deptFilter() (import-export.js)",
+   "quality": "",
+   "sensitivity": "none",
+   "opportunities": ""
+  },
+  {
+   "id": "bo.insee",
+   "label": "Colonne « INSEE » (BO)",
+   "family": "metier.bo",
+   "type": "field",
+   "exploitation": "exploited",
+   "strategic": true,
+   "source": "fichier utilisateur",
+   "location": "colonne B / « INSEE »",
+   "format": "texte 5 chiffres",
+   "description": "Jointure BO -> communes (attribution du périmètre).",
+   "consumers": "mergeBOsIntoCommunes",
+   "quality": "",
+   "sensitivity": "none",
+   "opportunities": ""
+  },
+  {
+   "id": "bo.commune",
+   "label": "Colonne « Commune »",
+   "family": "metier.bo",
+   "type": "field",
+   "exploitation": "exploited",
+   "strategic": false,
+   "source": "fichier utilisateur",
+   "location": "colonne C",
+   "format": "texte",
+   "description": "Libellé de la commune (affichage, recherche).",
+   "consumers": "sidebar.js renderCommuneDetail",
+   "quality": "",
+   "sensitivity": "none",
+   "opportunities": ""
+  },
+  {
+   "id": "bo.concession",
+   "label": "Colonne « Libellé Concession »",
+   "family": "metier.bo",
+   "type": "field",
+   "exploitation": "qualify",
+   "strategic": false,
+   "source": "fichier utilisateur",
+   "location": "colonne D",
+   "format": "texte",
+   "description": "Lue mais aucun usage fonctionnel identifié dans le code.",
+   "consumers": "aucun",
+   "quality": "À qualifier : affichage possible dans le détail commune",
+   "sensitivity": "none",
+   "opportunities": ""
+  },
+  {
+   "id": "bo.ai",
+   "label": "Colonne « Agence Intervention » (AI)",
+   "family": "metier.bo",
+   "type": "field",
+   "exploitation": "exploited",
+   "strategic": false,
+   "source": "fichier utilisateur",
+   "location": "colonne E / « Agence » / « AI »",
+   "format": "texte",
+   "description": "Regroupement par AI dans le PDF, modes de proposition « sameAgency ».",
+   "consumers": "getBOAgencies, pdf-export.js",
+   "quality": "Facultative : BO sans AI -> « — »",
+   "sensitivity": "none",
+   "opportunities": ""
+  },
+  {
+   "id": "bo.nom",
+   "label": "Colonne « Base Opérationnelle » (BO)",
+   "family": "metier.bo",
+   "type": "field",
+   "exploitation": "exploited",
+   "strategic": true,
+   "source": "fichier utilisateur",
+   "location": "colonne F",
+   "format": "texte",
+   "description": "Identifiant métier de la BO ; cœur du reventilation.",
+   "consumers": "rebuildBOListFromData, mergeBOsIntoCommunes, bo-propose.js",
+   "quality": "Clé stratégique ; normalisation (normalizeBOName)",
+   "sensitivity": "none",
+   "opportunities": ""
+  },
+  {
+   "id": "bo.couleur",
+   "label": "Colonne « Couleur » du fichier BO",
+   "family": "metier.bo",
+   "type": "field",
+   "exploitation": "qualify",
+   "strategic": false,
+   "source": "fichier utilisateur",
+   "location": "colonne G",
+   "format": "texte (code couleur)",
+   "description": "Lue à l'import ; l'app utilise surtout sa palette interne BO_PALETTE.",
+   "consumers": "boColors (palette interne)",
+   "quality": "À qualifier : ignorer la couleur fichier ou l'appliquer ?",
+   "sensitivity": "none",
+   "opportunities": ""
+  },
+  {
+   "id": "bo.epci",
+   "label": "Colonne « Libellé EPCI »",
+   "family": "metier.bo",
+   "type": "field",
+   "exploitation": "unused",
+   "strategic": false,
+   "source": "fichier utilisateur",
+   "location": "colonne H",
+   "format": "texte",
+   "description": "Lue (mapping positionnel) mais jamais exploitée.",
+   "consumers": "aucun",
+   "quality": "Croisement possible avec codeEpci des communes",
+   "sensitivity": "none",
+   "opportunities": ""
+  },
+  {
+   "id": "bo.uu",
+   "label": "Colonne « Libellé Unité Urbaine »",
+   "family": "metier.bo",
+   "type": "field",
+   "exploitation": "unused",
+   "strategic": false,
+   "source": "fichier utilisateur",
+   "location": "colonne I",
+   "format": "texte",
+   "description": "Idem : non exploitée.",
+   "consumers": "aucun",
+   "quality": "",
+   "sensitivity": "none",
+   "opportunities": ""
+  },
+  {
+   "id": "bo.effectifs",
+   "label": "Onglet EFFECTIFS / colonne « Eff. »",
+   "family": "metier.bo",
+   "type": "field",
+   "exploitation": "exploited",
+   "strategic": false,
+   "source": "fichier utilisateur (2e feuille)",
+   "location": "AppState.boStaff",
+   "format": "nombre par BO",
+   "description": "Ratios Ch./agent et Inc./agent avant/après dans le PDF.",
+   "consumers": "getBOEffectif (state.js), pdf-export.js",
+   "quality": "Facultatif ; absent -> ratios non calculés",
+   "sensitivity": "none",
+   "opportunities": ""
+  },
+  {
+   "id": "bo.derive-liste",
+   "label": "Listes dérivées : boList, boColors, visibleBOs",
+   "family": "metier.bo",
+   "type": "derived",
+   "exploitation": "exploited",
+   "strategic": true,
+   "source": "calculé",
+   "location": "AppState.boList/boColors/visibleBOs",
+   "format": "listes",
+   "description": "Jeu de BO actifs, couleurs, visibilité (filtres carte/légende).",
+   "consumers": "rebuildBOListFromData, sidebar.js, map.js",
+   "quality": "",
+   "sensitivity": "none",
+   "opportunities": ""
+  },
+  {
+   "id": "bo.derive-assign",
+   "label": "Affectation BO par commune : bo / originalBO",
+   "family": "metier.bo",
+   "type": "derived",
+   "exploitation": "exploited",
+   "strategic": true,
+   "source": "calculé",
+   "location": "properties.bo, properties.originalBO",
+   "format": "texte",
+   "description": "Avant/après reventilation ; base des exports et du PDF.",
+   "consumers": "mergeBOsIntoCommunes, updateCommuneBO, bo-propose.js",
+   "quality": "originalBO = source de vérité « avant »",
+   "sensitivity": "none",
+   "opportunities": ""
+  },
+  {
+   "id": "inc.fichier",
+   "label": "Fichier incidents HTA (XLSX/CSV importé)",
+   "family": "metier.incidents",
+   "type": "dataset",
+   "exploitation": "exploited",
+   "strategic": true,
+   "source": "fichier local utilisateur (jamais committé)",
+   "location": "lu dans le navigateur (import-export.js)",
+   "format": "XLSX/CSV (préambule toléré)",
+   "description": "Incidents HTA géolocalisés, multi-années.",
+   "consumers": "handleIncidentFileImport",
+   "quality": "Coordonnées en Lambert-93 (EPSG:27572) attendues",
+   "sensitivity": "none",
+   "opportunities": ""
+  },
+  {
+   "id": "inc.xy",
+   "label": "Colonnes « Longitude X » / « Latitude Y »",
+   "family": "metier.incidents",
+   "type": "field",
+   "exploitation": "exploited",
+   "strategic": true,
+   "source": "fichier utilisateur",
+   "location": "colonnes normalisées « Longitude X »/« Latitude Y »",
+   "format": "numérique (m, Lambert-93)",
+   "description": "Géolocalisation de l'incident ; conversion proj4 vers WGS84 puis rattachement commune.",
+   "consumers": "mergeIncidentsIntoCommunes, lambertToWgs84",
+   "quality": "Valeurs 0 ou non numériques ignorées silencieusement",
+   "sensitivity": "none",
+   "opportunities": ""
+  },
+  {
+   "id": "inc.date",
+   "label": "Colonne « Date-heure »",
+   "family": "metier.incidents",
+   "type": "field",
+   "exploitation": "exploited",
+   "strategic": true,
+   "source": "fichier utilisateur",
+   "location": "colonne « Date-heure »",
+   "format": "date/texte/numéro série Excel",
+   "description": "Année de l'incident (agrégation par année, filtres, couleurs).",
+   "consumers": "incident-years.js getYear",
+   "quality": "Parsing multi-formats (Date, série Excel, JJ/MM/AAAA, AAAA-MM-JJ)",
+   "sensitivity": "none",
+   "opportunities": ""
+  },
+  {
+   "id": "inc.bie",
+   "label": "Colonne « Numéro BIE »",
+   "family": "metier.incidents",
+   "type": "field",
+   "exploitation": "exploited",
+   "strategic": false,
+   "source": "fichier utilisateur",
+   "location": "colonne « Numéro BIE »",
+   "format": "texte",
+   "description": "Identifiant incident, conservé dans la ligne compacte.",
+   "consumers": "compactIncidentRow",
+   "quality": "Non exploité au-delà du stockage (pas de dédoublonnage par BIE)",
+   "sensitivity": "none",
+   "opportunities": ""
+  },
+  {
+   "id": "inc.depart",
+   "label": "Colonne « Départ HTA »",
+   "family": "metier.incidents",
+   "type": "field",
+   "exploitation": "exploited",
+   "strategic": false,
+   "source": "fichier utilisateur",
+   "location": "colonne « Départ HTA »",
+   "format": "texte",
+   "description": "Départ HTA concerné, conservé.",
+   "consumers": "compactIncidentRow",
+   "quality": "🟠 sous-exploité : pas de regroupement/filtre par départ HTA",
+   "sensitivity": "none",
+   "opportunities": ""
+  },
+  {
+   "id": "inc.regime",
+   "label": "Colonne « Régime d'incident »",
+   "family": "metier.incidents",
+   "type": "field",
+   "exploitation": "exploited",
+   "strategic": false,
+   "source": "fichier utilisateur",
+   "location": "colonne « Régime d'incident »",
+   "format": "texte",
+   "description": "Type de régime, conservé.",
+   "consumers": "compactIncidentRow",
+   "quality": "🟠 sous-exploité : pas de filtre/analyse par régime",
+   "sensitivity": "none",
+   "opportunities": ""
+  },
+  {
+   "id": "inc.siege",
+   "label": "Colonne « Siège »",
+   "family": "metier.incidents",
+   "type": "field",
+   "exploitation": "exploited",
+   "strategic": false,
+   "source": "fichier utilisateur",
+   "location": "colonne « Siège »",
+   "format": "texte",
+   "description": "Siège concerné, conservé.",
+   "consumers": "compactIncidentRow",
+   "quality": "🟠 sous-exploité",
+   "sensitivity": "none",
+   "opportunities": ""
+  },
+  {
+   "id": "inc.cause",
+   "label": "Colonne « Cause »",
+   "family": "metier.incidents",
+   "type": "field",
+   "exploitation": "exploited",
+   "strategic": false,
+   "source": "fichier utilisateur",
+   "location": "colonne « Cause »",
+   "format": "texte",
+   "description": "Cause de l'incident, conservée.",
+   "consumers": "compactIncidentRow",
+   "quality": "🟠 sous-exploité : pas d'analyse des causes (Pareto)",
+   "sensitivity": "none",
+   "opportunities": ""
+  },
+  {
+   "id": "inc.clients",
+   "label": "Colonne « Nb clients coupés au déclenchement »",
+   "family": "metier.incidents",
+   "type": "field",
+   "exploitation": "under",
+   "strategic": false,
+   "source": "fichier utilisateur",
+   "location": "colonne « Nb clients coupés… »",
+   "format": "entier",
+   "description": "Volume d'impact, conservé mais non agrégé ni pondéré.",
+   "consumers": "compactIncidentRow",
+   "quality": "Potentiel : pondérer les incidents par clients coupés dans « Proposer »",
+   "sensitivity": "none",
+   "opportunities": ""
+  },
+  {
+   "id": "inc.autres-cols",
+   "label": "Autres colonnes du fichier source",
+   "family": "metier.incidents",
+   "type": "field",
+   "exploitation": "unused",
+   "strategic": false,
+   "source": "fichier utilisateur",
+   "location": "lignes brutes incidentData",
+   "format": "divers",
+   "description": "Non retenues par compactIncidentRow (seules 9 colonnes conservées).",
+   "consumers": "aucun",
+   "quality": "Colonnes perdues à l'export ; stockage brut conservé en session",
+   "sensitivity": "none",
+   "opportunities": ""
+  },
+  {
+   "id": "inc.derive-accidents",
+   "label": "Compteur d'incidents par année et par commune (accidents{annee})",
+   "family": "metier.incidents",
+   "type": "derived",
+   "exploitation": "exploited",
+   "strategic": true,
+   "source": "calculé",
+   "location": "properties.accidents des communes",
+   "format": "objet annee->entier",
+   "description": "Cœur de l'affichage carte, des stats et du poids « incidents » de Proposer.",
+   "consumers": "mergeIncidentsIntoCommunes, incident-years.js, bo-propose.js",
+   "quality": "Rattachement périmètre d'abord, proximité < 2 km sinon ; non rattachés exclus",
+   "sensitivity": "none",
+   "opportunities": ""
+  },
+  {
+   "id": "inc.derive-match-counts",
+   "label": "Compteurs de rattachement (matchedIncidentsCount, matchedProximityCount)",
+   "family": "metier.incidents",
+   "type": "derived",
+   "exploitation": "exploited",
+   "strategic": false,
+   "source": "calculé",
+   "location": "AppState.matchedIncidentsCount / matchedProximityCount",
+   "format": "entiers",
+   "description": "Badge de qualité du rattachement affiché à l'utilisateur.",
+   "consumers": "main.js refreshImportStatusBadges",
+   "quality": "",
+   "sensitivity": "none",
+   "opportunities": ""
+  },
+  {
+   "id": "osm.live",
+   "label": "Réseau électrique OSM en live (Overpass, 5 miroirs)",
+   "family": "metier.reseau-osm",
+   "type": "external",
+   "exploitation": "under",
+   "strategic": false,
+   "source": "externe (Overpass API)",
+   "location": "https://overpass-api.de/api/interpreter + 4 miroirs",
+   "format": "JSON Overpass",
+   "description": "Couches HTB/HTA/BT/postes sur la carte (optionnel).",
+   "consumers": "osm-power.js buildQuery/fetch",
+   "quality": "🟠 dépendance externe fragile (rate limits) ; miroirs automatiques + import fichier local en repli",
+   "sensitivity": "none",
+   "opportunities": ""
+  },
+  {
+   "id": "osm.local",
+   "label": "Fichier local réseau (export Overpass JSON / GeoJSON)",
+   "family": "metier.reseau-osm",
+   "type": "dataset",
+   "exploitation": "exploited",
+   "strategic": false,
+   "source": "fichier local utilisateur",
+   "location": "AppState.osmPowerLocal (mémoire session)",
+   "format": "JSON/GeoJSON",
+   "description": "Mode hors-ligne pour le réseau électrique.",
+   "consumers": "osm-power.js parseLocalPowerFile",
+   "quality": "Session uniquement : perdu à la fermeture de l'onglet",
+   "sensitivity": "none",
+   "opportunities": ""
+  },
+  {
+   "id": "osm.derive-couches",
+   "label": "Couches dérivées HTB/HTA/BT/tension inconnue/postes",
+   "family": "metier.reseau-osm",
+   "type": "derived",
+   "exploitation": "exploited",
+   "strategic": false,
+   "source": "calculé",
+   "location": "couches Leaflet (osm-power.js)",
+   "format": "features internes",
+   "description": "Affichage carte et légende.",
+   "consumers": "map.js",
+   "quality": "Voltage parsé depuis les tags OSM (parseVoltage)",
+   "sensitivity": "none",
+   "opportunities": ""
+  },
+  {
+   "id": "state.session-light",
+   "label": "Préférences légères (sessionStorage, LIGHT_KEYS)",
+   "family": "applicatif.etat",
+   "type": "dataset",
+   "exploitation": "exploited",
+   "strategic": false,
+   "source": "navigateur (sessionStorage)",
+   "location": "clé cartobasop:<dept>",
+   "format": "JSON",
+   "description": "Persistance des filtres, métrique, couleurs, réglages vallée, moves entre rechargements d'onglet.",
+   "consumers": "storage.js saveStateToSession/restoreStateFromSession",
+   "quality": "Perdu à la fermeture de l'onglet (session)",
+   "sensitivity": "none",
+   "opportunities": ""
+  },
+  {
+   "id": "state.idb-heavy",
+   "label": "Données lourdes (IndexedDB « cartobasop », stores state/state_backup)",
+   "family": "applicatif.etat",
+   "type": "dataset",
+   "exploitation": "exploited",
+   "strategic": false,
+   "source": "navigateur (IndexedDB)",
+   "location": "DB cartobasop v1",
+   "format": "JSON (BLOB)",
+   "description": "Persistance des 4 jeux de données (communes, chantiers, BO, incidents) + sauvegarde.",
+   "consumers": "storage.js idbPut/idbGet",
+   "quality": "Persiste au-delà de la session ; migration rétrocompatible gérée ; aucune donnée ne quitte la machine",
+   "sensitivity": "none",
+   "opportunities": ""
+  },
+  {
+   "id": "state.moves",
+   "label": "Mouvements de communes (moves, proposalMoves, enclaves, adjacency)",
+   "family": "applicatif.etat",
+   "type": "derived",
+   "exploitation": "exploited",
+   "strategic": true,
+   "source": "calculé + utilisateur",
+   "location": "AppState.moves / proposalMoves / proposalEnclaves / proposalAdjacency",
+   "format": "objets",
+   "description": "Scénario de reventilation avant/après, base des exports.",
+   "consumers": "bo-propose.js runBalance, main.js updateCommuneBO",
+   "quality": "",
+   "sensitivity": "none",
+   "opportunities": ""
+  },
+  {
+   "id": "state.drive-cache",
+   "label": "Cache des temps de trajet (driveTimeCache)",
+   "family": "applicatif.etat",
+   "type": "derived",
+   "exploitation": "exploited",
+   "strategic": false,
+   "source": "calculé",
+   "location": "driveTimeCache (state.js)",
+   "format": "map clé->minutes",
+   "description": "Évite les appels OSRM répétés.",
+   "consumers": "osrmDriveMinutes",
+   "quality": "Cache session uniquement",
+   "sensitivity": "none",
+   "opportunities": ""
+  },
+  {
+   "id": "state.home-dept",
+   "label": "Département choisi (page d'accueil)",
+   "family": "applicatif.etat",
+   "type": "config",
+   "exploitation": "exploited",
+   "strategic": false,
+   "source": "navigateur (sessionStorage selectedDeptCode)",
+   "location": "sessionStorage",
+   "format": "texte",
+   "description": "Pré-sélection du département à l'ouverture de la carte.",
+   "consumers": "home.js selectDepartmentAndNavigate",
+   "quality": "",
+   "sensitivity": "none",
+   "opportunities": ""
+  },
+  {
+   "id": "cfg.defaults",
+   "label": "Constantes métier codées en dur (DEFAULT_BO, BO_PALETTE, DEFAULT_RANGES_CHANTIER, seuils)",
+   "family": "applicatif.config",
+   "type": "config",
+   "exploitation": "under",
+   "strategic": false,
+   "source": "code source",
+   "location": "state.js / bo-propose.js / import-export.js",
+   "format": "littéraux JS",
+   "description": "BO par défaut « Hors périmètre BO », palettes, seuils d'adjacence (5e-4°), proximité incident (2 km), pénalité col (20 min)...",
+   "consumers": "partout",
+   "quality": "🟠 partiellement réglables en UI (pénalité/proximité col) ; le reste codé en dur",
+   "sensitivity": "none",
+   "opportunities": ""
+  },
+  {
+   "id": "cfg.tuiles",
+   "label": "URLs des 6 fonds de carte (tuiles)",
+   "family": "applicatif.config",
+   "type": "config",
+   "exploitation": "exploited",
+   "strategic": false,
+   "source": "externe (serveurs de tuiles)",
+   "location": "map.js (ArcGIS x4, opentopomap)",
+   "format": "URL tuiles",
+   "description": "Fonds plan/sombre/topo/hillshade/satellite/sans fond.",
+   "consumers": "map.js basemaps",
+   "quality": "Dépendance externe ; mode « sans fond » hors-ligne",
+   "sensitivity": "none",
+   "opportunities": ""
+  },
+  {
+   "id": "cfg.cdn",
+   "label": "Librairies CDN inlinées au build (Leaflet, SheetJS, proj4, jsPDF…)",
+   "family": "applicatif.config",
+   "type": "config",
+   "exploitation": "exploited",
+   "strategic": false,
+   "source": "CDN téléchargés puis inlinés (cache .build-cache)",
+   "location": "build-standalone.js",
+   "format": "JS/CSS inlinés",
+   "description": "Le standalone est autonome ; le build échoue si un CDN est injoignable (sauf --allow-external).",
+   "consumers": "build-standalone.js",
+   "quality": "CI vérifie que le standalone est à jour (--check)",
+   "sensitivity": "none",
+   "opportunities": ""
+  },
+  {
+   "id": "exp.csv",
+   "label": "Export CSV des communes déplacées",
+   "family": "restitutions.exports",
+   "type": "derived",
+   "exploitation": "exploited",
+   "strategic": false,
+   "source": "calculé",
+   "location": "exportMovedCommunesCSV (import-export.js)",
+   "format": "CSV",
+   "description": "Restitution du scénario de reventilation.",
+   "consumers": "bouton Enregistrer",
+   "quality": "",
+   "sensitivity": "none",
+   "opportunities": ""
+  },
+  {
+   "id": "exp.excel",
+   "label": "Export Excel des nouveaux périmètres BO",
+   "family": "restitutions.exports",
+   "type": "derived",
+   "exploitation": "exploited",
+   "strategic": false,
+   "source": "calculé",
+   "location": "exportNewBOsExcel (import-export.js)",
+   "format": "XLSX",
+   "description": "Restitution par BO après reventilation.",
+   "consumers": "bouton Enregistrer",
+   "quality": "",
+   "sensitivity": "none",
+   "opportunities": ""
+  },
+  {
+   "id": "exp.pdf",
+   "label": "Dossier PDF (histogrammes, tableaux avant/après, délais, vallées, cartes)",
+   "family": "restitutions.exports",
+   "type": "derived",
+   "exploitation": "exploited",
+   "strategic": true,
+   "source": "calculé",
+   "location": "pdf-export.js computeDossierData/exportDossier",
+   "format": "PDF",
+   "description": "Restitution synthétique complète pour décideurs.",
+   "consumers": "bandeau « Enregistrer »",
+   "quality": "Consomme métriques, incidents, AI, effectifs, temps de trajet, tags vallées",
+   "sensitivity": "none",
+   "opportunities": ""
+  },
+  {
+   "id": "ext.osrm",
+   "label": "OSRM public (router.project-osrm.org)",
+   "family": "externes.services",
+   "type": "external",
+   "exploitation": "under",
+   "strategic": false,
+   "source": "externe (API HTTP)",
+   "location": "https://router.project-osrm.org/route/v1/driving/",
+   "format": "JSON",
+   "description": "Temps de trajet réels commune↔siège quand en ligne.",
+   "consumers": "osrmDriveMinutes (state.js)",
+   "quality": "🟠 serveur démo public (rate limits) ; repli estimation haversine hors-ligne",
+   "sensitivity": "none",
+   "opportunities": ""
+  },
+  {
+   "id": "ext.tuiles",
+   "label": "Serveurs de tuiles (ArcGIS, opentopomap)",
+   "family": "externes.services",
+   "type": "external",
+   "exploitation": "exploited",
+   "strategic": false,
+   "source": "externe",
+   "location": "map.js",
+   "format": "tuiles raster",
+   "description": "Fonds de carte en ligne.",
+   "consumers": "map.js",
+   "quality": "Sans fond = hors-ligne",
+   "sensitivity": "none",
+   "opportunities": ""
+  },
+  {
+   "id": "miss.pop-hab",
+   "label": "Indicateurs par habitant (population x chantiers/incidents)",
+   "family": "donnees-manquantes",
+   "type": "missing",
+   "exploitation": "missing",
+   "strategic": false,
+   "source": "absent",
+   "location": "n/a",
+   "format": "n/a",
+   "description": "La population est présente dans le GeoJSON mais jamais croisée : aucun ratio par habitant n'existe.",
+   "consumers": "n/a",
+   "quality": "Donnée présente mais non exploitée -> opportunité de calcul, pas de collecte",
+   "sensitivity": "none",
+   "opportunities": ""
+  },
+  {
+   "id": "miss.serie-longue",
+   "label": "Série temporelle longue structurée des chantiers",
+   "family": "donnees-manquantes",
+   "type": "missing",
+   "exploitation": "missing",
+   "strategic": false,
+   "source": "absent",
+   "location": "n/a",
+   "format": "n/a",
+   "description": "Seules les colonnes détectées dans le fichier importé sont utilisées ; pas de série normalisée ni d'historique propre.",
+   "consumers": "n/a",
+   "quality": "Collecte : historiser les imports successifs (voir persistance)",
+   "sensitivity": "none",
+   "opportunities": ""
+  },
+  {
+   "id": "miss.trajet-offline",
+   "label": "Temps de trajet hors-ligne de qualité",
+   "family": "donnees-manquantes",
+   "type": "missing",
+   "exploitation": "missing",
+   "strategic": false,
+   "source": "absent",
+   "location": "n/a",
+   "format": "n/a",
+   "description": "Hors-ligne, estimation haversine (à vol d'oiseau) seule ; pas de réseau routier local.",
+   "consumers": "n/a",
+   "quality": "Intégrer un graphe routier local (ex. OSRM local) ou Valhalla offline",
+   "sensitivity": "none",
+   "opportunities": ""
+  },
+  {
+   "id": "miss.cols-auto",
+   "label": "Régénération automatique de cols-fr.json (Overpass)",
+   "family": "donnees-manquantes",
+   "type": "missing",
+   "exploitation": "missing",
+   "strategic": false,
+   "source": "absent",
+   "location": "n/a",
+   "format": "n/a",
+   "description": "La requête Overpass est documentée (COLS.md) mais la régénération reste manuelle.",
+   "consumers": "n/a",
+   "quality": "Automatiser (CI mensuelle ou script)",
+   "sensitivity": "none",
+   "opportunities": ""
+  },
+  {
+   "id": "miss.audit-trail",
+   "label": "Historique des reventilation de périmètres BO",
+   "family": "donnees-manquantes",
+   "type": "missing",
+   "exploitation": "missing",
+   "strategic": false,
+   "source": "absent",
+   "location": "n/a",
+   "format": "n/a",
+   "description": "Aucun audit trail des changements de BO (avant/après est recalculé en session, non historisé).",
+   "consumers": "n/a",
+   "quality": "Historiser les exports/sessions côté utilisateur ou en base locale",
+   "sensitivity": "none",
+   "opportunities": ""
+  },
+  {
+   "id": "miss.dept-offline",
+   "label": "GeoJSON embarqués hors 40/64/65",
+   "family": "donnees-manquantes",
+   "type": "missing",
+   "exploitation": "missing",
+   "strategic": false,
+   "source": "absent",
+   "location": "n/a",
+   "format": "n/a",
+   "description": "Le hors-ligne n'est possible que pour 40/64/65 ; autres départements exigent le réseau.",
+   "consumers": "n/a",
+   "quality": "Embarquer d'autres départements ou un GeoJSON local (déjà possible via import)",
+   "sensitivity": "none",
+   "opportunities": ""
+  },
+  {
+   "id": "miss.fiabilite",
+   "label": "Indicateurs de fiabilité réseau (ex. SAIDI/SAIFI, clients coupés cumulés)",
+   "family": "donnees-manquantes",
+   "type": "missing",
+   "exploitation": "missing",
+   "strategic": false,
+   "source": "absent",
+   "location": "n/a",
+   "format": "n/a",
+   "description": "« Nb clients coupés » existe par incident mais n'est jamais agrégé en indicateur de fiabilité.",
+   "consumers": "n/a",
+   "quality": "Agréger par BO/année -> nouveaux indicateurs métier",
+   "sensitivity": "none",
+   "opportunities": ""
+  }
+ ],
+ "edges": [
+  {
+   "from": "geo.api-gouv",
+   "to": "geo.communes-40",
+   "relation": "fallback",
+   "label": "repli si API indisponible"
+  },
+  {
+   "from": "geo.api-gouv",
+   "to": "geo.communes-64",
+   "relation": "fallback",
+   "label": "repli"
+  },
+  {
+   "from": "geo.api-gouv",
+   "to": "geo.communes-65",
+   "relation": "fallback",
+   "label": "repli"
+  },
+  {
+   "from": "geo.import-geojson",
+   "to": "geo.communes-40",
+   "relation": "remplace",
+   "label": "GeoJSON importé prioritaire"
+  },
+  {
+   "from": "geo.prop-insee",
+   "to": "chant.insee",
+   "relation": "jointure",
+   "label": "INSEE = clé de jointure"
+  },
+  {
+   "from": "geo.prop-insee",
+   "to": "bo.insee",
+   "relation": "jointure",
+   "label": "INSEE = clé de jointure"
+  },
+  {
+   "from": "chant.fichier",
+   "to": "chant.annees",
+   "relation": "contient",
+   "label": ""
+  },
+  {
+   "from": "chant.annees",
+   "to": "chant.derive-2024",
+   "relation": "dérive",
+   "label": "colonne historique"
+  },
+  {
+   "from": "chant.annees",
+   "to": "chant.derive-2026",
+   "relation": "dérive",
+   "label": "colonne projetée"
+  },
+  {
+   "from": "chant.annees",
+   "to": "chant.derive-metric",
+   "relation": "sélectionne",
+   "label": "indicateur courant"
+  },
+  {
+   "from": "chant.insee",
+   "to": "geo.geom-contour",
+   "relation": "jointure",
+   "label": "valeur -> polygone commune"
+  },
+  {
+   "from": "bo.fichier",
+   "to": "bo.nom",
+   "relation": "contient",
+   "label": ""
+  },
+  {
+   "from": "bo.insee",
+   "to": "bo.derive-assign",
+   "relation": "dérive",
+   "label": "affectation bo/originalBO par commune"
+  },
+  {
+   "from": "bo.nom",
+   "to": "bo.derive-liste",
+   "relation": "dérive",
+   "label": "boList, couleurs, visibilité"
+  },
+  {
+   "from": "bo.effectifs",
+   "to": "exp.pdf",
+   "relation": "consomme",
+   "label": "ratios Ch./agent, Inc./agent"
+  },
+  {
+   "from": "bo.ai",
+   "to": "exp.pdf",
+   "relation": "consomme",
+   "label": "tableaux par AI"
+  },
+  {
+   "from": "inc.fichier",
+   "to": "inc.xy",
+   "relation": "contient",
+   "label": "Lambert-93"
+  },
+  {
+   "from": "inc.xy",
+   "to": "inc.derive-accidents",
+   "relation": "dérive",
+   "label": "proj4 -> WGS84 -> rattachement commune"
+  },
+  {
+   "from": "inc.date",
+   "to": "inc.derive-accidents",
+   "relation": "dérive",
+   "label": "agrégation par année"
+  },
+  {
+   "from": "inc.derive-accidents",
+   "to": "bo.derive-assign",
+   "relation": "pondère",
+   "label": "poids incidents dans Proposer"
+  },
+  {
+   "from": "geo.geom-contour",
+   "to": "geo.derive-index",
+   "relation": "alimente",
+   "label": "index géospatial"
+  },
+  {
+   "from": "geo.derive-index",
+   "to": "inc.derive-accidents",
+   "relation": "consomme",
+   "label": "point-in-polygone / proximité < 2 km"
+  },
+  {
+   "from": "cols.fichier",
+   "to": "cols.derive-vallee",
+   "relation": "alimente",
+   "label": "col < 5 km du segment"
+  },
+  {
+   "from": "bo.derive-assign",
+   "to": "cols.derive-vallee",
+   "relation": "consomme",
+   "label": "trajets commune↔siège"
+  },
+  {
+   "from": "ext.osrm",
+   "to": "state.drive-cache",
+   "relation": "alimente",
+   "label": "temps réels mis en cache"
+  },
+  {
+   "from": "cols.derive-vallee",
+   "to": "exp.pdf",
+   "relation": "consomme",
+   "label": "tag vallée + pénalité dans le PDF"
+  },
+  {
+   "from": "chant.derive-metric",
+   "to": "state.moves",
+   "relation": "pondère",
+   "label": "poids chantiers dans Proposer"
+  },
+  {
+   "from": "bo.derive-assign",
+   "to": "state.moves",
+   "relation": "modifie",
+   "label": "reventilation avant/après"
+  },
+  {
+   "from": "state.moves",
+   "to": "exp.csv",
+   "relation": "exporte",
+   "label": "communes déplacées"
+  },
+  {
+   "from": "state.moves",
+   "to": "exp.excel",
+   "relation": "exporte",
+   "label": "nouveaux périmètres BO"
+  },
+  {
+   "from": "state.moves",
+   "to": "exp.pdf",
+   "relation": "exporte",
+   "label": "dossier complet"
+  },
+  {
+   "from": "state.idb-heavy",
+   "to": "chant.fichier",
+   "relation": "stocke",
+   "label": "persistance navigateur"
+  },
+  {
+   "from": "state.idb-heavy",
+   "to": "bo.fichier",
+   "relation": "stocke",
+   "label": "persistance navigateur"
+  },
+  {
+   "from": "state.idb-heavy",
+   "to": "inc.fichier",
+   "relation": "stocke",
+   "label": "persistance navigateur"
+  },
+  {
+   "from": "state.idb-heavy",
+   "to": "geo.communes-40",
+   "relation": "stocke",
+   "label": "cache communes chargées"
+  },
+  {
+   "from": "state.session-light",
+   "to": "chant.derive-metric",
+   "relation": "persiste",
+   "label": "choix indicateur/dérive"
+  },
+  {
+   "from": "osm.live",
+   "to": "osm.derive-couches",
+   "relation": "alimente",
+   "label": "Overpass -> couches carte"
+  },
+  {
+   "from": "osm.local",
+   "to": "osm.derive-couches",
+   "relation": "alimente",
+   "label": "fichier local (hors-ligne)"
+  },
+  {
+   "from": "cfg.tuiles",
+   "to": "geo.geom-contour",
+   "relation": "fond",
+   "label": "tuiles sous le rendu polygones"
+  },
+  {
+   "from": "geo.prop-population",
+   "to": "miss.pop-hab",
+   "relation": "disponible-pour",
+   "label": "donnée présente, calcul manquant"
+  },
+  {
+   "from": "inc.clients",
+   "to": "miss.fiabilite",
+   "relation": "disponible-pour",
+   "label": "donnée présente, agrégat manquant"
+  }
+ ]
+});
+const $ = s => document.querySelector(s);
+const svg = $("#svg"), viewport = $("#viewport"), tooltip = $("#tooltip");
+const NS = "http://www.w3.org/2000/svg";
+const CATS = DATA.meta.categories;
+const state = {
+  collapsed: new Set(),          // family ids repliées
+  isolated: null,                 // family isolée
+  search: "", showStrategicOnly:false, showEdges:true,
+  filters: { expl:new Set(Object.keys(CATS)), source:new Set() },
+  selected: null, view:{x:0,y:0,k:1}, panning:false, moved:false
+};
+
+/* ---------- layout hiérarchique ---------- */
+function buildTree(){
+  const fams = {};
+  DATA.nodes.forEach(n => { (fams[n.family] = fams[n.family] || []).push(n); });
+  const famList = Object.keys(fams).sort();
+  // familles racines + nœuds
+  const root = { id:"__root__", label:"CartoBasOp", children: famList.map(f => ({ id:"fam:"+f, label:f, family:f, children:fams[f] })) };
+  return root;
+}
+const ROOT = buildTree();
+let positions = new Map(); // id -> {x,y,node}
+
+function layout(){
+  positions = new Map();
+  const ROW = 26, LEVEL = 300;
+  let y = 0;
+  function walk(node, depth){
+    const id = node.id;
+    if (depth > 0){
+      positions.set(id, { x: depth*LEVEL, y: y + ROW/2, node });
+    }
+    if (node.children && !state.collapsed.has(id)){
+      node.children.forEach(c => walk(c, depth+1));
+      if (node.children.length){
+        const first = positions.get(node.children[0].id), last = positions.get(node.children[node.children.length-1].id);
+        if (depth>0) positions.get(id).y = (first.y + last.y)/2;
+      }
+    }
+    if (depth > 0) y += ROW;
+  }
+  walk(ROOT, 0);
+  positions.get("__root__").y = y/2;
+  positions.get("__root__").x = -LEVEL;
+}
+
+/* ---------- filtrage ---------- */
+function nodeVisible(n){
+  if (state.isolated && n.family !== state.isolated) return false;
+  if (state.filters.expl.size && !state.filters.expl.has(n.exploitation)) return false;
+  if (state.filters.source.size && !state.filters.source.has(n.source)) return false;
+  if (state.showStrategicOnly && !n.strategic) return false;
+  if (state.search){
+    const hay = (n.label+" "+n.id+" "+n.description+" "+n.location+" "+n.family).toLowerCase();
+    if (!hay.includes(state.search)) return false;
+  }
+  return true;
+}
+function visibleIds(){
+  const s = new Set(["__root__"]);
+  ROOT.children.forEach(f => {
+    if (state.collapsed.has(f.id)) { s.add(f.id); return; }
+    s.add(f.id);
+    f.children.forEach(n => { if (nodeVisible(n)) s.add(n.id); });
+  });
+  return s;
+}
+
+/* ---------- rendu ---------- */
+function render(){
+  layout();
+  const vis = visibleIds();
+  while (svg.firstChild) svg.removeChild(svg.firstChild);
+  const gRoot = document.createElementNS(NS,"g");
+  gRoot.setAttribute("transform", `translate(${-state.view.x},${-state.view.y}) scale(${state.view.k})`);
+  svg.appendChild(gRoot);
+
+  // arêtes d'abord (sous les nœuds)
+  const gE = document.createElementNS(NS,"g"); gRoot.appendChild(gE);
+  if (state.showEdges){
+    DATA.edges.forEach(e => {
+      const a = positions.get(e.from), b = positions.get(e.to);
+      if (!a || !b || !vis.has(e.from) || !vis.has(e.to)) return;
+      const p = document.createElementNS(NS,"path");
+      p.setAttribute("d", `M${a.x},${a.y} C${(a.x+b.x)/2},${a.y} ${(a.x+b.x)/2},${b.y} ${b.x},${b.y}`);
+      p.setAttribute("class","edge"); p.dataset.from=e.from; p.dataset.to=e.to;
+      gE.appendChild(p);
+      const t = document.createElementNS(NS,"text");
+      t.setAttribute("x",(a.x+b.x)/2); t.setAttribute("y",(a.y+b.y)/2 - 4);
+      t.setAttribute("text-anchor","middle"); t.setAttribute("class","edge-label");
+      t.textContent = e.label || e.relation; gE.appendChild(t);
+    });
+  }
+
+  const gN = document.createElementNS(NS,"g"); gRoot.appendChild(gN);
+  vis.forEach(id => {
+    const p = positions.get(id); if (!p) return;
+    const node = p.node;
+    const g = document.createElementNS(NS,"g");
+    g.setAttribute("class","node" + (node.strategic ? " strategic":""));
+    g.setAttribute("transform", `translate(${p.x},${p.y})`);
+    if (node.children){
+      // nœud de famille : pastille + bouton replier
+      const c = document.createElementNS(NS,"circle");
+      c.setAttribute("r", 9); c.setAttribute("fill", "#334155"); c.setAttribute("stroke","#64748b");
+      g.appendChild(c);
+      const t = document.createElementNS(NS,"text");
+      t.setAttribute("x", 14); t.setAttribute("y", 4);
+      t.textContent = (state.collapsed.has(id) ? "▸ " : "▾ ") + node.label;
+      g.appendChild(t);
+      g.addEventListener("click", ev => { ev.stopPropagation(); state.collapsed.has(id) ? state.collapsed.delete(id) : state.collapsed.add(id); render(); });
+    } else {
+      const cat = CATS[node.exploitation];
+      const c = document.createElementNS(NS,"circle");
+      c.setAttribute("r", node.strategic ? 8 : 6);
+      c.setAttribute("fill", cat.color);
+      g.appendChild(c);
+      if (node.strategic){
+        const st = document.createElementNS(NS,"text");
+        st.setAttribute("x", -14); st.setAttribute("y", 4); st.setAttribute("fill","#facc15"); st.setAttribute("font-size","11");
+        st.textContent = "★"; g.appendChild(st);
+      }
+      const t = document.createElementNS(NS,"text");
+      t.setAttribute("x", 12); t.setAttribute("y", 4);
+      t.textContent = node.label.length > 46 ? node.label.slice(0,45)+"…" : node.label;
+      g.appendChild(t);
+      g.addEventListener("click", ev => { ev.stopPropagation(); select(node); });
+      g.addEventListener("mousemove", ev => showTip(ev, node));
+      g.addEventListener("mouseleave", hideTip);
+    }
+    gN.appendChild(g);
+  });
+  fitIfNeeded();
+}
+let fitted = false;
+function fitIfNeeded(){
+  if (fitted) return; fitted = true;
+  const vb = viewport.getBoundingClientRect();
+  state.view = { x: 60, y: vb.height/2 - (positions.get("__root__").y), k: Math.min(1, (vb.width-80)/ (8*300)) };
+  render0();
+}
+function render0(){ applyView(); }
+function applyView(){
+  const g = svg.firstChild;
+  if (g) g.setAttribute("transform", `translate(${-state.view.x},${-state.view.y}) scale(${state.view.k})`);
+}
+
+/* ---------- tooltip ---------- */
+function showTip(ev, node){
+  tooltip.style.display = "block";
+  tooltip.innerHTML = "<b>"+(node.strategic?"★ ":"")+node.label+"</b><br>"+
+    CATS[node.exploitation].label+" · "+node.family+"<br><span style='color:#94a3b8'>"+node.type+" — "+node.source+"</span>";
+  const r = viewport.getBoundingClientRect();
+  tooltip.style.left = (ev.clientX - r.left + 14)+"px";
+  tooltip.style.top = (ev.clientY - r.top + 14)+"px";
+}
+function hideTip(){ tooltip.style.display = "none"; }
+
+/* ---------- panneau détail ---------- */
+function select(node){
+  state.selected = node;
+  const d = $("#detail"); d.style.display = "block";
+  const cat = CATS[node.exploitation];
+  d.innerHTML = `<button class="close" onclick="document.querySelector('#detail').style.display='none'">✕</button>
+    <h3>${node.strategic?"★ ":""}${node.label}</h3>
+    <span class="dot" style="background:${cat.color}"></span> ${cat.label}
+    <div class="kv">
+      <b>Famille</b><span>${node.family}</span>
+      <b>Type</b><span>${node.type}</span>
+      <b>Source</b><span>${node.source}</span>
+      <b>Emplacement</b><span style="word-break:break-all">${node.location}</span>
+      <b>Format</b><span>${node.format}</span>
+      <b>Description</b><span>${node.description}</span>
+      <b>Consommateurs</b><span>${node.consumers}</span>
+      ${node.quality?`<b>Qualité</b><span>${node.quality}</span>`:""}
+      ${node.opportunities?`<b>Potentiel</b><span>${node.opportunities}</span>`:""}
+      <b>Stratégique</b><span>${node.strategic?"★ oui":"non"}</span>
+      <b>Sensibilité</b><span>${node.sensitivity}</span>
+    </div>`;
+  document.querySelectorAll(".edge").forEach(e => {
+    e.classList.toggle("highlight", e.dataset.from===node.id || e.dataset.to===node.id);
+  });
+}
+
+/* ---------- zoom / pan ---------- */
+let drag = null;
+viewport.addEventListener("mousedown", ev => { drag = {x:ev.clientX, y:ev.clientY, vx:state.view.x, vy:state.view.y}; state.panning = true; viewport.classList.add("panning"); });
+window.addEventListener("mousemove", ev => {
+  if (!drag) return;
+  state.view.x = drag.vx + (ev.clientX - drag.x);
+  state.view.y = drag.vy + (ev.clientY - drag.y);
+  applyView();
+});
+window.addEventListener("mouseup", () => { drag = null; state.panning = false; viewport.classList.remove("panning"); });
+viewport.addEventListener("wheel", ev => {
+  ev.preventDefault();
+  const f = ev.deltaY < 0 ? 1.12 : 1/1.12;
+  state.view.k = Math.max(0.15, Math.min(3, state.view.k * f));
+  applyView();
+}, {passive:false});
+$("#b-zoom-in").onclick = () => { state.view.k = Math.min(3, state.view.k*1.25); applyView(); };
+$("#b-zoom-out").onclick = () => { state.view.k = Math.max(0.15, state.view.k/1.25); applyView(); };
+$("#b-reset").onclick = () => { fitted = false; state.view = {x:0,y:0,k:1}; fitIfNeeded(); };
+$("#b-collapse").onclick = () => { ROOT.children.forEach(f => state.collapsed.add(f.id)); state.collapsed.add("__root__"); render(); };
+$("#b-expand").onclick = () => { state.collapsed.clear(); state.isolated = null; render(); };
+$("#b-isolate").onclick = () => { state.isolated = state.selected ? state.selected.family : (state.isolated ? null : (state.isolated)); render(); };
+$("#b-full").onclick = () => { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(); };
+
+/* ---------- exports ---------- */
+function exportSVG(){
+  const clone = svg.cloneNode(true);
+  clone.setAttribute("xmlns", NS);
+  clone.insertAdjacentHTML("afterbegin", `<style>text{font-family:sans-serif;fill:#e2e8f0;font-size:11.5px}.edge{fill:none;stroke:#475569;stroke-width:1.2}.edge-label{font-size:9.5px;fill:#94a3b8}</style>`);
+  const blob = new Blob([clone.outerHTML], {type:"image/svg+xml"});
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "cartobasop-data-map.svg"; a.click();
+}
+function exportPNG(){
+  const clone = svg.cloneNode(true);
+  clone.setAttribute("xmlns", NS);
+  clone.insertAdjacentHTML("afterbegin", `<style>text{font-family:sans-serif;fill:#e2e8f0;font-size:11.5px}.edge{fill:none;stroke:#475569;stroke-width:1.2}.edge-label{font-size:9.5px;fill:#94a3b8}</style>`);
+  const xml = new XMLSerializer().serializeToString(clone);
+  const img = new Image();
+  img.onload = () => {
+    const c = document.createElement("canvas");
+    c.width = Math.max(viewport.clientWidth, 1200); c.height = Math.max(viewport.clientHeight, 800);
+    const ctx = c.getContext("2d");
+    ctx.fillStyle = "#0f172a"; ctx.fillRect(0,0,c.width,c.height);
+    ctx.drawImage(img, 0, 0, c.width, c.height);
+    const a = document.createElement("a"); a.download = "cartobasop-data-map.png";
+    a.href = c.toDataURL("image/png"); a.click();
+  };
+  img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(xml);
+}
+$("#b-svg").onclick = exportSVG;
+$("#b-png").onclick = exportPNG;
+
+/* ---------- filtres ---------- */
+function buildFilters(){
+  const ex = $("#f-expl"); ex.innerHTML = "";
+  Object.entries(CATS).forEach(([k,c]) => {
+    const l = document.createElement("label");
+    l.innerHTML = `<input type="checkbox" checked data-expl="${k}"> <span class="dot" style="background:${c.color}"></span> ${c.label}`;
+    ex.appendChild(l);
+  });
+  ex.querySelectorAll("input").forEach(i => i.onchange = () => {
+    i.checked ? state.filters.expl.add(i.dataset.expl) : state.filters.expl.delete(i.dataset.expl);
+    render();
+  });
+  const sources = [...new Set(DATA.nodes.map(n => n.source))].sort();
+  const so = $("#f-source"); so.innerHTML = "";
+  sources.forEach(s => {
+    state.filters.source.add(s);
+    const l = document.createElement("label");
+    l.innerHTML = `<input type="checkbox" checked data-src="${s.replace(/"/g,'&quot;')}"> ${s}`;
+    so.appendChild(l);
+  });
+  so.querySelectorAll("input").forEach(i => i.onchange = () => {
+    i.checked ? state.filters.source.add(i.dataset.src) : state.filters.source.delete(i.dataset.src);
+    render();
+  });
+  const lg = $("#legend"); lg.innerHTML = "";
+  Object.values(CATS).forEach(c => {
+    lg.insertAdjacentHTML("beforeend", `<div><span class="dot" style="background:${c.color}"></span>${c.label}</div>`);
+  });
+  lg.insertAdjacentHTML("beforeend", `<div><span class="star">★</span> Donnée stratégique (clé ou forte valeur métier)</div>`);
+  lg.insertAdjacentHTML("beforeend", `<div style="color:var(--muted)">Clic sur un nœud = détail · clic sur une famille = replier/déplier</div>`);
+}
+$("#search").addEventListener("input", e => { state.search = e.target.value.trim().toLowerCase(); render(); });
+$("#f-strategic").onchange = e => { state.showStrategicOnly = e.target.checked; render(); };
+$("#f-edges").onchange = e => { state.showEdges = e.target.checked; render(); };
+
+/* ---------- tableau de bord ---------- */
+$("#b-dash").onclick = () => {
+  const d = $("#dash"); const open = d.style.display === "block";
+  d.style.display = open ? "none" : "block";
+  if (!open) renderDash();
+};
+function renderDash(){
+  const d = $("#dash");
+  const by = k => DATA.nodes.filter(n => n.exploitation === k).length;
+  const strat = DATA.nodes.filter(n => n.strategic).length;
+  const present = by("exploited")+by("under")+by("unused");
+  const rate = present ? Math.round(100*(by("exploited")+by("under"))/present) : 0;
+  const byFam = {}; DATA.nodes.forEach(n => byFam[n.family] = (byFam[n.family]||0)+1);
+  const bySrc = {}; DATA.nodes.forEach(n => bySrc[n.source] = (bySrc[n.source]||0)+1);
+  d.innerHTML = `<h1 style="font-size:18px;margin:0">📊 Tableau de bord — maturité données</h1>
+  <div class="note">Analyse du ${DATA.meta.analysisDate} · commit <code>${DATA.meta.commit.slice(0,10)}</code> · ${DATA.meta.project}<br>
+  Règle de calcul : granularité = 1 nœud de data-map.json (fichier, champ, structure dérivée, config ou service). Les relations (edges) sont exclues des compteurs. Aucun chiffre n'est estimé : tous sont comptés sur le référentiel.</div>
+  <div class="cards">
+    <div class="card"><div class="n">${DATA.nodes.length}</div><div class="l">Données recensées</div></div>
+    <div class="card"><div class="n" style="color:var(--strategic)">${strat}</div><div class="l">★ Données stratégiques</div></div>
+    <div class="card"><div class="n" style="color:var(--exploited)">${by("exploited")}</div><div class="l">🟢 Exploitées</div></div>
+    <div class="card"><div class="n" style="color:var(--under)">${by("under")}</div><div class="l">🟠 Sous-exploitées</div></div>
+    <div class="card"><div class="n" style="color:var(--unused)">${by("unused")}</div><div class="l">🔴 Non exploitées</div></div>
+    <div class="card"><div class="n" style="color:var(--qualify)">${by("qualify")}</div><div class="l">⚪ À qualifier</div></div>
+    <div class="card"><div class="n" style="color:var(--missing)">${by("missing")}</div><div class="l">🟣 Manquantes identifiées</div></div>
+    <div class="card"><div class="n">${rate}&nbsp;%</div><div class="l">Taux d'exploitation<br>(🟢+🟠) / (🟢+🟠+🔴) = ${by("exploited")}+${by("under")} / ${present}</div></div>
+    <div class="card"><div class="n">${DATA.edges.length}</div><div class="l">Relations recensées</div></div>
+  </div>
+  <h2>Répartition par famille</h2>
+  <table><tr><th>Famille</th><th>Nb</th></tr>${Object.entries(byFam).sort((a,b)=>b[1]-a[1]).map(([f,n])=>`<tr><td>${f}</td><td>${n}</td></tr>`).join("")}</table>
+  <h2>Répartition par source</h2>
+  <table><tr><th>Source</th><th>Nb</th></tr>${Object.entries(bySrc).sort((a,b)=>b[1]-a[1]).map(([f,n])=>`<tr><td>${f}</td><td>${n}</td></tr>`).join("")}</table>`;
+}
+
+/* ---------- init ---------- */
+$("#meta").innerHTML = `Analyse du ${DATA.meta.analysisDate}<br>Commit <code>${DATA.meta.commit.slice(0,10)}</code><br>${DATA.nodes.length} données · ${DATA.edges.length} relations`;
+buildFilters();
+render();
+</script>
+</body>
+</html>
