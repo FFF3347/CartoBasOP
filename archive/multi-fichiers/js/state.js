@@ -502,6 +502,7 @@ const AppState = {
     visibleBOs: new Set([DEFAULT_BO]),
     visibleRangesChantier: new Set(DEFAULT_RANGES_CHANTIER.map(r => r.key)),
     incidentDisplay: "all",
+    incidentColorByClients: false, // pastilles incidents colorées selon le nb de clients coupés (blanc->noir) au lieu de l'année
     moves: {},
     proposalMoves: {},
     proposalAdjacency: null,
@@ -615,6 +616,7 @@ function saveStateToSession() {
         visibleBOs: Array.from(AppState.visibleBOs),
         visibleRangesChantier: Array.from(AppState.visibleRangesChantier),
         incidentDisplay: AppState.incidentDisplay,
+        incidentColorByClients: AppState.incidentColorByClients === true,
         moves: AppState.moves,
         proposalMoves: AppState.proposalMoves,
         proposalAdjacency: serializeAdjacency(AppState.proposalAdjacency),
@@ -681,6 +683,7 @@ async function restoreStateFromSession(deptCode) {
         AppState.proposalAdjacency = deserializeAdjacency(saved.proposalAdjacency);
         AppState.matchedIncidentsCount = typeof saved.matchedIncidentsCount === "number" ? saved.matchedIncidentsCount : 0;
         AppState.incidentDisplay = typeof saved.incidentDisplay === "string" && saved.incidentDisplay ? saved.incidentDisplay : "all";
+        AppState.incidentColorByClients = saved.incidentColorByClients === true;
 
         AppState.communesData.features.forEach(feature => {
             const p = feature.properties || (feature.properties = {});
@@ -839,6 +842,7 @@ function resetDataState() {
     AppState.visibleBOs = new Set([DEFAULT_BO]);
     AppState.visibleRangesChantier = new Set(DEFAULT_RANGES_CHANTIER.map(r => r.key));
     AppState.incidentDisplay = "all";
+    AppState.incidentColorByClients = false;
     AppState.moves = {};
     AppState.proposalMoves = {};
     AppState.proposalAdjacency = null;

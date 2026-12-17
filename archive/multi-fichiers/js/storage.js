@@ -14,7 +14,7 @@
 
     const LIGHT_KEYS = [
         "deptCode", "geoSource", "currentMetric", "driftColumns", "boList", "boColors",
-        "visibleBOs", "visibleRangesChantier", "incidentDisplay", "moves",
+        "visibleBOs", "visibleRangesChantier", "incidentDisplay", "incidentColorByClients", "moves",
         "proposalMoves", "proposalAdjacency", "matchedIncidentsCount", "boStaff",
         "colPenaltyMin", "colProximiteKm"
     ];

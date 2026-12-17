@@ -562,7 +562,6 @@ function updateIncidentMarkers() {
     }
 
     const placedCoordinates = new Map();
-    const yearColors = window.IncidentYears.getColorMap();
 
     AppState.incidentData.forEach(row => {
         const rawLon = String(row["Longitude X"] ?? "").replace(/\s/g, "").replace(",", ".");
@@ -618,7 +617,7 @@ function updateIncidentMarkers() {
                     icon: L.divIcon({
                         className: "incident-bolt-marker",
                         // U+FE0E : éclair en présentation texte, sombre et lisible sur toutes les couleurs.
-                        html: `<span aria-hidden="true" style="--incident-color:${yearColors[year] || "#facc15"}">⚡&#xFE0E;</span>`,
+                        html: `<span aria-hidden="true" style="--incident-color:${window.IncidentYears.getIncidentColor(row, year)}">⚡&#xFE0E;</span>`,
                         iconSize: [18, 18],
                         iconAnchor: [9, 9]
                     })

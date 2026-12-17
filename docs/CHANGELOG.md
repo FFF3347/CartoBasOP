@@ -18,4 +18,5 @@
 - **Bouton « 🚀 Proposer » en CTA pleine largeur** : dégradé + halo lumineux, **pulsation tant qu'aucune proposition n'est active** (s'arrête après un calcul, reprend après « Annuler »/« Réinitialiser »), pastille 🚀 sur l'onglet « Proposer ».
 - **Partie « col » consolidée** : liste `cols-fr.json` dédupliquée et triée (82 cols), **validée par les tests** (schéma, bbox France, doublons) ; règle « commune-siège » unique partagée badge/PDF ; régénération Overpass documentée dans `data/COLS.md`.
 - **Réglages vallées persistés** : pénalité col (min) et proximité col (km) réglables dans Outils, conservés au rechargement.
+- **Pastilles incidents colorées selon l'impact** : case à cocher « ⚡ Couleur selon le nb de clients coupés » dans les filtres « Incidents affichés » — une couleur unique par incident, indépendante de l'année, du blanc au noir selon les clients coupés (blanc ≤ 99, jaune ≤ 499, orange ≤ 999, rouge ≤ 4 999, noir ≥ 5 000) ; légende d'échelle affichée et préférence conservée en session.
 

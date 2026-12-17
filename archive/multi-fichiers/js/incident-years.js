@@ -16,6 +16,52 @@
     const MODE_NONE = "none";
     const MODE_ALL = "all";
 
+    // Échelle d'impact : couleur de la pastille selon le nombre de clients coupés au
+    // déclenchement (blanc -> jaune -> orange -> rouge -> noir), indépendante de l'année.
+    // Utilisée quand AppState.incidentColorByClients est coché (filtres « Incidents affichés »).
+    const CLIENT_IMPACT_STOPS = [
+        { max: 99, color: "#ffffff", label: "0–99 clients" },
+        { max: 499, color: "#facc15", label: "100–499" },
+        { max: 999, color: "#f97316", label: "500–999" },
+        { max: 4999, color: "#ef4444", label: "1 000–4 999" },
+        { max: Infinity, color: "#000000", label: "≥ 5 000" }
+    ];
+
+    // Lecture tolérante de la colonne « Nb clients coupés au déclenchement » (accents, casse).
+    function getClientsField(row) {
+        if (!row) return null;
+        const key = Object.keys(row).find(k => /^nb clients coup[eé]s au d[eé]clenchement$/i.test(String(k).trim()));
+        return key ? row[key] : null;
+    }
+
+    // Nombre de clients coupés : tolère les espaces fines, « 1 234 », la virgule décimale ; invalide -> 0.
+    function parseClientsCount(value) {
+        if (typeof value === "number") return Number.isFinite(value) && value > 0 ? value : 0;
+        const text = String(value ?? "").replace(/[\s  ]/g, "").replace(",", ".");
+        const n = Number(text);
+        return Number.isFinite(n) && n > 0 ? n : 0;
+    }
+
+    function getClientsColor(value) {
+        const n = parseClientsCount(value);
+        const stop = CLIENT_IMPACT_STOPS.find(s => n <= s.max);
+        return stop ? stop.color : FALLBACK_COLOR;
+    }
+
+    function isColorByClients() {
+        return AppState.incidentColorByClients === true;
+    }
+
+    function setColorByClients(on) {
+        AppState.incidentColorByClients = on === true;
+    }
+
+    // Couleur effective d'un incident : échelle clients si l'option est cochée, sinon couleur de l'année.
+    function getIncidentColor(row, year) {
+        if (isColorByClients()) return getClientsColor(getClientsField(row));
+        return getColor(year);
+    }
+
     // Année d'une ligne d'incident (colonne « Date-heure »), ou null si elle est illisible.
     function getYear(row) {
         const raw = row ? row["Date-heure"] : null;
@@ -151,10 +197,17 @@
     window.IncidentYears = {
         MODE_NONE,
         MODE_ALL,
+        CLIENT_IMPACT_STOPS,
         getYear,
         getYears,
         getColor,
         getColorMap,
+        getClientsField,
+        parseClientsCount,
+        getClientsColor,
+        isColorByClients,
+        setColorByClients,
+        getIncidentColor,
         getMode,
         setMode,
         normalizeMode,
