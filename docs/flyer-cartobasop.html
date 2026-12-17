@@ -48,7 +48,7 @@
         <div>
             <h1>CartoBasOp</h1>
             <div class="sub">Cartographie &amp; reventilation des <b>Bases Opérationnelles</b> — Départements 40 · 64 · 65 (+ tout autre département en ligne, et <b>plusieurs zones simultanées</b>).<br>
-            Un seul fichier HTML autonome, utilisable <b>hors-ligne</b>.</div>
+            Un seul fichier HTML autonome, utilisable <b>hors-ligne</b> — aussi en ligne via la page d'accueil <code>fff3347.github.io/CartoBasOP/</code> (bandeau + boutons).</div>
         </div>
     </div>
 
@@ -69,7 +69,7 @@
             </div>
             <h2>Utiliser CartoBasOp en 3 étapes</h2>
             <div class="steps">
-                <div class="step"><b class="num">1</b><br>Ouvrez <code>cartobasop-standalone.html</code> (double-clic, aucune installation)</div>
+                <div class="step"><b class="num">1</b><br>Ouvrez <code>cartobasop-standalone.html</code> (double-clic, aucune installation)<br>ou en ligne : page d'accueil <code>fff3347.github.io/CartoBasOP/</code></div>
                 <div class="step"><b class="num">2</b><br>Choisissez la zone (40/64/65 ou autre en ligne, ou plusieurs)<br>glissez vos fichiers dans la zone unique</div>
                 <div class="step"><b class="num">3</b><br>Lancez <b>« Lancer l'étude automatique »</b><br>exportez CSV / Excel / PDF</div>
             </div>
@@ -79,7 +79,7 @@
             <div class="box ok">
                 <ul>
                     <li><b>Import auto-détecté</b>, plusieurs fichiers d'un coup : le type (chantiers / frontières BO-AI / incidents / GeoJSON) est reconnu d'après le contenu.</li>
-                    <li><b>Carte par commune</b> : chantiers par année (indicateur au choix, année la plus récente présélectionnée) et incidents HTA géolocalisés (⚡ par année, pop-up « Incident HTA » avec siège &amp; cause), filtres par BO et par tranche de volume, « Écarter les BO ».</li>
+                    <li><b>Carte par commune</b> : chantiers par année (indicateur au choix, année la plus récente présélectionnée) et incidents HTA géolocalisés (⚡ colorés par année, <b>ou couleur unique du blanc au noir selon le nb de clients coupés</b> — case à cocher dans les filtres, pop-up « Incident HTA » avec siège &amp; cause), filtres par BO et par tranche de volume, « Écarter les BO ».</li>
                     <li><b>Étude automatique « Proposer »</b>, 3 périmètres au choix : toute destination (hors AI comprise) · même AI + communes limitrophes · même AI + enclaves possibles. Chaque BO est ramenée vers <b>sa propre moyenne rognée des années précédentes</b> (pas un niveau commun). Règles : commune <b>siège de la BO verrouillée</b>, BO source connexe, une bascule par commune, scénario réversible (↩ / « Annuler »).</li>
                     <li>Étoile <b>★ + nom</b> sur chaque commune basculée (carte et PDF).</li>
                 </ul>
@@ -96,7 +96,7 @@
             <td rowspan="3">
                 <b>CSV « Bascules »</b> : INSEE, commune, BO/AI origine → cible, dérive, enclave (tri Ancienne BO)<br>
                 <b>Excel « Nouvelles BO »</b> : uniquement les communes basculées + Ancienne/Nouvelle BO et AI<br>
-                <b>PDF « Dossier »</b> (~30 s, menu de contenu : <b>intégral</b> par défaut, synthèse seule ou cartes seules ; téléchargement via le bandeau « Enregistrer ») : p.1 histogrammes état initial / modifié / variation (même échelle) · p.2+ synthèse : liste des bascules avec délai de route (OSRM/est.) et vallées (col, +20 min), communes / chantiers / incidents par BO (par année, var. %, <b>Ch./agent</b> et <b>Inc./agent avant/après</b> en vert→orange), indicateurs par AI, enclaves, top 5 sièges &amp; causes, parts relatives % · fin : carte globale état modifié, communes basculées ★, cartes par BO (2/page) avec sortantes/entrantes + stats
+                <b>PDF « Dossier »</b> (~30 s, menu de contenu : <b>intégral</b> par défaut, synthèse seule ou cartes seules ; téléchargement via le bandeau « Enregistrer ») : p.1 histogrammes état initial / modifié / variation (même échelle) · p.2+ synthèse : liste des bascules avec délai de route (OSRM/est.) et vallées (col, pénalité <b>+20 min par défaut</b>, proximité <b>5 km par défaut</b> — réglables dans Outils, défauts affichés), communes / chantiers / incidents par BO (par année, var. %, <b>Ch./agent</b> et <b>Inc./agent avant/après</b> en vert→orange), indicateurs par AI, enclaves, top 5 sièges &amp; causes, parts relatives % · fin : carte globale état modifié, communes basculées ★, cartes par BO (2/page) avec sortantes/entrantes + stats
             </td>
         </tr>
         <tr>
