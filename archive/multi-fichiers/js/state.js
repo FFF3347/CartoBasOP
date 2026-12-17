@@ -501,6 +501,8 @@ const AppState = {
     boColors: { [DEFAULT_BO]: "#64748b" },
     visibleBOs: new Set([DEFAULT_BO]),
     visibleRangesChantier: new Set(DEFAULT_RANGES_CHANTIER.map(r => r.key)),
+    chantierTypes: [],                 // types de chantier présents dans le fichier importé
+    visibleChantierTypes: new Set(),   // types cochés (vide = tous visibles)
     incidentDisplay: "all",
     moves: {},
     proposalMoves: {},
@@ -614,6 +616,7 @@ function saveStateToSession() {
         boColors: AppState.boColors,
         visibleBOs: Array.from(AppState.visibleBOs),
         visibleRangesChantier: Array.from(AppState.visibleRangesChantier),
+        visibleChantierTypes: Array.from(AppState.visibleChantierTypes || []),
         incidentDisplay: AppState.incidentDisplay,
         moves: AppState.moves,
         proposalMoves: AppState.proposalMoves,
@@ -675,6 +678,12 @@ async function restoreStateFromSession(deptCode) {
             Array.isArray(saved.visibleRangesChantier) && saved.visibleRangesChantier.length
                 ? saved.visibleRangesChantier
                 : DEFAULT_RANGES_CHANTIER.map(r => r.key)
+        );
+        AppState.chantierTypes = Array.isArray(saved.chantierTypes) ? saved.chantierTypes : [];
+        AppState.visibleChantierTypes = new Set(
+            Array.isArray(saved.visibleChantierTypes) && saved.visibleChantierTypes.length
+                ? saved.visibleChantierTypes
+                : AppState.chantierTypes
         );
         AppState.moves = saved.moves && typeof saved.moves === "object" ? saved.moves : {};
         AppState.proposalMoves = saved.proposalMoves && typeof saved.proposalMoves === "object" ? saved.proposalMoves : {};
@@ -838,6 +847,8 @@ function resetDataState() {
     AppState.boColors = { [DEFAULT_BO]: "#64748b" };
     AppState.visibleBOs = new Set([DEFAULT_BO]);
     AppState.visibleRangesChantier = new Set(DEFAULT_RANGES_CHANTIER.map(r => r.key));
+    AppState.chantierTypes = [];
+    AppState.visibleChantierTypes = new Set();
     AppState.incidentDisplay = "all";
     AppState.moves = {};
     AppState.proposalMoves = {};

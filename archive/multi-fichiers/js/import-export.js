@@ -315,6 +315,39 @@ function getBOAgencies() {
 }
 window.getBOAgencies = getBOAgencies;
 
+// Colonne « Type » facultative du fichier chantiers (TCD par INSEE × type × année) :
+// en-têtes acceptés : « Type », « Types », « Type chantier(s) », « Type de chantier(s) »…
+function getChantierTypeColumn(rows) {
+    if (!Array.isArray(rows) || !rows.length) return null;
+    const keys = Object.keys(rows[0]);
+    return keys.find(k => /^types?( de)?( chantier(s)?)?$/.test(normalizeHeaderLoose(k))) || null;
+}
+window.getChantierTypeColumn = getChantierTypeColumn;
+
+// Types de chantier distincts présents dans le fichier importé
+// (triés par fréquence décroissante, puis alphabétique).
+function getChantierTypes() {
+    const counts = new Map();
+    const typeCol = getChantierTypeColumn(AppState.chantierData);
+    if (!typeCol || !Array.isArray(AppState.chantierData)) return [];
+    AppState.chantierData.forEach(row => {
+        const t = String(row[typeCol] ?? "").trim();
+        if (t) counts.set(t, (counts.get(t) || 0) + 1);
+    });
+    return Array.from(counts.entries())
+        .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "fr"))
+        .map(([t]) => t);
+}
+window.getChantierTypes = getChantierTypes;
+
+// Un type est visible si aucune case n'est décochée (défaut : tout voir) ou s'il est coché.
+function isChantierTypeVisible(type) {
+    const vis = AppState.visibleChantierTypes;
+    if (!vis || vis.size === 0) return true;
+    return vis.has(String(type ?? "").trim());
+}
+window.isChantierTypeVisible = isChantierTypeVisible;
+
 function getChantierMetricColumns() {
     if (!Array.isArray(AppState.chantierData) || AppState.chantierData.length === 0) {
         return [];
@@ -325,8 +358,10 @@ function getChantierMetricColumns() {
         "insee", "commune", "codecommune", "codeinsee",
         "departement", "region", "regionadministrative"
     ]);
+    const typeCol = getChantierTypeColumn(AppState.chantierData);
 
     return Object.keys(AppState.chantierData[0]).filter(col => {
+        if (typeCol && col === typeCol) return false; // la colonne Type n'est pas une métrique
         const key = normalize(col);
         if (exactExcluded.has(key)) return false;
         if (key.startsWith("code") || key.includes("departement") || key.includes("region")) return false;
@@ -382,13 +417,37 @@ window.isMoyenneColumn = isMoyenneColumn;
 function mergeChantiersIntoCommunes() {
     if (!AppState.communesData || !Array.isArray(AppState.chantierData)) return;
 
+    const typeCol = getChantierTypeColumn(AppState.chantierData);
+
+    // Plusieurs lignes possibles par INSEE (une par type) : on regroupe par INSEE.
     const chantierMap = {};
     AppState.chantierData.forEach(row => {
         const rawInsee = getRowInsee(row);
         if (rawInsee !== undefined && rawInsee !== null) {
-            chantierMap[String(rawInsee).trim()] = row;
+            const key = String(rawInsee).trim();
+            (chantierMap[key] = chantierMap[key] || []).push(row);
         }
     });
+
+    // Registre des types + visibilité : conserve le choix utilisateur pour les types encore présents.
+    const allTypes = getChantierTypes();
+    AppState.chantierTypes = allTypes;
+    if (!AppState.visibleChantierTypes || AppState.visibleChantierTypes.size === 0) {
+        AppState.visibleChantierTypes = new Set(allTypes);
+    } else {
+        AppState.visibleChantierTypes = new Set(allTypes.filter(t => AppState.visibleChantierTypes.has(t)));
+    }
+
+    // Valeur d'une colonne pour une commune : somme des lignes dont le type est visible.
+    // Sans colonne Type : comportement historique (ligne unique, valeur telle quelle).
+    const aggregate = (rows, col) => {
+        if (!rows.length) return null;
+        if (!typeCol) return rows[0][col];
+        const visible = rows.filter(r => isChantierTypeVisible(r[typeCol]));
+        if (!visible.length) return null;
+        const vals = visible.map(r => Number(r[col])).filter(Number.isFinite);
+        return vals.length ? vals.reduce((s, v) => s + v, 0) : null;
+    };
 
     const metricCols = getChantierMetricColumns();
 
@@ -402,16 +461,23 @@ function mergeChantiersIntoCommunes() {
     AppState.communesData.features.forEach(feature => {
         const p = feature.properties || (feature.properties = {});
         const insee = getCommuneInsee(p);
-        const match = chantierMap[insee];
+        const rows = chantierMap[insee] || [];
 
         metricCols.forEach(col => {
-            p[col] = match ? match[col] : null;
+            p[col] = aggregate(rows, col);
         });
 
-        if (historicalCol !== null) p.travaux2024 = match ? match[historicalCol] : null;
-        else p.travaux2024 = null;
-        if (projectedCol !== null) p.travaux2026Projete = match ? match[projectedCol] : null;
-        else p.travaux2026Projete = null;
+        p.travaux2024 = historicalCol !== null ? aggregate(rows, historicalCol) : null;
+        p.travaux2026Projete = projectedCol !== null ? aggregate(rows, projectedCol) : null;
+
+        if (typeCol && rows.length) {
+            const types = [...new Set(rows.map(r => String(r[typeCol] ?? "").trim()).filter(Boolean))];
+            p.typesChantier = types;
+            p.typeChantier = types[0] || "";
+        } else {
+            p.typesChantier = [];
+            p.typeChantier = "";
+        }
     });
 
     if (!AppState.currentMetric || !metricCols.includes(AppState.currentMetric)) {

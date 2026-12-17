@@ -240,6 +240,7 @@ function buildCommunePopupHtml(feature) {
             <div><b>INSEE :</b> ${escapeHtml(insee) || "—"}</div>
             <div><b>Base Opérationnelle :</b> ${escapeHtml(currentBO)}</div>
             ${p.originalBO && p.originalBO !== currentBO ? `<div><b>BO d’origine :</b> ${escapeHtml(p.originalBO)}</div>` : ""}
+            ${p.typesChantier && p.typesChantier.length ? `<div><b>Type(s) chantier :</b> ${escapeHtml(p.typesChantier.join(", "))}</div>` : ""}
             ${metricHtml ? `<hr style="border-color:rgba(148,163,184,0.2);margin:8px 0;">${metricHtml}` : ""}
         </div>
     `;

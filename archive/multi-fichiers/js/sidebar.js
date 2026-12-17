@@ -58,6 +58,61 @@ function renderChantierLegendFilters() {
 
         container.appendChild(label);
     });
+
+    renderChantierTypeFilters();
+}
+
+// Filtre par type de chantier (colonne « Type » facultative du fichier chantiers) :
+// une case par type, avec le nombre de communes concernées. Le décochage re-agrège
+// les métriques des communes (carte, stats, « Proposer », PDF suivent le filtre).
+function renderChantierTypeFilters() {
+    const container = document.getElementById("chantierTypeList");
+    const row = document.getElementById("chantierTypeRow");
+    if (!container) return;
+
+    const types = Array.isArray(AppState.chantierTypes) ? AppState.chantierTypes : [];
+    if (row) row.style.display = types.length ? "" : "none";
+    container.innerHTML = "";
+    if (!types.length) return;
+
+    const counts = {};
+    if (AppState.communesData && Array.isArray(AppState.communesData.features)) {
+        AppState.communesData.features.forEach(f => {
+            ((f.properties && f.properties.typesChantier) || []).forEach(t => { counts[t] = (counts[t] || 0) + 1; });
+        });
+    }
+
+    types.forEach(type => {
+        const isChecked = isChantierTypeVisible(type);
+        const label = document.createElement("label");
+        label.className = "filter-item";
+        label.innerHTML = `
+            <span class="filter-item-left">
+                <input type="checkbox" class="chantier-type-cb" data-type="${String(type).replace(/"/g, "&quot;")}" ${isChecked ? "checked" : ""}>
+                <span>${type}</span>
+            </span>
+            <span class="filter-item-count" title="Communes concernées">${counts[type] || 0}</span>
+        `;
+        const checkbox = label.querySelector("input");
+        checkbox.addEventListener("change", () => {
+            if (checkbox.checked) {
+                AppState.visibleChantierTypes.add(type);
+            } else {
+                AppState.visibleChantierTypes.delete(type);
+                // On interdit de tout décocher : liste vide = tous les types visibles.
+                if (AppState.visibleChantierTypes.size === 0) AppState.visibleChantierTypes.add(type);
+            }
+            if (typeof mergeChantiersIntoCommunes === "function") mergeChantiersIntoCommunes();
+            saveStateToSession();
+            renderChantierLegendFilters();
+            if (typeof window.onFiltersUpdated === "function") window.onFiltersUpdated();
+            if (typeof updateStatsPanelAndChart === "function") updateStatsPanelAndChart();
+            if (typeof renderCommuneDetail === "function" && typeof getSelectedCommuneFeature === "function") {
+                renderCommuneDetail(getSelectedCommuneFeature());
+            }
+        });
+        container.appendChild(label);
+    });
 }
 
 // Sélecteur d'affichage des incidents : Rien / une année / Tout cumulé, et légende des couleurs par année.
