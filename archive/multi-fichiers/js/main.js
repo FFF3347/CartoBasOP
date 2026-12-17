@@ -869,8 +869,16 @@ function bindSidebarAndImportEvents() {
     // Réglages vallées/cols (pénalité min + proximité km) : persistés en session, badge inter-vallées rafraîchi.
     const colPenaltyInput = document.getElementById("colPenaltyInput");
     const colProximityInput = document.getElementById("colProximityInput");
-    if (colPenaltyInput && window.Vallees) colPenaltyInput.value = String(window.Vallees.colPenaltyMin());
-    if (colProximityInput && window.Vallees) colProximityInput.value = String(window.Vallees.proximityKm());
+    if (colPenaltyInput && window.Vallees) {
+        colPenaltyInput.value = String(window.Vallees.colPenaltyMin());
+        // Valeur par défaut affichée en placeholder (20 min) pour la rendre explicite.
+        colPenaltyInput.placeholder = String(window.Vallees.colPenaltyMin());
+    }
+    if (colProximityInput && window.Vallees) {
+        colProximityInput.value = String(window.Vallees.proximityKm());
+        // Valeur par défaut affichée en placeholder (5 km) pour la rendre explicite.
+        colProximityInput.placeholder = String(window.Vallees.proximityKm());
+    }
     const applyColSettings = () => {
         if (colPenaltyInput) {
             const v = Number(colPenaltyInput.value);
