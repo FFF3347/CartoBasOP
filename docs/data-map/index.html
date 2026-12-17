@@ -1608,20 +1608,17 @@ function layout(){
   let y = 0;
   function walk(node, depth){
     const id = node.id;
-    if (depth > 0){
-      positions.set(id, { x: depth*LEVEL, y: y + ROW/2, node });
-    }
+    positions.set(id, { x: depth*LEVEL, y: y + ROW/2, node });
     if (node.children && !state.collapsed.has(id)){
       node.children.forEach(c => walk(c, depth+1));
       if (node.children.length){
         const first = positions.get(node.children[0].id), last = positions.get(node.children[node.children.length-1].id);
-        if (depth>0) positions.get(id).y = (first.y + last.y)/2;
+        positions.get(id).y = (first.y + last.y)/2;
       }
     }
     if (depth > 0) y += ROW;
   }
   walk(ROOT, 0);
-  positions.get("__root__").y = y/2;
   positions.get("__root__").x = -LEVEL;
 }
 
