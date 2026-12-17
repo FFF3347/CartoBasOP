@@ -19,10 +19,11 @@ function testName(name, fn) {
     }
 }
 
-testName("buildLanding : bandeau local + CTA (outil en ligne / téléchargement / guide / dépôt)", () => {
+testName("buildLanding : bandeau local + CTA (outil en ligne / choisir département / téléchargement / guide / dépôt)", () => {
     const html = build.buildLanding();
     assert.ok(html.includes('src="docs/CartoBasOp_Bandeau_V3.svg"'), "bandeau SVG local");
-    assert.ok(html.includes('href="cartobasop-standalone.html"'), "lien ouvrir l'outil");
+    assert.ok(html.includes('href="cartobasop-standalone.html?dep=40"'), "CTA ouvrir l'outil directement sur la carte (?dep=40)");
+    assert.ok(html.includes('href="cartobasop-standalone.html"'), "lien choisir un autre département");
     assert.ok(html.includes('download="cartobasop-standalone.html"'), "lien téléchargement");
     assert.ok(html.includes('href="docs/guide-express-cartobasop.html"'), "lien guide");
     assert.ok(html.includes("https://github.com/FFF3347/CartoBasOP"), "lien dépôt");
