@@ -19,13 +19,15 @@ function testName(name, fn) {
     }
 }
 
-testName("buildLanding : bandeau local + CTA (outil en ligne / téléchargement / guide / dépôt)", () => {
+testName("buildLanding : bandeau local + CTA (outil en ligne vers l'accueil départements / téléchargement / guide / dépôt)", () => {
     const html = build.buildLanding();
     assert.ok(html.includes('src="docs/CartoBasOp_Bandeau_V3.svg"'), "bandeau SVG local");
-    assert.ok(html.includes('href="cartobasop-standalone.html"'), "lien ouvrir l'outil");
+    assert.ok(html.includes('href="cartobasop-standalone.html"'), "CTA ouvrir l'outil (accueil avec départements 40/64/65)");
+    assert.ok(!html.includes('cartobasop-standalone.html?dep='), "pas de ?dep= forcé : l'outil s'ouvre sur son accueil");
     assert.ok(html.includes('download="cartobasop-standalone.html"'), "lien téléchargement");
     assert.ok(html.includes('href="docs/guide-express-cartobasop.html"'), "lien guide");
     assert.ok(html.includes("https://github.com/FFF3347/CartoBasOP"), "lien dépôt");
+    assert.ok(html.includes("À quoi ça sert"), "section explicative du projet");
 });
 
 testName("buildLanding : aucune ressource externe chargeante (src/href http hors <a>)", () => {
