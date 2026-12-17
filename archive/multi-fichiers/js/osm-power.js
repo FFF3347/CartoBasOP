@@ -8,7 +8,9 @@
      - HTB : au-dessus de 50 kV ;
      - tension inconnue : ligne/câble sans voltage exploitable (jamais classée
        arbitrairement HTA ou BT).
-   Postes : power=substation (source, sauf substation=distribution) et
+   Postes : power=substation (source si substation=transmission ou tension > 50 kV, sinon
+   poste HTA/BT — y compris quand aucun tag ni tension ne sont renseignés : en France, un
+   power=substation sans info est un poste de distribution HTA/BT, pas un poste source) et
    power=transformer / substation=distribution (poste HTA/BT).
    Hors connexion, le chargement live est indisponible (message explicite).
    ========================================================================== */
@@ -76,13 +78,14 @@
         if (power === "substation") {
             // La tension prime sur le tag substation= : en France, les postes source 63/20 kV
             // sont souvent tagués substation=distribution (la « distribution » OSM couvre le 63 kV).
-            // Règle : transmission ou tension > 50 kV -> poste source ; sinon distribution ou
-            // tension <= 50 kV -> poste HTA/BT ; sans aucune info -> poste source.
+            // Règle : transmission ou tension > 50 kV -> poste source ; tout le reste (distribution,
+            // tension <= 50 kV, ou AUCUNE info) -> poste HTA/BT : un power=substation non renseigné
+            // est un poste de distribution, jamais un poste source (sinon des centaines de faux
+            // postes source apparaissent sur le périmètre).
             const sub = String(tags.substation || "");
             const v = parseVoltage(tags.voltage);
             if (sub === "transmission" || (v !== null && v > HTA_MAX_V)) return ["posteSource"];
-            if (sub === "distribution" || v !== null) return ["posteHtaBt"];
-            return ["posteSource"];
+            return ["posteHtaBt"];
         }
         if (power === "plant" || power === "generator") return ["posteSource"];
         if (power === "line" || power === "cable") {
