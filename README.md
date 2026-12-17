@@ -27,7 +27,6 @@ simulez des rééquilibrages entre BO (« Proposer »), exportez le résultat
 - 🖼️ [Vignette](docs/vignette-cartobasop.svg) · [Flyer A4](docs/flyer-cartobasop.html) · [Bandeau 1800×480](docs/CartoBasOp_Bandeau_V3.svg)
 - ✅ [Checklist de recette navigateur](docs/recette-standalone.md)
 - 🆕 [Changelog](docs/CHANGELOG.md) (aussi embarqué dans l'app, bouton « 🆕 Nouveautés »)
-- 📜 [Mode opératoire (PDF)](docs/CartoBasOp_Mode_Operatoire_V2.pdf)
 
 > **Distribution officielle : le fichier autonome uniquement.** La version multi-fichiers
 > (développement) est archivée dans [`archive/multi-fichiers/`](archive/multi-fichiers/README.md).
