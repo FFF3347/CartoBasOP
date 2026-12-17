@@ -4,246 +4,98 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>CartoBasOp France — Accueil</title>
+    <title>CartoBasOp — Accueil</title>
+    <meta name="description" content="Cartographie et reventilation des Bases Opérationnelles par commune : chantiers (INSEE), incidents HTA géolocalisés, simulation de rééquilibrage BO, exports CSV/Excel/PDF. 100 % dans votre navigateur.">
     <link rel="stylesheet" href="css/theme.css">
     <style>
-        .home-wrapper {
-            min-height: 100vh;
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            padding: 40px 20px;
-            background: radial-gradient(circle at top, rgba(56, 189, 248, 0.08), transparent 55%), var(--bg-primary);
-        }
+        body { line-height: 1.55; }
+        .wrap { max-width: 1080px; margin: 0 auto; padding: 0 20px; }
 
-        .hero {
-            max-width: 960px;
-            width: 100%;
-            text-align: center;
-        }
 
-        .hero-topbar {
-            display: flex;
-            justify-content: flex-end;
-            margin-bottom: 16px;
-        }
+        section { padding: 34px 0; }
+        h2 { font-size: clamp(22px, 3vw, 30px); font-weight: 800; margin: 0 0 6px; color: var(--text-primary); }
+        h2 .k { color: var(--accent-primary); margin-right: 6px; }
+        p.lead { color: var(--text-secondary); max-width: 840px; margin: 4px 0 18px; }
 
-        .hero h1 {
-            margin: 0 0 18px;
-            font-size: 46px;
-            font-weight: 800;
-            letter-spacing: -0.02em;
-            color: var(--text-primary);
-        }
+        .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }
+        .card { background: var(--bg-secondary); border: 1px solid var(--border-subtle); border-radius: 16px; padding: 18px; box-shadow: var(--shadow-sm); }
+        .card h3 { margin: 0 0 6px; font-size: 17px; color: var(--text-primary); }
+        .card h3 .ic { margin-right: 6px; }
+        .card p { margin: 0; color: var(--text-secondary); font-size: 14px; }
 
-        .subtitle {
-            max-width: 740px;
-            margin: 0 auto;
-            font-size: 17px;
-            line-height: 1.7;
-            color: var(--text-secondary);
-        }
+        .steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; counter-reset: s; }
+        .step { background: var(--bg-secondary); border: 1px solid var(--border-subtle); border-radius: 16px; padding: 18px; box-shadow: var(--shadow-sm); }
+        .step b.n { display: inline-flex; width: 26px; height: 26px; border-radius: 50%; background: var(--accent-primary); color: #082f49; align-items: center; justify-content: center; margin-right: 8px; font-size: 14px; }
+        .step h3 { display: inline; margin: 0; font-size: 16px; color: var(--text-primary); }
+        .step p { margin: 8px 0 0; color: var(--text-secondary); font-size: 14px; }
 
-        .info-box {
-            margin-top: 32px;
-            background: var(--bg-secondary);
-            border: 1px solid var(--border-subtle);
-            padding: 26px 28px;
-            border-radius: var(--radius-lg);
-            text-align: left;
-            box-shadow: var(--shadow-md);
-        }
+        .note { background: rgba(245, 158, 11, 0.10); border: 1px solid rgba(245, 158, 11, 0.45); color: #fbbf24; border-radius: 12px; padding: 14px 16px; font-size: 14px; max-width: 840px; }
+        .privacy { background: rgba(34, 197, 94, 0.08); border: 1px solid rgba(34, 197, 94, 0.4); border-radius: 16px; padding: 18px 20px; }
+        .privacy p { margin: 6px 0 0; color: var(--text-secondary); font-size: 14px; }
 
-        .info-box h2 {
-            margin: 0 0 12px;
-            font-size: 18px;
-            color: var(--accent-primary);
-        }
+        .department-grid { display: flex; justify-content: center; gap: 20px; flex-wrap: wrap; margin-top: 16px; }
+        .department-card { width: 190px; padding: 26px 20px; border-radius: var(--radius-lg); background: var(--bg-secondary); border: 1px solid var(--border-subtle); cursor: pointer; transition: transform var(--transition-base), border-color var(--transition-base), box-shadow var(--transition-base); box-shadow: var(--shadow-sm); }
+        .department-card:hover { transform: translateY(-4px); border-color: var(--accent-primary); box-shadow: var(--shadow-md); }
+        .dep-number { font-size: 44px; font-weight: 800; line-height: 1.1; color: var(--accent-primary); }
+        .dep-name { margin-top: 10px; font-size: 17px; font-weight: 600; color: var(--text-primary); }
+        .dep-count { margin-top: 6px; font-size: 13px; color: var(--text-muted); }
 
-        .info-box p {
-            margin: 0 0 10px;
-            line-height: 1.7;
-            color: var(--text-secondary);
-        }
+        .other-depts { max-width: 740px; margin: 18px auto 0; text-align: left; background: var(--bg-secondary); border: 1px solid var(--border-subtle); border-radius: var(--radius-lg); padding: 12px 16px; }
+        .other-depts summary { cursor: pointer; font-size: 14px; font-weight: 600; color: var(--accent-primary); list-style: none; }
+        .other-depts summary::before { content: "▶"; display: inline-block; margin-right: 6px; transition: transform var(--transition-base); }
+        .other-depts[open] summary::before { transform: rotate(90deg); }
+        .other-depts-body { margin-top: 10px; }
+        .other-depts-row { display: flex; gap: 8px; margin-top: 8px; }
+        .other-depts-row input { flex: 1; }
+        .other-depts .helper-text { margin: 6px 0 0; font-size: 12px; color: var(--text-muted); line-height: 1.5; }
+        .other-depts .error-text { color: #f87171; }
 
-        .info-box p:last-child {
-            margin-bottom: 0;
-        }
+        ul.links { columns: 2; column-gap: 32px; padding-left: 18px; color: var(--text-secondary); font-size: 14px; }
+        ul.links li { margin: 6px 0; break-inside: avoid; }
+        a { color: var(--accent-primary); }
 
-        .choose-title {
-            margin: 34px 0 22px;
-            font-size: 18px;
-            font-weight: 600;
-            color: var(--text-primary);
-        }
+        details.faq { background: var(--bg-secondary); border: 1px solid var(--border-subtle); border-radius: 12px; padding: 12px 16px; margin: 8px 0; }
+        details.faq summary { font-weight: 700; cursor: pointer; color: var(--text-primary); }
+        details.faq p { margin: 8px 0 4px; color: var(--text-secondary); font-size: 14px; }
 
-        .department-grid {
-            display: flex;
-            justify-content: center;
-            gap: 20px;
-            flex-wrap: wrap;
-        }
+        footer { border-top: 1px solid var(--border-subtle); margin-top: 20px; padding: 26px 0 40px; color: var(--text-muted); font-size: 13px; text-align: center; }
+        footer a { margin: 0 6px; }
+        .footer-nav { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-bottom: 12px; }
+        .footer-nav a, .footer-nav button { display: inline-flex; align-items: center; padding: 6px 12px; border: 1px solid var(--border-strong); border-radius: 999px; background: var(--bg-secondary); color: var(--text-primary); font-size: 12.5px; text-decoration: none; cursor: pointer; }
+        .footer-nav a:hover, .footer-nav button:hover { border-color: var(--accent-primary); }
 
-        .department-card {
-            width: 190px;
-            padding: 26px 20px;
-            border-radius: var(--radius-lg);
-            background: var(--bg-secondary);
-            border: 1px solid var(--border-subtle);
-            cursor: pointer;
-            transition: transform var(--transition-base), border-color var(--transition-base), box-shadow var(--transition-base);
-            box-shadow: var(--shadow-sm);
-        }
+        .modal-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; padding-bottom: 10px; border-bottom: 1px solid var(--border-subtle); }
+        .modal-header h2 { margin: 0; font-size: 20px; color: var(--accent-primary); }
+        .missions-list { margin: 12px 0 0; padding-left: 20px; color: var(--text-secondary); line-height: 1.7; }
+        .missions-list li { margin-bottom: 8px; }
 
-        .department-card:hover {
-            transform: translateY(-4px);
-            border-color: var(--accent-primary);
-            box-shadow: var(--shadow-md);
-        }
-
-        .dep-number {
-            font-size: 44px;
-            font-weight: 800;
-            line-height: 1.1;
-            color: var(--accent-primary);
-        }
-
-        .dep-name {
-            margin-top: 10px;
-            font-size: 17px;
-            font-weight: 600;
-            color: var(--text-primary);
-        }
-
-        .dep-count {
-            margin-top: 6px;
-            font-size: 13px;
-            color: var(--text-muted);
-        }
-
-        .modal-header {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            margin-bottom: 14px;
-            padding-bottom: 10px;
-            border-bottom: 1px solid var(--border-subtle);
-        }
-
-        .modal-header h2 {
-            margin: 0;
-            font-size: 20px;
-            color: var(--accent-primary);
-        }
-
-        .missions-list {
-            margin: 12px 0 0;
-            padding-left: 20px;
-            color: var(--text-secondary);
-            line-height: 1.7;
-        }
-
-        .missions-list li {
-            margin-bottom: 8px;
-        }
-
-        .other-depts {
-            max-width: 740px;
-            margin: 18px auto 0;
-            text-align: left;
-            background: var(--bg-secondary);
-            border: 1px solid var(--border-subtle);
-            border-radius: var(--radius-lg);
-            padding: 12px 16px;
-        }
-
-        .other-depts summary {
-            cursor: pointer;
-            font-size: 14px;
-            font-weight: 600;
-            color: var(--accent-primary);
-            list-style: none;
-        }
-
-        .other-depts summary::before {
-            content: "▶";
-            display: inline-block;
-            margin-right: 6px;
-            transition: transform var(--transition-base);
-        }
-
-        .other-depts[open] summary::before {
-            transform: rotate(90deg);
-        }
-
-        .other-depts-body {
-            margin-top: 10px;
-        }
-
-        .other-depts-row {
-            display: flex;
-            gap: 8px;
-            margin-top: 8px;
-        }
-
-        .other-depts-row input {
-            flex: 1;
-        }
-
-        .other-depts .helper-text {
-            margin: 6px 0 0;
-            font-size: 12px;
-            color: var(--text-muted);
-            line-height: 1.5;
-        }
-
-        .other-depts .error-text {
-            color: #f87171;
-        }
+        @media (max-width: 640px) { ul.links { columns: 1; } }
     </style>
 </head>
 
 <body>
-    <main class="home-wrapper">
-        <div class="hero">
-            <div class="hero-topbar">
-                <a class="js-open-guide" href="docs/guide-express-cartobasop.html" target="_blank" rel="noopener" role="button" style="display:inline-flex;align-items:center;padding:6px 12px;border:1px solid var(--border-strong);border-radius:var(--radius-md);background:var(--bg-secondary);color:var(--text-primary);font-size:13px;text-decoration:none;">
-                    📖 Guide express
-                </a>
-                <button type="button" id="openMissionsBtn">
-                    🎯 Missions du projet
-                </button>
-                <button type="button" id="openChangelogBtn">🆕 Nouveautés</button>
-                <a href="https://fff3347.github.io/CartoBasOP/cartobasop-standalone.html" target="_blank" rel="noopener" role="button" title="Ouvrir l'application en ligne (hébergement GitHub Pages)" style="display:inline-flex;align-items:center;padding:6px 12px;border:1px solid var(--border-strong);border-radius:var(--radius-md);background:var(--bg-secondary);color:var(--text-primary);font-size:13px;text-decoration:none;">
-                    ▶ App en ligne
-                </a>
-                <a href="https://github.com/FFF3347/CartoBasOP" target="_blank" rel="noopener" role="button" title="Dépôt public GitHub (code source)" style="display:inline-flex;align-items:center;padding:6px 12px;border:1px solid var(--border-strong);border-radius:var(--radius-md);background:var(--bg-secondary);color:var(--text-primary);font-size:13px;text-decoration:none;">
-                    ★ Code source (GitHub)
-                </a>
+    <main class="wrap">
+        <section aria-labelledby="fonctions">
+            <h2 id="fonctions"><span class="k">✨</span>Fonctionnalités</h2>
+            <div class="grid">
+                <div class="card"><h3><span class="ic">🗺️</span>6 fonds de carte</h3><p>Plan, plan sombre, courbes de niveau, altitude (hillshade), satellite, ou sans fond — totalement hors-ligne.</p></div>
+                <div class="card"><h3><span class="ic">⚖️</span>Étude automatique « Proposer »</h3><p>Rééquilibrage des BO avec mode « limitrophe » (pas de trou interne) ; communes basculées marquées ★.</p></div>
+                <div class="card"><h3><span class="ic">⛰️</span>Passage des vallées</h3><p>Trajet commune↔siège franchissant un col tagué « vallée via col X » avec pénalité de trajet réglable (défaut +20 min, proximité 5 km).</p></div>
+                <div class="card"><h3><span class="ic">👥</span>Effectifs par BO</h3><p>Onglet EFFECTIFS du fichier BO : ratios « Ch./agent » et « Inc./agent » avant/après dans le PDF.</p></div>
+                <div class="card"><h3><span class="ic">⚡</span>Incidents HTA</h3><p>Rattachement par périmètre puis par proximité (&lt; 2 km), cumul toutes années ; couleur par année ou selon le nb de clients coupés.</p></div>
+                <div class="card"><h3><span class="ic">🔌</span>Réseau élec. OSM</h3><p>Couches HTB/HTA/BT/postes en live (Overpass) ou depuis un fichier local pour le hors-ligne.</p></div>
+                <div class="card"><h3><span class="ic">📊</span>Exports</h3><p>Bascules de communes (CSV), nouveaux périmètres BO (Excel), dossier PDF complet (tableaux avant/après, délais de route, cartes par BO).</p></div>
+                <div class="card"><h3><span class="ic">📶</span>Hors-ligne</h3><p>Fond GeoJSON local de secours pour 40 / 64 / 65 si l'API officielle des communes est indisponible.</p></div>
             </div>
+        </section>
 
-            <h1>CartoBasOp France</h1>
-
-            <p class="subtitle">
-                Visualisez sur une carte par commune les données de vos bases opérationnelles :
-                chantiers inventoriés via code INSEE et incidents localisés par coordonnées X/Y,
-                puis <b>rééquilibrez les périmètres des BO</b> (« Lancer l'étude automatique »), avec repli automatique hors-ligne si l'accès réseau est indisponible.
-            </p>
-
-            <section class="info-box">
-                <h2>Principe</h2>
-                <p>
-                    Chaque commune est colorée selon son volume de chantiers et sa bordure reflète
-                    son affectation à une Base Opérationnelle (BO).
-                </p>
-                <p>
-                    Importez vos fichiers Excel (<b>.xlsx</b>) ou CSV pour les <b>chantiers</b> (INSEE + colonnes de valeurs),
-                    les <b>bases opérationnelles</b> (affectation par commune, + effectifs facultatifs) et les <b>incidents</b> (coordonnées X/Y),
-                    puis exportez le résultat : <b>bascules (CSV)</b>, <b>nouvelles BO (Excel)</b> ou <b>dossier complet (PDF)</b>.
-                </p>
-            </section>
-
-            <h3 class="choose-title">Choisissez un département pour commencer :</h3>
+        <section aria-labelledby="utilisation">
+            <h2 id="utilisation"><span class="k">🚀</span>Utilisation en 3 étapes</h2>
+            <div class="steps">
+                <div class="step"><b class="n">1</b><h3>Choisissez un département</h3><p>Cliquez sur une carte ci-dessous (40 / 64 / 65, hors-ligne garanti) ou saisissez d'autres codes.</p></div>
+                <div class="step"><b class="n">2</b><h3>Importez vos 3 fichiers</h3><p>Zone de dépôt unique : <b>Chantiers</b>, <b>Bases Op.</b>, <b>Incidents</b> (.xlsx/.csv) — le type est détecté automatiquement.</p></div>
+                <div class="step"><b class="n">3</b><h3>Lancez l'étude et exportez</h3><p>« Lancer l'étude automatique », ajustez les bascules, puis exportez CSV / Excel / dossier PDF.</p></div>
+            </div>
 
             <div class="department-grid" id="departmentGrid"></div>
 
@@ -262,8 +114,55 @@
                     <p class="helper-text error-text" id="otherDeptsError" role="alert"></p>
                 </div>
             </details>
-        </div>
+        </section>
+
+        <section aria-labelledby="confidentialite">
+            <div class="privacy">
+                <h2 id="confidentialite"><span class="k">🔒</span>Confidentialité</h2>
+                <p>Tout est lu et calculé <b>dans votre navigateur</b> : vos fichiers chantiers / BO / incidents ne quittent jamais votre machine (lus en session, conservés uniquement dans le stockage local de votre navigateur). Aucune donnée métier n'est embarquée dans le dépôt.</p>
+            </div>
+        </section>
+
+        <section aria-labelledby="sources">
+            <h2 id="sources"><span class="k">📚</span>Sources des données</h2>
+            <ul class="links">
+                <li><a href="https://geo.api.gouv.fr/departements/40/communes">API officielle geo.api.gouv.fr</a> — contours des communes (repli : GeoJSON embarqués 40/64/65)</li>
+                <li><a href="https://www.openstreetmap.org/">OpenStreetMap</a> via <a href="https://overpass-api.de/">Overpass</a> — réseau électrique HTB/HTA/BT et cols (mountain_pass)</li>
+                <li><a href="https://router.project-osrm.org/">OSRM</a> — temps de route réels (estimation hors-ligne sinon)</li>
+                <li>Fonds de carte : <a href="https://www.arcgis.com/">Esri ArcGIS</a> &amp; <a href="https://opentopomap.org/">OpenTopoMap</a></li>
+                <li>Chantiers : PowerBI « PilotAPA », onglet « 3.1 – Pilotage Chantiers » (TCD par INSEE et par année)</li>
+                <li>Incidents HTA : portail ETARESO, onglet « B.I.E. / Liste des BIE » (coordonnées X/Y Lambert-93)</li>
+                <li>Bases Opérationnelles : fichier APOR « Liste Communes par AO et BO » (+ onglet EFFECTIFS facultatif)</li>
+            </ul>
+        </section>
+
+        <section aria-labelledby="faq">
+            <h2 id="faq"><span class="k">❓</span>FAQ</h2>
+            <details class="faq"><summary>Mes fichiers sont-ils envoyés quelque part ?</summary><p>Non : 100 % local, rien n'est envoyé ni committé dans le dépôt.</p></details>
+            <details class="faq"><summary>Puis-je l'utiliser hors ligne ?</summary><p>Oui : le fichier autonome embarque les fonds GeoJSON des départements 40 / 64 / 65 ; en ligne, tous les départements sont chargés via l'API officielle.</p></details>
+            <details class="faq"><summary>Comment sont détectés les fichiers déposés ?</summary><p>Automatiquement d'après leur contenu (en-têtes ou format positionnel) : Chantiers, Bases Op., Incidents ou scénario GeoJSON.</p></details>
+            <details class="faq"><summary>Que signifient les ★ sur la carte ?</summary><p>Les communes basculées par l'étude automatique « Proposer ».</p></details>
+            <details class="faq"><summary>Chaque ouverture repart-elle à zéro ?</summary><p>Oui : réimportez vos 3 fichiers à chaque session (les préférences légères restent en session navigateur).</p></details>
+        </section>
+
     </main>
+
+    <footer>
+        <div class="wrap">
+            <nav class="footer-nav" aria-label="Liens et outils">
+                <a class="js-open-guide" href="docs/guide-express-cartobasop.html" target="_blank" rel="noopener">📖 Guide express</a>
+                <button type="button" id="openMissionsBtn">🎯 Missions du projet</button>
+                <button type="button" id="openChangelogBtn">🆕 Nouveautés</button>
+                <a href="https://fff3347.github.io/CartoBasOP/cartobasop-standalone.html" target="_blank" rel="noopener">▶ App en ligne</a>
+                <a href="https://github.com/FFF3347/CartoBasOP" target="_blank" rel="noopener">★ Code source (GitHub)</a>
+            </nav>
+            CartoBasOp · cartographie et reventilation des Bases Opérationnelles<br>
+            <a href="https://github.com/FFF3347/CartoBasOP/blob/main/README.md">README</a> ·
+            <a href="https://github.com/FFF3347/CartoBasOP/blob/main/docs/CHANGELOG.md">CHANGELOG</a> ·
+            <a href="https://fff3347.github.io/CartoBasOP/cartobasop-standalone.html" target="_blank" rel="noopener">Ouvrir l'outil</a> ·
+            <a href="https://github.com/FFF3347/CartoBasOP">GitHub</a> · © 2026 FFF3347
+        </div>
+    </footer>
 
     <!-- Pop-up des missions du projet -->
     <!-- Pop-up des nouveautés (changelog embarqué) -->
