@@ -99,9 +99,8 @@ const SPA_GLUE = `
                 window.showHomeView();
             });
         });
-        // Le standalone s'ouvre directement sur la carte (département : ?dep=...,
-        // sinon session, sinon défaut 65) — l'accueil reste accessible via « 🏠 Accueil ».
-        window.showCarteView();
+        const params = new URLSearchParams(window.location.search);
+        if (params.get("dep")) window.showCarteView();
     });
 })();
 `;
@@ -415,8 +414,7 @@ a{color:var(--accent)}
   <h1>CartoBasOp</h1>
   <p class="baseline">Cartographiez et <b>rééquilibrez les périmètres de vos Bases Opérationnelles (BO)</b> : chantiers par commune (INSEE), incidents HTA géolocalisés, étude automatique « Proposer », exports CSV / Excel / dossier PDF.</p>
   <div class="cta">
-    <a class="btn p" href="cartobasop-standalone.html?dep=40" title="Ouvre directement la carte du département 40 (modifiable ensuite dans l'outil)">🚀 Ouvrir l'outil en ligne</a>
-    <a class="btn s" href="cartobasop-standalone.html" title="Accueil de l'outil : choisir le département (40/64/65 ou autre)">🗺️ Choisir un autre département</a>
+    <a class="btn p" href="cartobasop-standalone.html" title="Ouvre l'outil : page d'accueil avec les départements 40 / 64 / 65 (ou autres) en grand">🚀 Ouvrir l'outil en ligne</a>
     <a class="btn s" href="cartobasop-standalone.html" download="cartobasop-standalone.html">⬇️ Télécharger le fichier autonome</a>
     <a class="btn s" href="docs/guide-express-cartobasop.html">📖 Guide express</a>
     <a class="btn s" href="https://github.com/FFF3347/CartoBasOP">📦 Voir le dépôt</a>
@@ -424,6 +422,18 @@ a{color:var(--accent)}
   <p class="hint">Téléchargement = un seul fichier <code>cartobasop-standalone.html</code> autonome, utilisable hors-ligne (fond GeoJSON local 40 / 64 / 65).</p>
 </header>
 <main class="wrap">
+  <section aria-labelledby="projet">
+    <h2 id="projet">🎯 À quoi ça sert ?</h2>
+    <p style="max-width:840px;margin:4px 0 0;color:var(--mute);font-size:15px">
+      CartoBasOp aide à <b style="color:var(--ink)">répartir les communes entre Bases Opérationnelles (BO)</b> pour équilibrer
+      la charge de chantiers, sans casser les périmètres ni les Agences Interventions : importez vos fichiers
+      <b>chantiers</b> (INSEE + volumes par année), <b>frontières BO/AI</b> et <b>incidents HTA</b> (X/Y géolocalisés),
+      visualisez la carte par commune, lancez l'étude automatique « Proposer » (bascules ★ réversibles, mode limitrophe,
+      effectifs par BO, passage des vallées/cols), puis exportez <b>CSV / Excel / dossier PDF</b>.
+      Un seul fichier HTML autonome, utilisable <b>hors-ligne</b> (fonds 40/64/65 embarqués) ; vos fichiers restent
+      <b>100 % dans votre navigateur</b>.
+    </p>
+  </section>
   <section aria-labelledby="aperçu">
     <h2 id="aperçu">✨ En bref</h2>
     <div class="grid">
@@ -437,7 +447,7 @@ a{color:var(--accent)}
 <footer>
   <div class="wrap">
     CartoBasOp · © 2026 FFF3347<br>
-    <a href="README.md">README</a> · <a href="docs/CHANGELOG.md">CHANGELOG</a> · <a href="docs/guide-express-cartobasop.html">Guide express</a> · <a href="cartobasop-standalone.html?dep=40">Ouvrir l'outil</a> · <a href="https://github.com/FFF3347/CartoBasOP">GitHub</a>
+    <a href="README.md">README</a> · <a href="docs/CHANGELOG.md">CHANGELOG</a> · <a href="docs/guide-express-cartobasop.html">Guide express</a> · <a href="cartobasop-standalone.html">Ouvrir l'outil</a> · <a href="https://github.com/FFF3347/CartoBasOP">GitHub</a>
   </div>
 </footer>
 </body>
