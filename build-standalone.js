@@ -14,8 +14,8 @@
      scripts/fonds présents) avant écriture.
 
    Usage :
-     node build-standalone.js              -> régénère dist/ + cartobasop-standalone.html
-     node build-standalone.js --check      -> vérifie que le fichier canonique est à jour (exit 1 si obsolète)
+     node build-standalone.js              -> régénère dist/ + cartobasop-standalone.html + index.html (racine, page d'accueil Pages)
+     node build-standalone.js --check      -> vérifie que les fichiers canoniques sont à jour (exit 1 si obsolètes)
      node build-standalone.js --no-cache   -> force le re-téléchargement des CDN
      node build-standalone.js --allow-external -> autorise les balises CDN externes en repli (déconseillé)
    ========================================================================== */
@@ -32,6 +32,9 @@ const SRC = path.join(ROOT, "archive", "multi-fichiers");
 const DIST_DIR = path.join(ROOT, "dist");
 const OUTPUT = path.join(DIST_DIR, "cartobasop.html");
 const CANONICAL_OUTPUT = path.join(ROOT, "cartobasop-standalone.html");
+// Page d'accueil servie par GitHub Pages à la racine du site (la racine n'a pas d'index.html
+// sinon Pages retombe sur le README) : landing autonome avec bandeau + boutons liens.
+const LANDING_OUTPUT = path.join(ROOT, "index.html");
 const CDN_CACHE_DIR = path.join(ROOT, ".build-cache");
 const DEPARTMENTS = ["40", "64", "65"];
 
@@ -369,6 +372,77 @@ ${localScripts}
     return { html, cdnCount: cdn.count };
 }
 
+// Landing page racine (GitHub Pages) : autonome, aucune ressource externe chargeante
+// (liens de navigation <a href> autorisés, images en chemin relatif uniquement).
+function buildLanding() {
+    return `<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CartoBasOp — Accueil</title>
+<meta name="description" content="Cartographie et reventilation des Bases Opérationnelles par commune : chantiers (INSEE), incidents HTA géolocalisés, rééquilibrage BO, exports CSV/Excel/PDF. 100 % dans votre navigateur.">
+<style>
+:root{--bg:#0f172a;--card:#1e293b;--line:rgba(148,163,184,.18);--ink:#f8fafc;--mute:#94a3b8;--accent:#38bdf8}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;background:radial-gradient(circle at top,rgba(56,189,248,.14),transparent 60%),var(--bg);color:var(--ink);line-height:1.55;min-height:100vh;display:flex;flex-direction:column}
+.wrap{max-width:1080px;margin:0 auto;padding:0 20px}
+header.hero{text-align:center;padding:48px 0 40px}
+header.hero img.banner{max-width:min(760px,92%);height:auto;border-radius:16px;box-shadow:0 16px 40px rgba(0,0,0,.5)}
+h1{font-size:clamp(28px,5vw,44px);font-weight:800;margin:18px 0 6px;letter-spacing:-.02em}
+p.baseline{font-size:clamp(15px,2.2vw,19px);max-width:780px;margin:0 auto 24px;color:#cbd5e1}
+.cta{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
+.btn{display:inline-block;padding:13px 24px;border-radius:999px;font-weight:700;text-decoration:none;font-size:16px;border:1px solid transparent}
+.btn.p{background:var(--accent);color:#082f49}
+.btn.s{background:rgba(148,163,184,.12);color:var(--ink);border-color:rgba(148,163,184,.35)}
+.btn:hover{filter:brightness(1.12)}
+p.hint{margin:14px 0 0;font-size:13px;color:var(--mute)}
+section{padding:8px 0 30px;text-align:center}
+h2{font-size:clamp(20px,3vw,26px);font-weight:800;margin:0 0 14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px;text-align:left}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px 18px}
+.card h3{margin:0 0 6px;font-size:16px}
+.card p{margin:0;color:var(--mute);font-size:14px}
+footer{border-top:1px solid var(--line);margin-top:auto;padding:22px 0 32px;color:var(--mute);font-size:13px;text-align:center}
+footer a{color:var(--accent);margin:0 6px}
+a{color:var(--accent)}
+</style>
+</head>
+<body>
+<header class="hero wrap">
+  <img class="banner" src="docs/CartoBasOp_Bandeau_V3.svg" alt="CartoBasOp — cartographie et reventilation des Bases Opérationnelles par commune, 100 % dans votre navigateur">
+  <h1>CartoBasOp</h1>
+  <p class="baseline">Cartographiez et <b>rééquilibrez les périmètres de vos Bases Opérationnelles (BO)</b> : chantiers par commune (INSEE), incidents HTA géolocalisés, étude automatique « Proposer », exports CSV / Excel / dossier PDF.</p>
+  <div class="cta">
+    <a class="btn p" href="cartobasop-standalone.html">🚀 Ouvrir l'outil en ligne</a>
+    <a class="btn s" href="cartobasop-standalone.html" download="cartobasop-standalone.html">⬇️ Télécharger le fichier autonome</a>
+    <a class="btn s" href="docs/guide-express-cartobasop.html">📖 Guide express</a>
+    <a class="btn s" href="https://github.com/FFF3347/CartoBasOP">📦 Voir le dépôt</a>
+  </div>
+  <p class="hint">Téléchargement = un seul fichier <code>cartobasop-standalone.html</code> autonome, utilisable hors-ligne (fond GeoJSON local 40 / 64 / 65).</p>
+</header>
+<main class="wrap">
+  <section aria-labelledby="aperçu">
+    <h2 id="aperçu">✨ En bref</h2>
+    <div class="grid">
+      <div class="card"><h3>🗺️ Carte par commune</h3><p>6 fonds de carte, chantiers par tranche de volume, bordure = BO, incidents HTA géolocalisés.</p></div>
+      <div class="card"><h3>⚖️ Rééquilibrage BO</h3><p>« Lancer l'étude automatique » (mode limitrophe), bascules ★, effectifs par BO, passage des vallées/cols.</p></div>
+      <div class="card"><h3>📊 Exports</h3><p>Bascules (CSV), nouvelles BO (Excel), dossier PDF complet (avant/après, délais de route, cartes par BO).</p></div>
+      <div class="card"><h3>🔒 100 % local</h3><p>Vos fichiers ne quittent jamais votre navigateur ; rien n'est committé dans le dépôt.</p></div>
+    </div>
+  </section>
+</main>
+<footer>
+  <div class="wrap">
+    CartoBasOp · © 2026 FFF3347<br>
+    <a href="README.md">README</a> · <a href="docs/CHANGELOG.md">CHANGELOG</a> · <a href="docs/guide-express-cartobasop.html">Guide express</a> · <a href="cartobasop-standalone.html">Ouvrir l'outil</a> · <a href="https://github.com/FFF3347/CartoBasOP">GitHub</a>
+  </div>
+</footer>
+</body>
+</html>
+`;
+}
+
 async function build(options = {}) {
     const { html, cdnCount } = await buildHtml(options);
     if (options.write === false) return html;
@@ -377,10 +451,13 @@ async function build(options = {}) {
     fs.writeFileSync(OUTPUT, html);
     // Fichier canonique livré à la racine (copie exacte de dist/).
     fs.writeFileSync(CANONICAL_OUTPUT, html);
+    // Page d'accueil servie par GitHub Pages à la racine du site.
+    fs.writeFileSync(LANDING_OUTPUT, buildLanding());
 
     const sizeMb = (Buffer.byteLength(html) / 1048576).toFixed(1);
     console.log(`OK ${path.relative(ROOT, OUTPUT)} généré (${sizeMb} Mo)`);
     console.log(`OK ${path.relative(ROOT, CANONICAL_OUTPUT)} synchronisé (${sizeMb} Mo)`);
+    console.log(`OK ${path.relative(ROOT, LANDING_OUTPUT)} (page d'accueil Pages) synchronisé`);
     console.log(`${cdnCount} librairies CDN inlinées, ${JS_ORDER.length} scripts locaux inlinés, fonds ${DEPARTMENTS.join("/")} embarqués.`);
     return html;
 }
@@ -393,12 +470,17 @@ async function checkUpToDate(options = {}) {
         return false;
     }
     const current = fs.readFileSync(CANONICAL_OUTPUT, "utf8");
-    if (current === html) {
-        console.log("OK cartobasop-standalone.html est à jour.");
-        return true;
+    if (current !== html) {
+        console.error("OBSOLÈTE : cartobasop-standalone.html diffère des sources — exécutez `node build-standalone.js`");
+        return false;
     }
-    console.error("OBSOLÈTE : cartobasop-standalone.html diffère des sources — exécutez `node build-standalone.js`");
-    return false;
+    if (!fs.existsSync(LANDING_OUTPUT) || fs.readFileSync(LANDING_OUTPUT, "utf8") !== buildLanding()) {
+        console.error("OBSOLÈTE : index.html (racine) diffère du généré — exécutez `node build-standalone.js`");
+        return false;
+    }
+    console.log("OK cartobasop-standalone.html est à jour.");
+    console.log("OK index.html (racine) est à jour.");
+    return true;
 }
 
 // Markdown très léger -> HTML (changelog) : titres #..####, listes à puces, **gras**, `code`, paragraphes.
@@ -422,7 +504,7 @@ function mdToHtml(md) {
     return out.join("\n");
 }
 
-module.exports = { build, buildHtml, checkUpToDate, verifySourceConsistency, selfVerify, fetchText, mdToHtml, JS_ORDER, CANONICAL_OUTPUT, OUTPUT };
+module.exports = { build, buildHtml, buildLanding, checkUpToDate, verifySourceConsistency, selfVerify, fetchText, mdToHtml, JS_ORDER, CANONICAL_OUTPUT, LANDING_OUTPUT, OUTPUT };
 
 if (require.main === module) {
     const args = process.argv.slice(2);
