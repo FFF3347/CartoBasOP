@@ -502,6 +502,7 @@ const AppState = {
     visibleBOs: new Set([DEFAULT_BO]),
     visibleRangesChantier: new Set(DEFAULT_RANGES_CHANTIER.map(r => r.key)),
     incidentDisplay: "all",
+    incidentColorByClients: false, // pastilles incidents colorées selon le nb de clients coupés (blanc->noir) au lieu de l'année
     moves: {},
     proposalMoves: {},
     proposalAdjacency: null,

@@ -85,7 +85,7 @@ function renderIncidentDisplay() {
         ...years.slice().sort((a, b) => Number(a) - Number(b)).map(year => ({
             value: year, label: year, title: `Afficher que ${year}`
         })),
-        { value: IY.MODE_ALL, label: "Tout cumulé", title: "Afficher toutes les années, une couleur par année" }
+        { value: IY.MODE_ALL, label: "Tout cumulé", title: "Afficher toutes les années (couleur par année, sauf si l'option « clients coupés » est cochée)" }
     ];
 
     group.innerHTML = "";
@@ -104,6 +104,21 @@ function renderIncidentDisplay() {
         group.appendChild(label);
     });
 
+    // Option : pastilles colorées selon le nombre de clients coupés (blanc -> noir),
+    // une couleur unique indépendante de l'année de l'incident.
+    const toggle = document.createElement("label");
+    toggle.className = "segment";
+    toggle.title = "Couleur unique par incident, du blanc au noir selon le nombre de clients coupés au déclenchement (indépendant de l'année)";
+    toggle.innerHTML = `
+        <input type="checkbox" id="incidentColorByClients" ${IY.isColorByClients() ? "checked" : ""}>
+        <span>⚡ Couleur selon le nb de clients coupés</span>
+    `;
+    toggle.querySelector("input").addEventListener("change", event => {
+        IY.setColorByClients(event.target.checked);
+        onIncidentDisplayChanged();
+    });
+    group.appendChild(toggle);
+
     if (!legend) return;
     const colors = IY.getColorMap();
     const counts = IY.getYearCounts();
@@ -120,6 +135,26 @@ function renderIncidentDisplay() {
         `;
         legend.appendChild(row);
     });
+
+    // Légende de l'échelle d'impact quand l'option « clients coupés » est active.
+    if (IY.isColorByClients()) {
+        const title = document.createElement("div");
+        title.className = "filter-item incident-year-row";
+        title.innerHTML = `<span class="filter-item-left"><span style="font-weight:700">Nb clients coupés</span></span>`;
+        legend.appendChild(title);
+        IY.CLIENT_IMPACT_STOPS.forEach(stop => {
+            const row = document.createElement("div");
+            row.className = "filter-item incident-year-row";
+            const border = stop.color === "#ffffff" ? "border:1px solid #64748b;" : "";
+            row.innerHTML = `
+                <span class="filter-item-left">
+                    <span class="color-swatch is-circle" style="background:${stop.color};${border}"></span>
+                    <span>${stop.label}</span>
+                </span>
+            `;
+            legend.appendChild(row);
+        });
+    }
 }
 
 function onIncidentDisplayChanged() {
