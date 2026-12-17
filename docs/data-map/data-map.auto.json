@@ -1,0 +1,58 @@
+{
+ "generatedAt": "2026-12-16T06:17:12.192Z",
+ "note": "Partie auto-détectable uniquement. Les qualifications métier restent dans data-map.json (préservées à la régénération).",
+ "commit": "7a0e0e772dc8851dc59d1106cb0b07acefbe3119",
+ "jsModules": [
+  "archive/multi-fichiers/js/analysis-panel.js",
+  "archive/multi-fichiers/js/bo-propose.js",
+  "archive/multi-fichiers/js/bo-spread.js",
+  "archive/multi-fichiers/js/home.js",
+  "archive/multi-fichiers/js/import-dialog.js",
+  "archive/multi-fichiers/js/import-export.js",
+  "archive/multi-fichiers/js/incident-years.js",
+  "archive/multi-fichiers/js/main.js",
+  "archive/multi-fichiers/js/map.js",
+  "archive/multi-fichiers/js/osm-power.js",
+  "archive/multi-fichiers/js/pdf-export.js",
+  "archive/multi-fichiers/js/sidebar.js",
+  "archive/multi-fichiers/js/state.js",
+  "archive/multi-fichiers/js/storage.js",
+  "archive/multi-fichiers/js/vallees.js"
+ ],
+ "dataFiles": [
+  "archive/multi-fichiers/data/COLS.md",
+  "archive/multi-fichiers/data/cols-fr.json",
+  "archive/multi-fichiers/data/communes-40.geojson",
+  "archive/multi-fichiers/data/communes-64.geojson",
+  "archive/multi-fichiers/data/communes-65.geojson"
+ ],
+ "tests": {
+  "files": 18,
+  "filesList": [
+   "archive/multi-fichiers/tests/bo-effectifs.test.js",
+   "archive/multi-fichiers/tests/bo-propose.test.js",
+   "archive/multi-fichiers/tests/build.test.js",
+   "archive/multi-fichiers/tests/changelog.test.js",
+   "archive/multi-fichiers/tests/drive-time.test.js",
+   "archive/multi-fichiers/tests/geo-index.test.js",
+   "archive/multi-fichiers/tests/geojson-invalidation.test.js",
+   "archive/multi-fichiers/tests/home.test.js",
+   "archive/multi-fichiers/tests/import-merge.test.js",
+   "archive/multi-fichiers/tests/incident-match.test.js",
+   "archive/multi-fichiers/tests/lot6-validation.test.js",
+   "archive/multi-fichiers/tests/map-basemaps.test.js",
+   "archive/multi-fichiers/tests/osm-power.test.js",
+   "archive/multi-fichiers/tests/pdf-export.test.js",
+   "archive/multi-fichiers/tests/state-helpers.test.js",
+   "archive/multi-fichiers/tests/storage.test.js",
+   "archive/multi-fichiers/tests/ui-cta.test.js",
+   "archive/multi-fichiers/tests/vallees.test.js"
+  ]
+ },
+ "ciWorkflow": ".github/workflows/ci.yml",
+ "standalone": {
+  "present": true,
+  "bytes": 7262637
+ },
+ "buildScript": "build-standalone.js"
+}
