@@ -63,7 +63,7 @@ await testName("classifyTags : tension inconnue (jamais de classe arbitraire HTA
 
 await testName("classifyTags : postes et autres tags", () => {
     assert.deepStrictEqual(OSMPower.classifyTags({ power: "substation", substation: "transmission" }), ["posteSource"]);
-    assert.deepStrictEqual(OSMPower.classifyTags({ power: "substation" }), ["posteSource"]);
+    assert.deepStrictEqual(OSMPower.classifyTags({ power: "substation" }), ["posteHtaBt"], "sans tag ni tension -> poste HTA/BT (pas un poste source)");
     assert.deepStrictEqual(OSMPower.classifyTags({ power: "substation", substation: "distribution" }), ["posteHtaBt"]);
     // La tension prime sur substation=distribution (postes source 63/20 kV mal tagués) :
     assert.deepStrictEqual(OSMPower.classifyTags({ power: "substation", substation: "distribution", voltage: "63000;20000" }), ["posteSource"], "63 kV -> poste source même si distribution");
@@ -132,8 +132,8 @@ await testName("overpassToFeatures : way fermé en surface (poste) -> point au c
         assert.strictEqual(f.kind, "point", "surface -> point, pas une polyligne");
         assert.ok(Math.abs(f.latlng[0] - 43.004) < 1e-9, "centre du ring");
     });
-    assert.deepStrictEqual(features[0].categories, ["posteSource"]);
-    assert.deepStrictEqual(features[1].categories, ["posteSource"]);
+    assert.deepStrictEqual(features[0].categories, ["posteHtaBt"], "substation sans info (surface) -> poste HTA/BT");
+    assert.deepStrictEqual(features[1].categories, ["posteSource"], "plant -> poste source");
 });
 
 await testName("createRequestGuard : une réponse ancienne ne peut plus s'appliquer", () => {
