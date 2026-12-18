@@ -124,6 +124,21 @@ await testName("computeDossierData : incidents hors périmètre exclus des tops"
     assert.strictEqual(data.matchedIncidents, 2);
 });
 
+await testName("computeDossierData : tops sièges/causes filtrés sur les BO affichées (cochées)", () => {
+    resetState(new Set(["BO Tarbes"])); // BO Bagnères masquée
+    // Poste A rattaché à Tarbes (BO affichée) ; Poste B rattaché à Bagnères (BO masquée).
+    AppState.incidentData[0].__match = { feature: AppState.communesData.features[0] };
+    AppState.incidentData[1].__match = { feature: AppState.communesData.features[0] };
+    AppState.incidentData[2].__matchedPerimeter = true;
+    AppState.incidentData[2].__match = { feature: AppState.communesData.features[2] };
+    const data = PDFExport.computeDossierData();
+    const posteA = data.siegeTop.find(t => t.label === "Poste A");
+    assert.ok(posteA, "Poste A (BO affichée) conservé");
+    assert.strictEqual(posteA.total, 2);
+    assert.ok(!data.siegeTop.find(t => t.label === "Poste B"), "Poste B (BO masquée) exclu de l'export");
+    assert.strictEqual(data.exportedIncidents, 2, "seuls les 2 incidents sur BO affichée sont comptés pour l'export");
+});
+
 await testName("summarizeTotals : totaux = somme des tableaux par BO, avant == après en volume", () => {
     resetState(null);
     const data = PDFExport.computeDossierData();
