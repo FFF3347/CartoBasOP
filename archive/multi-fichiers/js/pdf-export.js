@@ -188,8 +188,15 @@
         };
         if (Array.isArray(AppState.incidentData)) {
             AppState.incidentData.forEach(row => {
-                // Règle valable pour tout l'export : uniquement les incidents du périmètre affiché.
+                // Règle valable pour tout l'export : uniquement les incidents du périmètre affiché
+                // ET dont la commune rattachée appartient à une BO cochée (affichée) — avant ou après bascule.
                 if (!row.__matchedPerimeter) return;
+                const mp = row.__match && row.__match.feature && row.__match.feature.properties;
+                if (mp) {
+                    const boNow = mp.bo;
+                    const boOrig = mp.originalBO || boNow;
+                    if (!boVisible(boNow) && !boVisible(boOrig)) return;
+                }
                 const year = rowYear(row);
                 incidentYears.add(year);
                 const siege = String(row["Siege"] ?? "").trim();
