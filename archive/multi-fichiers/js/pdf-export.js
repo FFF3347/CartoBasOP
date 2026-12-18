@@ -186,6 +186,7 @@
             const m = String(row["Date-heure"] ?? "").match(/(\d{4})/);
             return m ? m[1] : "—";
         };
+        let exportedIncidents = 0;
         if (Array.isArray(AppState.incidentData)) {
             AppState.incidentData.forEach(row => {
                 // Règle valable pour tout l'export : uniquement les incidents du périmètre affiché
@@ -197,6 +198,7 @@
                     const boOrig = mp.originalBO || boNow;
                     if (!boVisible(boNow) && !boVisible(boOrig)) return;
                 }
+                exportedIncidents += 1;
                 const year = rowYear(row);
                 incidentYears.add(year);
                 const siege = String(row["Siege"] ?? "").trim();
@@ -232,6 +234,7 @@
             seatCoordsByBO,
             matchedIncidents: AppState.matchedIncidentsCount ?? 0,
             matchedProximity: AppState.matchedProximityCount ?? 0,
+            exportedIncidents,
             communesBefore, communesAfter, chantiersBefore, chantiersAfter,
             incidentsBefore, incidentsAfter, incidentsBeforeByYear, incidentsAfterByYear,
             incidentYears: Array.from(incidentYears).sort((a, b) => a.localeCompare(b, "fr")),
@@ -778,7 +781,7 @@
             );
             doc.setFontSize(8);
             doc.text(
-                `Rattachement géographique : ${data.matchedIncidents} incident(s) rattachés au périmètre, dont ${data.matchedProximity} par proximité (frontière < 2 km, méthode « proximité »). Les incidents non rattachés ne sont jamais comptés.`,
+                `Rattachement géographique : ${data.matchedIncidents} incident(s) rattachés au périmètre affiché, dont ${data.matchedProximity} par proximité (frontière < 2 km, méthode « proximité »). Export : seuls les ${data.exportedIncidents} incident(s) situés sur une BO affichée (cochée) sont comptés dans ce dossier — les incidents hors périmètre ou hors BO affichées ne sont jamais comptés.`,
                 margin,
                 cursor + 4,
                 { maxWidth: contentW }

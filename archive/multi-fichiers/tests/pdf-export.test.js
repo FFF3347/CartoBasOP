@@ -136,6 +136,7 @@ await testName("computeDossierData : tops sièges/causes filtrés sur les BO aff
     assert.ok(posteA, "Poste A (BO affichée) conservé");
     assert.strictEqual(posteA.total, 2);
     assert.ok(!data.siegeTop.find(t => t.label === "Poste B"), "Poste B (BO masquée) exclu de l'export");
+    assert.strictEqual(data.exportedIncidents, 2, "seuls les 2 incidents sur BO affichée sont comptés pour l'export");
 });
 
 await testName("summarizeTotals : totaux = somme des tableaux par BO, avant == après en volume", () => {
