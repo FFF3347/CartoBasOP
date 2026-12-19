@@ -35,6 +35,9 @@ jobs:
       - name: Vérification que la version autonome est à jour
         run: node build-standalone.js --check
 
+      - name: Liens internes (markdown + src/href des sources HTML)
+        run: node scripts/check-links.js
+
       - name: Artefact autonome (vérification de présence et taille)
         run: |
           test -s cartobasop-standalone.html || { echo "::error::cartobasop-standalone.html absent ou vide"; exit 1; }
