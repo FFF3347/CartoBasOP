@@ -51,16 +51,22 @@ cd archive/multi-fichiers && for t in tests/*.test.js; do node "$t"; done   # to
 # régénérer + vérifier le fichier autonome (depuis la racine)
 node build-standalone.js
 node build-standalone.js --check
+
+# vérifier les liens internes (markdown + src/href des sources HTML)
+node scripts/check-links.js
 ```
 
-CI GitHub Actions (`.github/workflows/ci.yml`) : tests + build + vérification du standalone à chaque push.
+CI GitHub Actions (`.github/workflows/ci.yml`) : tests + build + vérification du standalone + liens internes à chaque push.
 
 ## 📂 Structure
 
 - `cartobasop-standalone.html` — **distribution officielle** (fichier autonome, généré par `build-standalone.js`)
-- `docs/` — guide, flyer, vignette, bandeau, recette
+- `docs/` — guide, flyer, vignette, bandeau, recette, data-map
 - `archive/multi-fichiers/` — sources multi-fichiers archivées (`index.html`, `carte.html`, `css/`, `js/`, `tests/`, `data/`) pour maintenance et rebuild
 - `build-standalone.js` — script de packaging (lit `archive/multi-fichiers/`, écrit le standalone à la racine)
+- `scripts/` — outillage (`check-links.js` : vérification des liens internes, aussi en CI)
+
+> Les répertoires générés `dist/` et `.build-cache/` sont ignorés (`.gitignore`) et supprimables à tout moment.
 
 ## 🔒 Données
 
