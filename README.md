@@ -24,7 +24,10 @@ simulez des rééquilibrages entre BO (« Proposer »), exportez le résultat
 - 🏠 Page d'accueil en ligne : https://fff3347.github.io/CartoBasOP/
 - 📦 **Fichier autonome** à télécharger (dans ce dépôt) : [`cartobasop-standalone.html`](cartobasop-standalone.html) — double-clic, aucune installation
 - 📖 [Guide express](docs/guide-express-cartobasop.html) (aussi embarqué dans l'app, bouton « 📖 Guide »)
-- 🖼️ [Vignette](docs/vignette-cartobasop.svg) · [Flyer A4](docs/flyer-cartobasop.html) · [Bandeau 1800×480](docs/CartoBasOp_Bandeau_V3.svg)
+- 📘 **[Mode opératoire V3 (PDF)](docs/CartoBasOp_Mode_Operatoire_V3.pdf)** — 4 pages, préparation des données, analyse et export.
+- 🖼️ **Flyer A4 V4** : [PDF](docs/CartoBasOp_Flyer_V4.pdf) · [PNG](docs/CartoBasOp_Flyer_V4.png)
+- 🎨 **Bandeau V4 (1800 × 480)** : [SVG](docs/CartoBasOp_Bandeau_V4.svg) · [PNG](docs/CartoBasOp_Bandeau_V4_1800x480.png) · [Vignette](docs/vignette-cartobasop.svg)
+- 📦 **[Kit documentaire V4 (ZIP)](docs/CartoBasOp_Kit_V4.zip)** — l'ensemble des supports de diffusion (actualisation du 20/12/2026).
 - ✅ [Checklist de recette navigateur](docs/recette-standalone.md)
 - 🆕 [Changelog](docs/CHANGELOG.md) (aussi embarqué dans l'app, bouton « 🆕 Nouveautés »)
 
